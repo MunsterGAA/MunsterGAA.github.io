@@ -145,7 +145,7 @@ footer{font-size:13px;color:var(--dim);text-align:center;line-height:1.6;padding
  <div id="list" class="ko"></div>
 
  <footer>
-  <a href="https://munster.gaa.ie" target="_blank" rel="noopener">munster.gaa.ie</a> · <a href="../">Score Tracker</a>
+  <a href="https://munster.gaa.ie" target="_blank" rel="noopener">munster.gaa.ie</a> · <a href="../index.html">Score Tracker</a>
  </footer>
 </main>
 <div class="toast" id="toast" hidden></div>
@@ -492,7 +492,7 @@ function ics(f){
 function keepScore(f){
  const when=f.weekend?weekendLabel(f.date):fmtShort(f.date)+(f.time?', '+fmtTime(f.time):'');
  const q=new URLSearchParams({home:name(f.home),away:name(f.away),match:f.compName+(f.round?' – '+f.round:''),note:when+(f.venue?', '+f.venue:'')});
- location.href='../?'+q;
+ location.href='../index.html?'+q;
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-act]');if(!b)return;
