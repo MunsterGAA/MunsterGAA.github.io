@@ -1,6 +1,6 @@
 // Keeps the Fixtures app working with no signal. Change VERSION whenever you upload new files.
 // Its stores are named "fx-…" so they never clash with the Score Tracker's.
-const VERSION = 'fx-v1';
+const VERSION = 'fx-v2';
 const FILES = [
   './', 'manifest.webmanifest', 'crest.png',
   '../fonts/barlow-400.woff2', '../fonts/barlow-600.woff2',

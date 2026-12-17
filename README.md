@@ -25,7 +25,7 @@ published on munster.gaa.ie (December 2026) and then reads the site's
 events feed each time it opens, so new times, venues and results appear
 without any updates here. Pick your county to see your next match and
 highlight your games. "Keep score" opens the Score Tracker with the teams
-filled in. Unofficial: always check munster.gaa.ie before you travel.
+filled in.
 
 The published list is in `fixtures/index.html` (`BASE`). After changing
 files, change `VERSION` in `fixtures/sw.js` (fx-v1 → fx-v2 …).

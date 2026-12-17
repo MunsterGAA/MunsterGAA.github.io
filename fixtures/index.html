@@ -142,10 +142,7 @@ footer{font-size:13px;color:var(--dim);text-align:center;line-height:1.6;padding
  <div id="list" class="ko"></div>
 
  <footer>
-  Unofficial fan app. Fixtures and results come from
-  <a href="https://munster.gaa.ie/fixtures/" target="_blank" rel="noopener">munster.gaa.ie</a>.
-  Check there before you travel.<br>
-  <a href="../">Open the Score Tracker</a>
+  <a href="https://munster.gaa.ie" target="_blank" rel="noopener">munster.gaa.ie</a> · <a href="../">Score Tracker</a>
  </footer>
 </main>
 <div class="toast" id="toast" hidden></div>
@@ -479,7 +476,7 @@ function ics(f){
  if(f.time&&!f.weekend){const[h,m]=f.time.split(':').map(Number);const end=String(h+2).padStart(2,'0')+String(m).padStart(2,'0');
   when=`DTSTART:${pad(f.date)}T${f.time.replace(':','')}00\r\nDTEND:${pad(f.date)}T${end}00`}
  else{const s=f.weekend?addDays(f.date,-1):f.date;when=`DTSTART;VALUE=DATE:${pad(s)}\r\nDTEND;VALUE=DATE:${pad(addDays(f.date,1))}`}
- const body=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Munster GAA Fixtures (unofficial)//EN','BEGIN:VEVENT',
+ const body=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Munster GAA Fixtures//EN','BEGIN:VEVENT',
   'UID:'+f.id+'-2027@munstergaa.github.io','DTSTAMP:'+stamp,when,
   'SUMMARY:'+icsEsc(name(f.home)+(f.single?'':' v '+name(f.away))),
   'LOCATION:'+icsEsc(f.venue||''),
