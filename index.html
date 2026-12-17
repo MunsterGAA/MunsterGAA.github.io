@@ -44,6 +44,9 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .top .wrap{display:flex;align-items:center;gap:12px;min-height:72px;padding-top:6px;padding-bottom:6px}
 .top h1{flex:1}
 .logo{height:64px;width:auto;flex:none;display:block}
+.fxlink{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border-radius:10px;background:var(--blue);color:#fff;font:600 15px Barlow,sans-serif;text-decoration:none}
+.fxlink:hover{filter:brightness(1.1)}
+.fxlink:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
 
 /* scoreboard */
 .board{background:var(--board);border-radius:18px;padding:14px;box-shadow:0 18px 40px #0007,inset 0 0 0 1px #f7c83c40;display:flex;flex-direction:column;gap:12px}
@@ -196,11 +199,13 @@ dialog .row{justify-content:flex-end}
 .copybtn{min-height:40px;font-size:14px;background:transparent;box-shadow:inset 0 0 0 1px #f7c83c80;color:var(--lamp)}
 .copybtn:disabled{box-shadow:inset 0 0 0 1px var(--line);color:var(--dim)}
 footer{text-align:center;color:#ffffff73;font-size:13px;padding:6px 0 calc(24px + env(safe-area-inset-bottom))}
+footer a{color:var(--lamp)}
 .wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 
 @media(max-width:600px){
  main{padding-top:12px;gap:12px}
- h1{font-size:clamp(19px,6.2vw,24px);white-space:nowrap}
+ h1{font-size:clamp(21px,6.4vw,26px)}
+ .fxlink{flex-direction:column;gap:0;min-height:52px;padding:4px 10px;font-size:13px;line-height:1.1}
  .matchname{font-size:clamp(13px,3.9vw,15px);text-overflow:ellipsis}
  .top .wrap{min-height:60px}
  .logo{height:52px}
@@ -265,7 +270,8 @@ footer{text-align:center;color:#ffffff73;font-size:13px;padding:6px 0 calc(24px 
 </head>
 <body>
 <header class="top"><div class="wrap">
- <h1>Munster GAA Score Tracker</h1>
+ <h1>Munster GAA Score&nbsp;Tracker</h1>
+ <a class="fxlink" href="fixtures/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Fixtures</a>
  <img class="logo" id="logobtn" alt="Munster GAA crest">
 </div></header>
 <main class="wrap">
@@ -342,7 +348,7 @@ footer{text-align:center;color:#ffffff73;font-size:13px;padding:6px 0 calc(24px 
  </details>
 </section>
 </main>
-<footer>Munster GAA Score Tracker</footer>
+<footer>Munster GAA Score Tracker · <a href="fixtures/">Fixtures</a></footer>
 
 <dialog id="dlg"><p>Start a new match? This clears the clock, the scores, the stats and the log. Team names, colours and the match name are kept.</p>
 <div class="row"><button id="no">Cancel</button><button id="yes" class="danger">Clear match</button></div></dialog>
