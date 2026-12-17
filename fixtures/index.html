@@ -83,6 +83,9 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .info .ref{color:var(--dim)}
 .acts{display:flex;flex-wrap:wrap;gap:6px}
 .acts button,.acts .btn{min-height:36px;font-size:14px;padding:0 10px;background:#ffffff12}
+.acts .keep,.next .keep{background:var(--lamp);color:var(--board)}
+.next .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.next .row .count{margin-top:0}
 .empty{color:var(--muted);text-align:center;padding:24px 8px;background:var(--panel);border-radius:14px}
 
 .tbl{background:var(--panel);border-radius:14px;padding:12px;overflow-x:auto}
@@ -395,7 +398,7 @@ function card(f){
  const acts=`<div class="acts">
   <button data-act="share" data-id="${esc(f.id)}">${ICON.share}Share</button>
   ${f.score?'':`<button data-act="cal" data-id="${esc(f.id)}">${ICON.cal}Add to calendar</button>`}
-  ${!f.score&&!f.single&&isTeam(f.home)&&isTeam(f.away)?`<button data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}
+  ${!f.score&&!f.single&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}
   ${f.url?`<a class="btn" href="${esc(f.url)}" target="_blank" rel="noopener">${ICON.link}Details</a>`:''}</div>`;
  return`<article class="fx${isMine(f)?' mine':''}">${meta}${body}${where?`<div class="info">${where}</div>`:''}${acts}</article>`;
 }
@@ -444,7 +447,7 @@ function drawNext(){
  el.innerHTML=`<div class="lbl">${county?'Next for '+esc(county):'Next match'} · ${esc(f.compName)}</div>
   <div class="vs">${esc(name(f.home))}<span>v</span>${esc(name(f.away))}</div>
   <div class="when">${esc(whenText(f))}${f.venue?' · '+esc(f.venue):''}</div>
-  <div class="count">${esc(count)}</div>`;
+  <div class="row"><div class="count">${esc(count)}</div>${isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`;
 }
 function drawStatus(state){
  const s=$('status'),txt=$('stext');s.classList.toggle('err',state==='err');s.classList.toggle('spin',state==='busy');
@@ -487,10 +490,11 @@ function ics(f){
  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Calendar file downloaded. Open it to add the match.');
 }
 function keepScore(f){
- const q=new URLSearchParams({home:name(f.home),away:name(f.away),match:f.compName+(f.round?' – '+f.round:'')});
+ const when=f.weekend?weekendLabel(f.date):fmtShort(f.date)+(f.time?', '+fmtTime(f.time):'');
+ const q=new URLSearchParams({home:name(f.home),away:name(f.away),match:f.compName+(f.round?' – '+f.round:''),note:when+(f.venue?', '+f.venue:'')});
  location.href='../?'+q;
 }
-$('list').addEventListener('click',e=>{
+document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-act]');if(!b)return;
  const f=FX.find(x=>x.id===b.dataset.id);if(!f)return;
  ({share,cal:ics,keep:keepScore})[b.dataset.act](f);
