@@ -742,8 +742,21 @@ $('phsave').onclick=()=>{
   $('phmsg').textContent='Saved';setTimeout(()=>$('phmsg').textContent='',4000);
 };
 
+// Opened from the Fixtures app with "Keep score": fill in the match name and teams.
+function fromFixtures(){
+  const q=new URLSearchParams(location.search),home=q.get('home'),away=q.get('away');
+  if(!home||!away)return;
+  history.replaceState(null,'',location.pathname);
+  const same=S.teams[0].name===home&&S.teams[1].name===away;
+  const started=S.log.length||S.clock.phase>0;
+  if(started&&!same&&!confirm('Set up '+home+' v '+away+'? This starts a new match and clears the current scores, stats and log.'))return;
+  if(!same){S.log=[];S.clock=newClock();S.players=[{},{}];S.note=''}
+  S.teams[0].name=home;S.teams[1].name=away;S.title=q.get('match')||S.title;
+  save();
+}
 function start(data){
   S=load(data&&data.S);
+  fromFixtures();
   drawTeams();drawCtl();drawLogo();
   $('title').value=S.title;$('len').value=S.len;$('note').value=S.note;
   render();

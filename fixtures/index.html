@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Munster GAA Fixtures</title>
+<meta name="description" content="2027 Munster GAA fixtures, results and tables on your phone.">
+<meta name="theme-color" content="#08538c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fixtures">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-32.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<link rel="preload" href="../fonts/barlow-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(../fonts/barlow-400.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(../fonts/barlow-600.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(../fonts/barlow-condensed-600.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:800;font-display:swap;src:url(../fonts/barlow-condensed-800.woff2) format("woff2")}
+:root{color-scheme:dark;--blue:#08538c;--bg1:#0a5c9a;--bg2:#062b4a;--board:#05233d;--panel:#0b365c;--btn:#134a76;--line:#1d4b73;--ink:#fff;--muted:#cfe0f0;--dim:#a9c3dc;--lamp:#f7c83c;--win:#7ee0a1}
+@media (prefers-color-scheme:dark){:root{--bg1:#062b4a;--bg2:#03182b}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{background:var(--bg2)}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;background:linear-gradient(180deg,var(--bg1) 0,var(--bg2) 900px) no-repeat,var(--bg2)}
+.wrap{max-width:760px;margin:0 auto;padding:0 14px}
+main{display:flex;flex-direction:column;gap:14px;padding-top:14px;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+h1{font:800 28px/1.05 "Barlow Condensed",sans-serif;margin:0}
+h2{font:800 22px/1.1 "Barlow Condensed",sans-serif;margin:0}
+h3{font:800 18px/1.1 "Barlow Condensed",sans-serif;margin:0;color:var(--lamp);letter-spacing:.02em;text-transform:uppercase}
+a{color:var(--lamp)}
+select{font:inherit;color:#fff;background:#031a2e;border:1px solid #24557f;border-radius:8px;padding:8px 10px;min-height:44px}
+select:focus{outline:2px solid var(--lamp);outline-offset:1px}
+button,.btn{font:600 15px Barlow,sans-serif;min-height:40px;border-radius:10px;border:0;cursor:pointer;color:#fff;background:var(--btn);padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+button:hover,.btn:hover{filter:brightness(1.1)}
+button:focus-visible,.btn:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+.top{padding-top:env(safe-area-inset-top);background:#fff;color:var(--blue);border-bottom:4px solid var(--lamp);box-shadow:0 2px 12px #0003}
+.top .wrap{display:flex;align-items:center;gap:12px;min-height:72px;padding-top:6px;padding-bottom:6px}
+.top .ttl{flex:1}
+.top .sub{margin:2px 0 0;font-size:14px;color:#3d6386}
+.logo{height:60px;width:auto;flex:none;display:block}
+
+.bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
+.bar label{display:flex;align-items:center;gap:8px;font-weight:600}
+.status{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--dim)}
+.status button{min-height:36px;padding:0 10px;background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.status.err{color:#ffb4a8}
+.spin svg{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+
+.next{background:var(--board);border-radius:16px;padding:14px 16px;box-shadow:0 14px 34px #0006,inset 0 0 0 1px #f7c83c40}
+.next .lbl{font:600 13px Barlow,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--lamp)}
+.next .vs{font:800 clamp(26px,7vw,36px)/1.05 "Barlow Condensed",sans-serif;margin:4px 0}
+.next .vs span{color:var(--dim);font-weight:600;font-size:.7em;margin:0 .25em}
+.next .when{color:var(--muted)}
+.next .count{display:inline-block;margin-top:8px;background:var(--lamp);color:var(--board);font:800 18px "Barlow Condensed",sans-serif;padding:3px 10px;border-radius:8px}
+
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);background:var(--board);border-radius:12px;padding:4px;gap:4px}
+.tabs button{background:transparent;min-height:42px;font-size:16px}
+.tabs button[aria-selected=true]{background:var(--lamp);color:var(--board)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:36px;border-radius:999px;padding:0 14px;background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
+.chips button[aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:none}
+
+.day{margin:6px 0 -4px}
+.fx{background:var(--panel);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;box-shadow:inset 0 0 0 1px #ffffff10}
+.fx.mine{box-shadow:inset 4px 0 0 var(--lamp),inset 0 0 0 1px #f7c83c55}
+.meta{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--dim)}
+.meta .comp{font-weight:600;color:var(--muted)}
+.teams{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
+.t{font:800 21px/1.1 "Barlow Condensed",sans-serif}
+.t.away{text-align:right}
+.t.tbc{color:var(--dim);font-weight:600;font-size:17px}
+.t.me{color:var(--lamp)}
+.t .sc{display:block;font-size:26px;color:#fff;font-variant-numeric:tabular-nums}
+.t .tot{font:600 14px Barlow,sans-serif;color:var(--dim)}
+.t.won .sc{color:var(--win)}
+.mid{text-align:center;font:800 15px "Barlow Condensed",sans-serif;color:var(--board);background:var(--lamp);border-radius:8px;padding:4px 8px;white-space:nowrap}
+.mid.ft{background:#ffffff1a;color:var(--muted)}
+.info{font-size:14px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.info .ref{color:var(--dim)}
+.acts{display:flex;flex-wrap:wrap;gap:6px}
+.acts button,.acts .btn{min-height:36px;font-size:14px;padding:0 10px;background:#ffffff12}
+.empty{color:var(--muted);text-align:center;padding:24px 8px;background:var(--panel);border-radius:14px}
+
+.tbl{background:var(--panel);border-radius:14px;padding:12px;overflow-x:auto}
+.tbl h3{margin-bottom:8px}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th{font:600 12px Barlow,sans-serif;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;text-align:center;padding:4px 4px 6px}
+td{text-align:center;padding:7px 4px;border-top:1px solid var(--line)}
+th:nth-child(2),td:nth-child(2){text-align:left}
+td:nth-child(2){font-weight:600}
+td:last-child{font-weight:800;color:var(--lamp)}
+tr.me td:nth-child(2){color:var(--lamp)}
+tr.q td:first-child{box-shadow:inset 3px 0 0 var(--win)}
+.note{font-size:13px;color:var(--dim);margin:8px 0 0}
+.ko{display:flex;flex-direction:column;gap:8px}
+
+footer{font-size:13px;color:var(--dim);text-align:center;line-height:1.6;padding-top:6px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff;color:var(--blue);font-weight:600;padding:10px 16px;border-radius:10px;box-shadow:0 8px 24px #0006;z-index:9}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+ <img class="logo" src="crest.png" alt="Munster GAA crest">
+ <div class="ttl"><h1>Munster GAA Fixtures</h1><p class="sub">2027 fixtures, results and tables</p></div>
+</div></header>
+
+<main class="wrap">
+ <div class="bar">
+  <label>My county
+   <select id="county" aria-label="My county">
+    <option value="">All counties</option>
+    <option>Clare</option><option>Cork</option><option>Kerry</option>
+    <option>Limerick</option><option>Tipperary</option><option>Waterford</option>
+   </select>
+  </label>
+  <div class="status" id="status" role="status">
+   <span id="stext">Checking for updates…</span>
+   <button id="refresh" aria-label="Check for updates"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+  </div>
+ </div>
+
+ <section class="next" id="next" aria-live="polite"></section>
+
+ <div class="tabs" role="tablist">
+  <button role="tab" data-tab="fixtures" aria-selected="true">Fixtures</button>
+  <button role="tab" data-tab="results" aria-selected="false">Results</button>
+  <button role="tab" data-tab="tables" aria-selected="false">Tables</button>
+ </div>
+
+ <div class="chips" id="chips">
+  <button data-sport="all" aria-pressed="true">All</button>
+  <button data-sport="Hurling" aria-pressed="false">Hurling</button>
+  <button data-sport="Football" aria-pressed="false">Football</button>
+  <button data-sport="Other" aria-pressed="false">Other</button>
+  <button id="onlymine" aria-pressed="false" hidden>Only my county</button>
+ </div>
+
+ <div id="list" class="ko"></div>
+
+ <footer>
+  Unofficial fan app. Fixtures and results come from
+  <a href="https://munster.gaa.ie/fixtures/" target="_blank" rel="noopener">munster.gaa.ie</a>.
+  Check there before you travel.<br>
+  <a href="../">Open the Score Tracker</a>
+ </footer>
+</main>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const API='https://munster.gaa.ie/wp-json/tribe/events/v1/events';
+const SITE='https://munster.gaa.ie/fixtures/';
+
+/* ---------- 2027 fixtures as published on munster.gaa.ie (December 2026) ----------
+   The live feed from munster.gaa.ie updates times, venues and results on top of these. */
+const COMPS={
+ mhl:{name:'Munster Hurling League',sport:'Hurling',page:SITE+'munster-senior-hurling-league/',
+      groups:{'Group A':['Cork','Tipperary','Waterford'],'Group B':['Clare','Kerry','Limerick']},note:'Group winners meet in the final.',qual:1},
+ mcg:{name:'McGrath Cup Football',sport:'Football',page:SITE+'mcgrath-cup-football/',
+      groups:{'Group A':['Limerick','Tipperary','Waterford'],'Group B':['Clare','Cork','Kerry']},note:'Group winners meet in the final.',qual:1},
+ sfc:{name:'Munster Senior Football Championship',sport:'Football',page:SITE+'senior/'},
+ shc:{name:'Munster Senior Hurling Championship',sport:'Hurling',page:SITE+'senior/',
+      groups:{'Round robin':['Clare','Cork','Limerick','Tipperary','Waterford']},note:'The top two meet in the Munster final.',qual:2},
+};
+const F=(id,comp,round,home,away,date,time,venue,ref,extra)=>Object.assign({id,comp,round,home,away,date,time,venue,ref},extra);
+const W={weekend:true};
+const BASE=[
+ F('mhl-a1','mhl','Group A','Tipperary','Cork','2027-01-03','14:00','Clonmel Sportsfield','Nicky O’Toole (Waterford)'),
+ F('mhl-a2','mhl','Group A','Cork','Waterford','2027-01-08','19:00','SuperValu Páirc Uí Chaoimh','Kieran Guina (Limerick)'),
+ F('mhl-a3','mhl','Group A','Waterford','Tipperary','2027-01-12','19:00','Cappoquin Logistics Fraher Field, Dungarvan','John Bugler (Clare)'),
+ F('mhl-b1','mhl','Group B','Clare','Limerick','2027-01-03','14:00','Tulla','Michael Kennedy (Tipperary)'),
+ F('mhl-b2','mhl','Group B','Limerick','Kerry','2027-01-08','19:00','Mick Neville Park, Rathkeale','Patrick O’Mahoney (Cork)'),
+ F('mhl-b3','mhl','Group B','Kerry','Clare','2027-01-12','19:00','Austin Stack Park, Tralee','Eamonn Stapleton (Limerick)'),
+ F('mhl-f','mhl','Final',{grp:'Group A'},{grp:'Group B'},'2027-01-16',null,'',''),
+ F('mcg-a1','mcg','Group A','Tipperary','Limerick','2027-01-02','14:00','Ardfinnan','Ciaran Murphy (Cork)'),
+ F('mcg-a2','mcg','Group A','Limerick','Waterford','2027-01-06','19:00','Mick Neville Park, Rathkeale','Eoghan Ó Muircheartaigh (Kerry)'),
+ F('mcg-a3','mcg','Group A','Waterford','Tipperary','2027-01-11','19:00','St. Molleran’s, Carrickbeg','Chris Maguire (Clare)'),
+ F('mcg-b1','mcg','Group B','Kerry','Clare','2027-01-02','14:00','Austin Stack Park, Tralee','Jonathan Hayes (Limerick)'),
+ F('mcg-b2','mcg','Group B','Clare','Cork','2027-01-06','19:00','Clarecastle','Sean Joy (Kerry)'),
+ F('mcg-b3','mcg','Group B','Cork','Kerry','2027-01-10','14:00','Páirc Uí Rinn','Sean Lonergan (Tipperary)'),
+ F('mcg-f','mcg','Final',{grp:'Group A'},{grp:'Group B'},'2027-01-16',null,'',''),
+ F('sfc-qf1','sfc','Quarter-final','Clare','Waterford','2027-04-11',null,'Zimmer Biomet Páirc Chíosóg',''),
+ F('sfc-qf2','sfc','Quarter-final','Tipperary','Limerick','2027-04-11',null,'TUS Gaelic Grounds, Limerick',''),
+ F('sfc-sf1','sfc','Semi-final','Kerry',{w:'sfc-qf1'},'2027-04-24',null,'',''),
+ F('sfc-sf2','sfc','Semi-final','Cork',{w:'sfc-qf2'},'2027-04-24',null,'',''),
+ F('sfc-f','sfc','Final',{w:'sfc-sf1'},{w:'sfc-sf2'},'2027-05-09',null,'',''),
+ F('shc-1a','shc','Round 1','Limerick','Cork','2027-04-18',null,'TUS Gaelic Grounds, Limerick','',W),
+ F('shc-1b','shc','Round 1','Tipperary','Waterford','2027-04-18',null,'FBD Semple Stadium, Thurles','',W),
+ F('shc-2a','shc','Round 2','Waterford','Limerick','2027-04-25',null,'Azzurri Walsh Park, Waterford','',W),
+ F('shc-2b','shc','Round 2','Clare','Tipperary','2027-04-25',null,'Zimmer Biomet Páirc Chíosóg','',W),
+ F('shc-3a','shc','Round 3','Clare','Cork','2027-05-02',null,'Zimmer Biomet Páirc Chíosóg','',W),
+ F('shc-3b','shc','Round 3','Tipperary','Limerick','2027-05-09',null,'FBD Semple Stadium, Thurles','',W),
+ F('shc-4a','shc','Round 4','Limerick','Clare','2027-05-16',null,'TUS Gaelic Grounds, Limerick','',W),
+ F('shc-4b','shc','Round 4','Cork','Waterford','2027-05-16',null,'SuperValu Páirc Uí Chaoimh','',W),
+ F('shc-5a','shc','Round 5','Cork','Tipperary','2027-05-23',null,'SuperValu Páirc Uí Chaoimh','',W),
+ F('shc-5b','shc','Round 5','Waterford','Clare','2027-05-23',null,'Azzurri Walsh Park, Waterford','',W),
+ F('shc-f','shc','Final',{pos:1},{pos:2},'2027-06-05',null,'',''),
+];
+
+/* ---------- state ---------- */
+const store={get:(k,d)=>{try{const v=localStorage.getItem('mgf.'+k);return v==null?d:JSON.parse(v)}catch{return d}},
+             set:(k,v)=>{try{localStorage.setItem('mgf.'+k,JSON.stringify(v))}catch{}}};
+const qs=new URLSearchParams(location.search);
+const today=()=>qs.get('today')||ymd(new Date());
+let tab=store.get('tab','fixtures'), sport=store.get('sport','all'), onlyMine=store.get('onlyMine',false);
+let county=store.get('county','');
+let feed=store.get('feed',null); // {at, events:[...]}
+let FX=[]; // merged fixtures
+
+/* ---------- helpers ---------- */
+function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+const toDate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=toDate(s);d.setDate(d.getDate()+n);return ymd(d)};
+const fmtDay=s=>toDate(s).toLocaleDateString('en-IE',{weekday:'long',day:'numeric',month:'long'});
+const fmtShort=s=>toDate(s).toLocaleDateString('en-IE',{weekday:'short',day:'numeric',month:'short'});
+function fmtTime(t){if(!t)return'';let[h,m]=t.split(':').map(Number);const ap=h>=12?'pm':'am';h=h%12||12;return h+(m?':'+String(m).padStart(2,'0'):'')+ap}
+function weekendLabel(s){const sat=toDate(addDays(s,-1)),sun=toDate(s);
+ return 'Weekend of '+sat.getDate()+'–'+sun.getDate()+' '+sun.toLocaleDateString('en-IE',{month:'long'})}
+function whenText(f,short){
+ if(f.weekend)return weekendLabel(f.date)+(short?'':', date and time to be confirmed');
+ return (short?fmtShort(f.date):fmtDay(f.date))+(f.time?', '+fmtTime(f.time):', time to be confirmed')}
+const total=s=>s[0]*3+s[1];
+const scoreTxt=s=>s[0]+'-'+s[1];
+const plain=h=>{const d=new DOMParser().parseFromString(h||'','text/html');return(d.body.textContent||'').replace(/\s+/g,' ').trim()};
+const norm=s=>String(s).toLowerCase().replace(/[’']/g,'').replace(/\s+/g,' ').trim();
+function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2600)}
+
+/* ---------- reading the munster.gaa.ie feed ---------- */
+function compOf(title){
+ if(/McGrath/i.test(title))return'mcg';
+ if(/Munster Hurling League|Munster Senior Hurling League/i.test(title))return'mhl';
+ if(/Minor|Under|U-?\d|Camogie|Ladies|Club|Junior|Intermediate|Schools|Colleges|Scór|All-Ireland/i.test(title))return'';
+ if(/Munster/i.test(title)&&/Hurling Championship/i.test(title))return'shc';
+ if(/Munster/i.test(title)&&/Football Championship/i.test(title))return'sfc';
+ return'';
+}
+function parseEvent(e){
+ const title=plain(e.title), cut=title.lastIndexOf(' – ');
+ const compTxt=(cut>0?title.slice(0,cut):title).replace(/^\d{4}\s+/,'').trim();
+ const rest=cut>0?title.slice(cut+3).trim():'';
+ const [date,clock]=(e.start||'').split(' ');
+ const time=(!e.allDay&&clock&&clock!=='00:00:00')?clock.slice(0,5):null;
+ const out={feedId:e.id,title,compTxt,comp:compOf(title),date,time,venue:e.venue||'',url:e.url};
+ let m=rest.match(/^(.+?)\s+(\d+)-(\d+)\s+(.+?)\s+(\d+)-(\d+)\b/);
+ if(m){out.teams=[m[1],m[4]];out.scores=[[+m[2],+m[3]],[+m[5],+m[6]]];
+  const d=plain(e.excerpt).match(/^(.+?) defeated (.+?) by/);
+  if(d)out.winner=d[1].trim();
+ }else if((m=rest.match(/^(.+?)\s+v\s+(.+)$/i)))out.teams=[m[1].trim(),m[2].trim()];
+ return out;
+}
+function slim(e){return{id:e.id,title:e.title,excerpt:(e.excerpt||'').slice(0,600),url:e.url,start:e.start_date,allDay:e.all_day,
+ venue:e.venue&&!Array.isArray(e.venue)?e.venue.venue:''}}
+
+async function fetchFeed(){
+ const events=[];let page=1,pages=1;
+ do{
+  const r=await fetch(API+'?start_date=2027-01-01&end_date=2027-12-31&per_page=50&page='+page,{cache:'no-store'});
+  if(!r.ok){if(r.status===404&&page===1)break;throw new Error('HTTP '+r.status)}
+  const j=await r.json();events.push(...(j.events||[]).map(slim));pages=Math.min(j.total_pages||1,10);page++;
+ }while(page<=pages);
+ return{at:Date.now(),events};
+}
+
+/* ---------- merge the published list with the feed ---------- */
+function build(){
+ FX=BASE.map(f=>({...f,base:true}));
+ const byId=Object.fromEntries(FX.map(f=>[f.id,f]));
+ const extra=[];
+ for(const raw of (feed?.events||[])){
+  const ev=parseEvent(raw);
+  if(!ev.date)continue;
+  let f=null;
+  if(ev.comp&&ev.teams){
+   const want=ev.teams.map(norm).sort().join('|');
+   const pool=FX.filter(x=>x.comp===ev.comp);
+   f=pool.find(x=>[name(x.home),name(x.away)].map(norm).sort().join('|')===want);
+   if(!f){ // a knockout game whose teams were not known when the list was made
+    f=pool.find(x=>!x.matched&&(typeof x.home==='object'||typeof x.away==='object')&&
+      ev.teams.every(t=>[x.home,x.away].some(s=>could(s,t))));
+   }
+  }else if(ev.comp&&/Final/i.test(ev.title)&&!/Semi|Quarter/i.test(ev.title)){
+   f=FX.find(x=>x.comp===ev.comp&&x.round==='Final');
+  }
+  if(f){
+   f.matched=true;f.date=ev.date;f.time=ev.time;f.url=ev.url;
+   if(ev.venue)f.venue=ev.venue;
+   if(f.weekend&&(ev.time||ev.date!==f.date))f.weekend=false;
+   if(ev.teams&&typeof f.home==='object'&&typeof f.away==='object'){
+     // both sides were placeholders: take the order from the feed unless it is a result line
+     if(!ev.scores){f.home=ev.teams[0];f.away=ev.teams[1]}
+   }
+   if(ev.teams){
+     for(const t of ev.teams){ // fill in a placeholder side with the real team
+      if(typeof f.home==='object'&&norm(t)!==norm(name(f.away))&&could(f.home,t))f.home=t;
+      else if(typeof f.away==='object'&&norm(t)!==norm(name(f.home))&&could(f.away,t))f.away=t;
+     }
+     if(typeof f.home==='object'&&typeof f.away!=='object')f.home=ev.teams.find(t=>norm(t)!==norm(f.away))||f.home;
+     if(typeof f.away==='object'&&typeof f.home!=='object')f.away=ev.teams.find(t=>norm(t)!==norm(f.home))||f.away;
+   }
+   if(ev.scores){
+    const hi=norm(ev.teams[0])===norm(name(f.home))?0:1;
+    f.score={h:ev.scores[hi],a:ev.scores[1-hi]};f.winner=ev.winner||null;
+   }
+  }else{
+   const g={id:'ev'+ev.feedId,comp:'',compName:ev.compTxt||ev.title,round:'',date:ev.date,time:ev.time,venue:ev.venue,ref:'',url:ev.url,
+     sport:/Ladies|Camogie/i.test(ev.title)?'Other':/Hurling/i.test(ev.title)?'Hurling':/Football/i.test(ev.title)?'Football':'Other'};
+   if(ev.teams){g.home=ev.teams[0];g.away=ev.teams[1];if(ev.scores){g.score={h:ev.scores[0],a:ev.scores[1]};g.winner=ev.winner||null}}
+   else{g.home=ev.title;g.away='';g.single=true}
+   extra.push(g);
+  }
+ }
+ FX.push(...extra);
+ for(const f of FX){f.sport=f.sport||COMPS[f.comp].sport;f.compName=f.compName||COMPS[f.comp].name;if(!f.url&&f.comp)f.url=COMPS[f.comp].page}
+ // resolve placeholders from results
+ for(let pass=0;pass<3;pass++)for(const f of FX){f.home=resolve(f.home);f.away=resolve(f.away)}
+ function resolve(s){
+  if(typeof s!=='object')return s;
+  if(s.w){const src=byId[s.w];const w=src&&winnerOf(src);return w||s}
+  const comp=s.grp?null:'shc';
+  if(s.grp||s.pos){
+   const owner=FX.find(x=>(x.home===s||x.away===s));const c=owner?.comp||comp;
+   const grp=s.grp||Object.keys(COMPS[c].groups)[0], t=table(c,grp);
+   if(t.complete)return t.rows[(s.pos||1)-1].team;
+  }
+  return s;
+ }
+}
+function winnerOf(f){
+ if(!f.score)return null;
+ const h=total(f.score.h),a=total(f.score.a);
+ if(h>a)return f.home;if(a>h)return f.away;
+ return f.winner&&(norm(f.winner)===norm(f.home)?f.home:norm(f.winner)===norm(f.away)?f.away:null);
+}
+function name(s){
+ if(typeof s!=='object')return s;
+ if(s.grp)return s.grp+' winners';
+ if(s.pos)return s.pos===1?'1st in table':'2nd in table';
+ if(s.w){const src=FX.find(x=>x.id===s.w)||BASE.find(x=>x.id===s.w);
+  const h=name(src.home),a=name(src.away);
+  return(typeof src.home!=='object'&&typeof src.away!=='object')?h+' or '+a:'Winner of '+src.round.toLowerCase()+' '+(src.id.endsWith('1')?'1':'2')}
+ return'To be confirmed';
+}
+function could(side,team){ // could this placeholder turn out to be this team?
+ if(typeof side!=='object')return norm(side)===norm(team);
+ if(side.w){const src=FX.find(x=>x.id===side.w);return!!src&&(could(src.home,team)||could(src.away,team))}
+ return true;
+}
+const isTeam=s=>typeof s!=='object';
+
+/* ---------- tables ---------- */
+function table(comp,grp){
+ const teams=COMPS[comp].groups[grp];
+ const games=FX.filter(f=>f.comp===comp&&f.round===grp||(comp==='shc'&&f.comp==='shc'&&/^Round/.test(f.round)));
+ const row=Object.fromEntries(teams.map(t=>[t,{team:t,p:0,w:0,d:0,l:0,fg:0,fp:0,ag:0,ap:0,pts:0}]));
+ for(const g of games){
+  if(!g.score||!row[g.home]||!row[g.away])continue;
+  const H=row[g.home],A=row[g.away],h=total(g.score.h),a=total(g.score.a);
+  H.p++;A.p++;H.fg+=g.score.h[0];H.fp+=g.score.h[1];H.ag+=g.score.a[0];H.ap+=g.score.a[1];
+  A.fg+=g.score.a[0];A.fp+=g.score.a[1];A.ag+=g.score.h[0];A.ap+=g.score.h[1];
+  if(h>a){H.w++;A.l++;H.pts+=2}else if(a>h){A.w++;H.l++;A.pts+=2}else{H.d++;A.d++;H.pts++;A.pts++}
+ }
+ const rows=Object.values(row).map(r=>({...r,for:r.fg*3+r.fp,ag3:r.ag*3+r.ap,diff:r.fg*3+r.fp-(r.ag*3+r.ap)}))
+  .sort((x,y)=>y.pts-x.pts||y.diff-x.diff||y.for-x.for||x.team.localeCompare(y.team));
+ return{rows,complete:games.length>0&&games.every(g=>g.score),played:games.filter(g=>g.score).length,games:games.length};
+}
+
+/* ---------- drawing ---------- */
+const ICON={
+ share:'<svg class="i" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>',
+ cal:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>',
+ link:'<svg class="i" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
+ pin:'<svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px;vertical-align:-2px"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+ score:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14M7 10v4M17 10v4"/></svg>'};
+const sortKey=f=>f.date+' '+(f.weekend?'99':(f.time||'98'));
+const isMine=f=>!!county&&[name(f.home),name(f.away)].some(n=>norm(n)===norm(county));
+function visible(){
+ return FX.filter(f=>(sport==='all'||f.sport===sport)&&(!onlyMine||!county||isMine(f)));
+}
+function teamCell(side,f,cls){
+ const n=name(side),known=isTeam(side),me=county&&known&&norm(n)===norm(county);
+ let sc='';
+ if(f.score){const s=cls==='home'?f.score.h:f.score.a,won=winnerOf(f)===side;
+  sc=`<span class="sc">${scoreTxt(s)} <span class="tot">(${total(s)})</span></span>`;cls+=won?' won':''}
+ return`<div class="t ${cls}${known?'':' tbc'}${me?' me':''}">${esc(n)}${sc}</div>`;
+}
+function card(f){
+ const meta=`<div class="meta"><span class="comp">${esc(f.compName)}</span><span>${esc(f.round)}</span></div>`;
+ const level=f.score&&total(f.score.h)===total(f.score.a);
+ const where=[level&&winnerOf(f)&&`<span>Level at the end: ${esc(winnerOf(f))} went through</span>`,f.venue&&`<span>${ICON.pin} ${esc(f.venue)}</span>`,f.ref&&`<span class="ref">Referee: ${esc(f.ref)}</span>`].filter(Boolean).join('');
+ const mid=f.score?'<div class="mid ft">FT</div>':`<div class="mid">${f.weekend?'TBC':esc(f.time?fmtTime(f.time):'v')}</div>`;
+ const body=f.single?`<div class="t">${esc(f.home)}</div>`:`<div class="teams">${teamCell(f.home,f,'home')}${mid}${teamCell(f.away,f,'away')}</div>`;
+ const acts=`<div class="acts">
+  <button data-act="share" data-id="${esc(f.id)}">${ICON.share}Share</button>
+  ${f.score?'':`<button data-act="cal" data-id="${esc(f.id)}">${ICON.cal}Add to calendar</button>`}
+  ${!f.score&&!f.single&&isTeam(f.home)&&isTeam(f.away)?`<button data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}
+  ${f.url?`<a class="btn" href="${esc(f.url)}" target="_blank" rel="noopener">${ICON.link}Details</a>`:''}</div>`;
+ return`<article class="fx${isMine(f)?' mine':''}">${meta}${body}${where?`<div class="info">${where}</div>`:''}${acts}</article>`;
+}
+function dayHead(f){return f.weekend?weekendLabel(f.date):fmtDay(f.date)}
+function drawList(){
+ const el=$('list'),t=today();
+ if(tab==='tables')return drawTables();
+ let rows=visible();
+ if(tab==='fixtures')rows=rows.filter(f=>!f.score&&(f.date>=t||f.weekend&&addDays(f.date,0)>=t)).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)));
+ else rows=rows.filter(f=>f.score).sort((a,b)=>sortKey(b).localeCompare(sortKey(a)));
+ if(!rows.length){el.innerHTML=`<div class="empty">${tab==='fixtures'?'No fixtures to show for this choice.':'No results yet. They appear here as soon as munster.gaa.ie posts them.'}</div>`;return}
+ let html='',last='';
+ for(const f of rows){const h=dayHead(f);if(h!==last){html+=`<h3 class="day">${esc(h)}</h3>`;last=h}html+=card(f)}
+ el.innerHTML=html;
+}
+function drawTables(){
+ let html='';
+ for(const [c,C] of Object.entries(COMPS)){
+  if(sport!=='all'&&C.sport!==sport)continue;
+  if(onlyMine&&county&&!FX.some(f=>f.comp===c&&isMine(f)))continue;
+  if(!C.groups){ // knockout
+   const ko=FX.filter(f=>f.comp===c);
+   html+=`<div class="tbl"><h3>${esc(C.name)}</h3>${ko.map(f=>{
+    const s=f.score?` <b>${scoreTxt(f.score.h)}</b> – <b>${scoreTxt(f.score.a)}</b> `:' v ';
+    return`<p class="note" style="font-size:15px;color:var(--muted)"><span style="color:var(--dim)">${esc(f.round)}:</span> ${esc(name(f.home))}${s}${esc(name(f.away))}</p>`}).join('')}</div>`;
+   continue;
+  }
+  for(const g of Object.keys(C.groups)){
+   const t=table(c,g);
+   html+=`<div class="tbl"><h3>${esc(C.name)}${g==='Round robin'?'':' · '+esc(g)}</h3>
+   <table><thead><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>Diff</th><th>Pts</th></tr></thead><tbody>
+   ${t.rows.map((r,i)=>`<tr class="${i<C.qual&&t.played?'q':''}${county&&r.team===county?' me':''}"><td>${i+1}</td><td>${esc(r.team)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.diff>0?'+':''}${r.diff}</td><td>${r.pts}</td></tr>`).join('')}
+   </tbody></table><p class="note">${esc(C.note)} ${t.played} of ${t.games} games played. Teams level on points are split by score difference, then total scored.</p></div>`;
+  }
+ }
+ $('list').innerHTML=html||'<div class="empty">No tables for this choice.</div>';
+}
+function drawNext(){
+ const t=today();
+ const up=FX.filter(f=>!f.score&&!f.single&&f.date>=t&&(!county||isMine(f))).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)));
+ const f=up[0],el=$('next');
+ if(!f){el.innerHTML=`<div class="lbl">${county?'Next for '+esc(county):'Next match'}</div><div class="when">No more 2027 fixtures listed yet.</div>`;return}
+ const start=f.weekend?addDays(f.date,-1):f.date;
+ const days=Math.round((toDate(start)-toDate(t))/864e5);
+ const count=days<=0?(f.weekend?'This weekend':'Today'):days===1?'Tomorrow':(f.weekend?'In '+days+' days':'In '+days+' days');
+ el.innerHTML=`<div class="lbl">${county?'Next for '+esc(county):'Next match'} · ${esc(f.compName)}</div>
+  <div class="vs">${esc(name(f.home))}<span>v</span>${esc(name(f.away))}</div>
+  <div class="when">${esc(whenText(f))}${f.venue?' · '+esc(f.venue):''}</div>
+  <div class="count">${esc(count)}</div>`;
+}
+function drawStatus(state){
+ const s=$('status'),txt=$('stext');s.classList.toggle('err',state==='err');s.classList.toggle('spin',state==='busy');
+ const at=feed?.at?new Date(feed.at):null;
+ const when=at?(ymd(at)===ymd(new Date())?at.toLocaleTimeString('en-IE',{hour:'2-digit',minute:'2-digit'}):fmtShort(ymd(at))):'';
+ txt.textContent=state==='busy'?'Checking for updates…':state==='err'?(at?'No signal. Showing fixtures saved '+when:'No signal. Showing the published list'):(at?'Updated '+when:'');
+}
+function draw(){
+ document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
+ document.querySelectorAll('#chips [data-sport]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sport===sport));
+ $('onlymine').hidden=!county;$('onlymine').textContent='Only '+(county||'my county');$('onlymine').setAttribute('aria-pressed',onlyMine&&!!county);
+ drawNext();drawList();
+}
+
+/* ---------- actions ---------- */
+function shareText(f){
+ const vs=f.single?f.home:name(f.home)+(f.score?' '+scoreTxt(f.score.h)+' ':' v ')+name(f.away)+(f.score?' '+scoreTxt(f.score.a):'');
+ return f.compName+(f.round?' ('+f.round+')':'')+': '+vs+(f.score?'':'\n'+whenText(f,true)+(f.venue?', '+f.venue:''));
+}
+async function share(f){
+ const text=shareText(f),url=location.origin+location.pathname;
+ if(navigator.share){try{await navigator.share({text,url});return}catch(e){if(e.name==='AbortError')return}}
+ open('https://wa.me/?text='+encodeURIComponent(text+'\n'+url),'_blank','noopener');
+}
+function ics(f){
+ const pad=s=>s.replace(/-/g,''),stamp=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+ const icsEsc=s=>String(s).replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
+ let when;
+ if(f.time&&!f.weekend){const[h,m]=f.time.split(':').map(Number);const end=String(h+2).padStart(2,'0')+String(m).padStart(2,'0');
+  when=`DTSTART:${pad(f.date)}T${f.time.replace(':','')}00\r\nDTEND:${pad(f.date)}T${end}00`}
+ else{const s=f.weekend?addDays(f.date,-1):f.date;when=`DTSTART;VALUE=DATE:${pad(s)}\r\nDTEND;VALUE=DATE:${pad(addDays(f.date,1))}`}
+ const body=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Munster GAA Fixtures (unofficial)//EN','BEGIN:VEVENT',
+  'UID:'+f.id+'-2027@munstergaa.github.io','DTSTAMP:'+stamp,when,
+  'SUMMARY:'+icsEsc(name(f.home)+(f.single?'':' v '+name(f.away))),
+  'LOCATION:'+icsEsc(f.venue||''),
+  'DESCRIPTION:'+icsEsc(f.compName+(f.round?' – '+f.round:'')+(f.time&&!f.weekend?'':'\nTime to be confirmed. Check munster.gaa.ie.')),
+  'END:VEVENT','END:VCALENDAR'].join('\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type:'text/calendar'}));
+ a.download=(name(f.home)+'-v-'+name(f.away)).replace(/[^\w-]+/g,'-')+'.ics';document.body.append(a);a.click();
+ setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Calendar file downloaded. Open it to add the match.');
+}
+function keepScore(f){
+ const q=new URLSearchParams({home:name(f.home),away:name(f.away),match:f.compName+(f.round?' – '+f.round:'')});
+ location.href='../?'+q;
+}
+$('list').addEventListener('click',e=>{
+ const b=e.target.closest('button[data-act]');if(!b)return;
+ const f=FX.find(x=>x.id===b.dataset.id);if(!f)return;
+ ({share,cal:ics,keep:keepScore})[b.dataset.act](f);
+});
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;store.set('tab',tab);draw()});
+document.querySelectorAll('#chips [data-sport]').forEach(b=>b.onclick=()=>{sport=b.dataset.sport;store.set('sport',sport);draw()});
+$('onlymine').onclick=()=>{onlyMine=!onlyMine;store.set('onlyMine',onlyMine);draw()};
+$('county').value=county;
+$('county').onchange=e=>{county=e.target.value;store.set('county',county);draw()};
+$('refresh').onclick=()=>update();
+
+async function update(){
+ drawStatus('busy');
+ try{feed=await fetchFeed();store.set('feed',feed);build();draw();drawStatus('ok')}
+ catch(e){drawStatus('err')}
+}
+build();draw();drawStatus(feed?'ok':'busy');update();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!feed||Date.now()-feed.at>15*60e3))update()});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
