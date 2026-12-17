@@ -749,6 +749,8 @@ $('phsave').onclick=()=>{
 };
 
 // Opened from the Fixtures app with "Keep score": fill in the match name and teams.
+// Munster counties get their own colours.
+const COUNTY_COL={tipperary:'#1d5fbf',clare:'#f5b400',cork:'#d4232b',waterford:'#ffffff',limerick:'#12a150',kerry:'#0b6b37'};
 function fromFixtures(){
   const q=new URLSearchParams(location.search),home=q.get('home'),away=q.get('away');
   if(!home||!away)return;
@@ -757,7 +759,8 @@ function fromFixtures(){
   const started=S.log.length||S.clock.phase>0;
   if(started&&!same&&!confirm('Set up '+home+' v '+away+'? This starts a new match and clears the current scores, stats and log.'))return;
   if(!same){S.log=[];S.clock=newClock();S.players=[{},{}];S.note=''}
-  S.teams[0].name=home;S.teams[1].name=away;S.title=q.get('match')||S.title;
+  S.teams[0].name=home;S.teams[1].name=away;
+  [home,away].forEach((n,i)=>{const c=COUNTY_COL[n.trim().toLowerCase()];if(c)S.teams[i].color=c});S.title=q.get('match')||S.title;
   if(q.has('note'))S.note=q.get('note');
   save();
 }
