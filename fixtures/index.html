@@ -213,19 +213,20 @@ const CHANNELS={
  streamsport:{name:'StreamSport',src:'tv/streamsport.png',h:18},
  gaaplus:{name:'GAA+',src:'tv/gaaplus.png',h:18},
  tg4:{name:'TG4',src:'tv/tg4.png'},
+ sporttg4:{name:'Spórt TG4 on YouTube',src:'tv/sporttg4-youtube.png',h:18},
  rte:{name:'RTÉ',src:'tv/rte.png',h:14},
 };
 const TV={
  // McGrath Cup: group games on StreamSport, final on TG4
  'mcg-a1':['streamsport'],'mcg-a2':['streamsport'],'mcg-a3':['streamsport'],
  'mcg-b1':['streamsport'],'mcg-b2':['streamsport'],'mcg-b3':['streamsport'],
- 'mcg-f':['tg4'],
+ 'mcg-f':['tg4','sporttg4'],
  // Munster Hurling League
  'mhl-a1':['streamsport'], // Tipperary v Cork
- 'mhl-a2':['tg4'],         // Cork v Waterford
+ 'mhl-a2':['tg4','sporttg4'],       // Cork v Waterford
  'mhl-a3':['streamsport'], // Waterford v Tipperary
  'mhl-b1':['streamsport'],'mhl-b2':['streamsport'],'mhl-b3':['streamsport'],
- 'mhl-f':['tg4'],
+ 'mhl-f':['tg4','sporttg4'],
 };
 function tvLine(f){
  const list=(TV[f.id]||[]).filter(k=>CHANNELS[k]);
