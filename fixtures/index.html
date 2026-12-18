@@ -81,6 +81,9 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .mid.ft{background:#ffffff1a;color:var(--muted)}
 .info{font-size:14px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
 .info .ref{color:var(--dim)}
+.tv{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+.tv img{height:28px;width:auto;display:block;border-radius:4px}
+.next .tv{margin-top:8px}
 .acts{display:flex;flex-wrap:wrap;gap:6px}
 .acts button,.acts .btn{min-height:36px;font-size:14px;padding:0 10px;background:#ffffff12}
 .acts .keep,.next .keep{background:var(--lamp);color:var(--board)}
@@ -202,6 +205,23 @@ const BASE=[
  F('shc-5b','shc','Round 5','Waterford','Clare','2027-05-23',null,'Azzurri Walsh Park, Waterford','',W),
  F('shc-f','shc','Final',{pos:1},{pos:2},'2027-06-05',null,'',''),
 ];
+
+/* ---------- broadcasters ----------
+   Which matches are on TV or streamed, by fixture id from BASE above, e.g. 'mcg-a1':['streamsport'].
+   A match can have more than one. Leave a match out to show nothing. */
+const CHANNELS={
+ streamsport:{name:'StreamSport',src:'tv/streamsport.png'},
+ gaaplus:{name:'GAA+',src:'tv/gaaplus.png'},
+ tg4:{name:'TG4',src:'tv/tg4.png'},
+ rte:{name:'RTÉ',src:'tv/rte.png'},
+};
+const TV={
+};
+function tvLine(f){
+ const list=(TV[f.id]||[]).filter(k=>CHANNELS[k]);
+ if(!list.length||f.score)return'';
+ return`<div class="tv">Live on ${list.map(k=>`<img src="${CHANNELS[k].src}" alt="${esc(CHANNELS[k].name)}" title="${esc(CHANNELS[k].name)}">`).join('')}</div>`;
+}
 
 /* ---------- state ---------- */
 const store={get:(k,d)=>{try{const v=localStorage.getItem('mgf.'+k);return v==null?d:JSON.parse(v)}catch{return d}},
@@ -400,7 +420,7 @@ function card(f){
   ${f.score?'':`<button data-act="cal" data-id="${esc(f.id)}">${ICON.cal}Add to calendar</button>`}
   ${!f.score&&!f.single&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}
   ${f.url?`<a class="btn" href="${esc(f.url)}" target="_blank" rel="noopener">${ICON.link}Details</a>`:''}</div>`;
- return`<article class="fx${isMine(f)?' mine':''}">${meta}${body}${where?`<div class="info">${where}</div>`:''}${acts}</article>`;
+ return`<article class="fx${isMine(f)?' mine':''}">${meta}${body}${where?`<div class="info">${where}</div>`:''}${tvLine(f)}${acts}</article>`;
 }
 function dayHead(f){return f.weekend?weekendLabel(f.date):fmtDay(f.date)}
 function drawList(){
@@ -446,7 +466,7 @@ function drawNext(){
  const count=days<=0?(f.weekend?'This weekend':'Today'):days===1?'Tomorrow':(f.weekend?'In '+days+' days':'In '+days+' days');
  el.innerHTML=`<div class="lbl">${county?'Next for '+esc(county):'Next match'} · ${esc(f.compName)}</div>
   <div class="vs">${esc(name(f.home))}<span>v</span>${esc(name(f.away))}</div>
-  <div class="when">${esc(whenText(f))}${f.venue?' · '+esc(f.venue):''}</div>
+  <div class="when">${esc(whenText(f))}${f.venue?' · '+esc(f.venue):''}</div>${tvLine(f)}
   <div class="row"><div class="count">${esc(count)}</div>${isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`;
 }
 function drawStatus(state){
