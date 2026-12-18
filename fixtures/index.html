@@ -84,8 +84,8 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .tv{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
 .tv img{height:16px;width:auto;display:block;border-radius:3px}
 .next .tv{margin-top:8px}
-.acts{display:flex;flex-wrap:wrap;gap:6px}
-.acts button,.acts .btn{min-height:36px;font-size:14px;padding:0 10px;background:#ffffff12}
+.acts{display:flex;gap:6px}
+.acts button,.acts .btn{flex:1 1 0;flex-direction:column;gap:3px;min-height:54px;font-size:13px;line-height:1.1;padding:6px 2px;background:#ffffff12;white-space:nowrap}
 .acts .keep,.next .keep{background:var(--lamp);color:var(--board)}
 .next .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
 .next .row .count{margin-top:0}
@@ -427,9 +427,9 @@ function card(f){
  const body=f.single?`<div class="t">${esc(f.home)}</div>`:`<div class="teams">${teamCell(f.home,f,'home')}${mid}${teamCell(f.away,f,'away')}</div>`;
  const acts=`<div class="acts">
   <button data-act="share" data-id="${esc(f.id)}">${ICON.share}Share</button>
-  ${f.score?'':`<button data-act="cal" data-id="${esc(f.id)}">${ICON.cal}Add to calendar</button>`}
-  ${!f.score&&!f.single&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}
-  ${f.url?`<a class="btn" href="${esc(f.url)}" target="_blank" rel="noopener">${ICON.link}Details</a>`:''}</div>`;
+  ${f.score?'':`<button data-act="cal" data-id="${esc(f.id)}" aria-label="Add to calendar">${ICON.cal}Calendar</button>`}
+  ${f.url?`<a class="btn" href="${esc(f.url)}" target="_blank" rel="noopener">${ICON.link}Details</a>`:''}
+  ${!f.score&&!f.single&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`;
  return`<article class="fx${isMine(f)?' mine':''}">${meta}${body}${where?`<div class="info">${where}</div>`:''}${tvLine(f)}${acts}</article>`;
 }
 function dayHead(f){return f.weekend?weekendLabel(f.date):fmtDay(f.date)}
