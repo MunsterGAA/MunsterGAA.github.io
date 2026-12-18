@@ -82,7 +82,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .info{font-size:14px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
 .info .ref{color:var(--dim)}
 .tv{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
-.tv img{height:22px;width:auto;display:block;border-radius:3px}
+.tv img{height:16px;width:auto;display:block;border-radius:3px}
 .next .tv{margin-top:8px}
 .acts{display:flex;flex-wrap:wrap;gap:6px}
 .acts button,.acts .btn{min-height:36px;font-size:14px;padding:0 10px;background:#ffffff12}
@@ -210,10 +210,10 @@ const BASE=[
    Which matches are on TV or streamed, by fixture id from BASE above, e.g. 'mcg-a1':['streamsport'].
    A match can have more than one. Leave a match out to show nothing. */
 const CHANNELS={
- streamsport:{name:'StreamSport',src:'tv/streamsport.png'},
- gaaplus:{name:'GAA+',src:'tv/gaaplus.png'},
+ streamsport:{name:'StreamSport',src:'tv/streamsport.png',h:18},
+ gaaplus:{name:'GAA+',src:'tv/gaaplus.png',h:18},
  tg4:{name:'TG4',src:'tv/tg4.png'},
- rte:{name:'RTÉ',src:'tv/rte.png',h:15},
+ rte:{name:'RTÉ',src:'tv/rte.png',h:14},
 };
 const TV={
 };
