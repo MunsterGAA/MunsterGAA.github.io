@@ -213,14 +213,14 @@ const CHANNELS={
  streamsport:{name:'StreamSport',src:'tv/streamsport.png'},
  gaaplus:{name:'GAA+',src:'tv/gaaplus.png'},
  tg4:{name:'TG4',src:'tv/tg4.png'},
- rte:{name:'RTÉ',src:'tv/rte.png'},
+ rte:{name:'RTÉ',src:'tv/rte.png',h:15},
 };
 const TV={
 };
 function tvLine(f){
  const list=(TV[f.id]||[]).filter(k=>CHANNELS[k]);
  if(!list.length||f.score)return'';
- return`<div class="tv">Live on ${list.map(k=>`<img src="${CHANNELS[k].src}" alt="${esc(CHANNELS[k].name)}" title="${esc(CHANNELS[k].name)}">`).join('')}</div>`;
+ return`<div class="tv">Live on ${list.map(k=>`<img src="${CHANNELS[k].src}"${CHANNELS[k].h?` style="height:${CHANNELS[k].h}px"`:''} alt="${esc(CHANNELS[k].name)}" title="${esc(CHANNELS[k].name)}">`).join('')}</div>`;
 }
 
 /* ---------- state ---------- */
