@@ -269,7 +269,18 @@ function tvLine(f){
 const store={get:(k,d)=>{try{const v=localStorage.getItem('mgf.'+k);return v==null?d:JSON.parse(v)}catch{return d}},
              set:(k,v)=>{try{localStorage.setItem('mgf.'+k,JSON.stringify(v))}catch{}}};
 const qs=new URLSearchParams(location.search);
-const today=()=>qs.get('today')||ymd(new Date());
+// Fixture dates and times are Irish time. Work in Irish time on every phone, so fans abroad
+// see the right day, the right calendar time and live scores at the right moment.
+function dublinYmd(d=new Date()){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Dublin',year:'numeric',month:'2-digit',day:'2-digit'}).format(d)}catch(e){return ymd(d)}}
+// a fixture's date and time (Irish time) as a moment: Irish summer time runs from 1am UTC on the
+// last Sunday of March to 1am UTC on the last Sunday of October
+function dublinMs(date,time){
+ const[y,mo,d]=date.split('-').map(Number),[h,mi]=(time||'00:00').split(':').map(Number);
+ const lastSun=m=>{const x=new Date(Date.UTC(y,m+1,0));return Date.UTC(y,m,x.getUTCDate()-x.getUTCDay(),1)};
+ const utc=Date.UTC(y,mo-1,d,h,mi),guess=utc-36e5;
+ return guess>=lastSun(2)&&guess<lastSun(9)?guess:utc;
+}
+const today=()=>qs.get('today')||dublinYmd();
 let tab=store.get('tab','fixtures');if(tab==='live')tab='fixtures';let sport=store.get('sport','all');if(sport==='Other')sport='all';
 let county=store.get('county','');
 let feed=store.get('feed',null); // {at, events:[...]}
@@ -571,9 +582,9 @@ function ics(f){
  const pad=s=>s.replace(/-/g,''),stamp=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
  const icsEsc=s=>String(s).replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
  let when;
- if(f.time&&!f.weekend){const[h,m]=f.time.split(':').map(Number);const e=toDate(f.date);e.setHours(h+2,m);
-  const endDate=ymd(e),end=String(e.getHours()).padStart(2,'0')+String(e.getMinutes()).padStart(2,'0');
-  when=`DTSTART:${pad(f.date)}T${f.time.replace(':','')}00\r\nDTEND:${pad(endDate)}T${end}00`}
+ if(f.time&&!f.weekend){ // in UTC, so calendars abroad show the right local time
+  const z=ms=>new Date(ms).toISOString().replace(/[-:]/g,'').slice(0,15)+'Z',s=dublinMs(f.date,f.time);
+  when=`DTSTART:${z(s)}\r\nDTEND:${z(s+2*36e5)}`}
  else{const s=f.weekend?addDays(f.date,-1):f.date;when=`DTSTART;VALUE=DATE:${pad(s)}\r\nDTEND;VALUE=DATE:${pad(addDays(f.date,1))}`}
  const body=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Munster GAA Fixtures//EN','BEGIN:VEVENT',
   'UID:'+f.id+'-2027@munstergaa.github.io','DTSTAMP:'+stamp,when,
@@ -610,13 +621,13 @@ document.querySelector('.top .logo').addEventListener('click',()=>{
 $('refresh').onclick=()=>update();
 
 /* ---------- live scores ----------
-   Kept by Munster GAA staff in the Score Tracker (Go live). Only shown for a match someone is scoring:
-   from throw-in, and dropped if nothing new arrives for 30 minutes (3 hours after full time),
-   or as soon as the official result is in. */
+   Kept by Munster GAA staff in the Score Tracker (Go live). Only shown for a match someone is scoring,
+   from throw-in. Dropped if nothing new arrives for an hour in play (40 minutes at half-time), and replaced
+   by the result at full time: the scorer's until munster.gaa.ie posts the official one. */
 // a live score sent more than 30 minutes before throw-in can only be a test: ignore it
 function beforeThrowIn(f,L){
  const day=f.weekend?addDays(f.date,-1):f.date;
- const start=new Date(day+'T'+(f.time&&!f.weekend?f.time:'00:00')+':00').getTime();
+ const start=dublinMs(day,f.time&&!f.weekend?f.time:'00:00');
  return (+L.t||0)<start-30*6e4;
 }
 const LIVE_DB='https://munster-gaa-live-default-rtdb.europe-west1.firebasedatabase.app';

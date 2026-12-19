@@ -888,13 +888,15 @@ async function liveSend(M=S){
 function liveSoon(){if(!S.live||!S.fx)return;const lv=lvOf(S.fx),M=S;clearTimeout(lv.timer);lv.timer=setTimeout(()=>liveSend(M),400)}
 async function liveDel(fx){try{await fetch(livePath(fx)+await token(),{method:'DELETE'})}catch(e){}}
 // keep the screen on while any match on this phone is live: a locked phone sends nothing
-let wake=null;
+let wake=null,waking=false;
 async function syncWake(){
   const want=allMatches().some(m=>m.live)&&!document.hidden;
   try{
-    if(want&&!wake&&navigator.wakeLock){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}
+    if(want&&!wake&&!waking&&navigator.wakeLock){waking=true;wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}
     else if(!want&&wake){const w=wake;wake=null;await w.release()}
   }catch(e){wake=null}
+  waking=false;
+  if(wake&&!allMatches().some(m=>m.live))syncWake(); // switched off while the request was pending
 }
 document.addEventListener('visibilitychange',()=>{syncWake();if(!document.hidden)for(const M of allMatches())if(M.live)liveSend(M)});
 function drawLive(){
@@ -920,7 +922,10 @@ $('lsw').onclick=()=>{
 };
 // Go live is for match day: ask first if this match is on another day
 function dayCheck(go){
-  const n=new Date(),today=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');
+  // today in Irish time, the same as the fixture dates
+  const n=new Date();let today;
+  try{today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Dublin',year:'numeric',month:'2-digit',day:'2-digit'}).format(n)}
+  catch(e){today=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0')}
   if(S.day&&today>=S.day&&today<=(S.day2||S.day))return go();
   const fmt=d=>new Date(d+'T12:00:00').toLocaleDateString('en-IE',{weekday:'long',day:'numeric',month:'long'});
   // a match saved before dates were stored: ask, rather than go live silently
