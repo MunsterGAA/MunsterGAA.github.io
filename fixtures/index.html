@@ -618,12 +618,22 @@ let live=store.get('live',{}),liveTimer=0;
 function liveFor(f){
  const L=live[f.id];
  if(!L||f.score||f.single||!(L.ph>=1&&L.ph<=4)||!Array.isArray(L.hs)||!Array.isArray(L.as))return null;
- const age=Date.now()-(+L.t||0);if(age>(L.ph===4?3*36e5:30*6e4))return null;
+ // dropped if nothing arrives for an hour in play, 40 minutes at half-time, 3 hours after full time
+ const age=Date.now()-(+L.t||0);if(age>(L.ph===4?3*36e5:L.ph===2?40*6e4:60*6e4))return null;
  // the scorer may have swapped sides
  return norm(L.h)===norm(name(f.away))||norm(L.a)===norm(name(f.home))?{...L,hs:L.as,as:L.hs}:L;
 }
 const liveRows=()=>visible().filter(f=>liveFor(f)).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)));
-function liveTxt(L){return L.ph===4?'Full time':L.ph===2?'Half-time':(L.ph===1?'1st half':'2nd half')+(L.min?' · '+L.min+"'":'')}
+// the minute runs on from the last update, so it keeps moving between scores
+function liveMin(L){
+ if(!(L.ph===1||L.ph===3))return'';
+ if(typeof L.el!=='number'||!L.len)return L.min||'';
+ const ms=L.el+(L.run?Math.max(0,Date.now()-(+L.t||Date.now())):0);
+ const m=Math.max(1,Math.ceil(ms/6e4)),len=+L.len,off=L.ph===3?len:0;
+ if(m-len>15)return''; // clock left running: show no minute rather than a silly one
+ return m>len?(len+off)+'+'+(m-len):String(m+off);
+}
+function liveTxt(L){const m=liveMin(L);return L.ph===4?'Full time':L.ph===2?'Half-time':(L.ph===1?'1st half':'2nd half')+(m?' · '+m+"'":'')}
 const liveWanted=()=>FX.some(f=>!f.score&&!f.single&&(f.date===today()||f.weekend&&addDays(f.date,-1)===today()))||Object.keys(live).some(id=>{const f=FX.find(x=>x.id===id);return f&&liveFor(f)});
 async function fetchLive(){
  try{const r=await fetch(LIVE_DB+'/live.json',{cache:'no-store'});
@@ -644,6 +654,8 @@ async function update(){
  catch(e){drawStatus('err')}
 }
 build();draw();drawStatus(feed?'ok':'busy');update().then(()=>pollLive(true));
+// move live minutes on every half minute
+setInterval(()=>{if(!document.hidden&&liveRows().length)draw()},30e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!feed||Date.now()-feed.at>15*60e3)update();pollLive(true)}});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
 </script>

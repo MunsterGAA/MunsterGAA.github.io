@@ -77,6 +77,8 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .clock .ctl{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .go{background:var(--lamp);color:var(--navy)}
 /* more than one match on this phone */
+.mtoast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);z-index:20;background:var(--lamp);color:var(--navy);font:700 17px Barlow,sans-serif;padding:12px 18px;border-radius:12px;box-shadow:0 10px 30px #000a;white-space:nowrap;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.mtoast[hidden]{display:none}
 .mbox{display:flex;flex-direction:column;gap:2px}.mbox[hidden]{display:none}
 .mstrip{display:flex;gap:6px;align-items:stretch;overflow-x:auto;scrollbar-width:none}
 .mstrip .mi{flex:1 1 0;min-width:120px;flex-direction:column;align-items:stretch;gap:1px;padding:6px 10px;min-height:56px;background:var(--board);box-shadow:inset 0 0 0 1px #ffffff1a;text-align:left}
@@ -305,6 +307,7 @@ footer a{color:var(--lamp)}
 </div></header>
 <main class="wrap">
 
+<div class="mtoast" id="mtoast" role="status" hidden></div>
 <div class="mbox" id="mbox" hidden>
  <nav class="mstrip" id="mstrip" aria-label="Your matches"></nav>
  <button class="mclose" id="mclose">Close this match</button>
@@ -840,7 +843,10 @@ async function signIn(email,password){
 const livePath=fx=>LIVE.db+'/live/'+encodeURIComponent(fx)+'.json?auth=';
 function livePayload(){
   const a=tally(0),b=tally(1);
-  return {h:nm(0).slice(0,58),a:nm(1).slice(0,58),hs:[a.g,a.p],as:[b.g,b.p],ph:S.clock.phase,min:minuteNow()||'',t:{'.sv':'timestamp'}};
+  const c=S.clock,inPlay=c.phase===1||c.phase===3;
+  // el: time played in this half when sent; run: clock running. Fans' phones carry the minute on from these.
+  return {h:nm(0).slice(0,58),a:nm(1).slice(0,58),hs:[a.g,a.p],as:[b.g,b.p],ph:c.phase,min:minuteNow()||'',
+    el:inPlay?Math.round(elapsed()):0,run:inPlay&&!!c.run,len:S.len,t:{'.sv':'timestamp'}};
 }
 async function liveSend(M=S){
   if(!M.live||!M.fx)return;
@@ -863,7 +869,18 @@ async function liveSend(M=S){
 }
 function liveSoon(){if(!S.live||!S.fx)return;const lv=lvOf(S.fx),M=S;clearTimeout(lv.timer);lv.timer=setTimeout(()=>liveSend(M),400)}
 async function liveDel(fx){try{await fetch(livePath(fx)+await token(),{method:'DELETE'})}catch(e){}}
+// keep the screen on while any match on this phone is live: a locked phone sends nothing
+let wake=null;
+async function syncWake(){
+  const want=allMatches().some(m=>m.live)&&!document.hidden;
+  try{
+    if(want&&!wake&&navigator.wakeLock){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}
+    else if(!want&&wake){const w=wake;wake=null;await w.release()}
+  }catch(e){wake=null}
+}
+document.addEventListener('visibilitychange',()=>{syncWake();if(!document.hidden)for(const M of allMatches())if(M.live)liveSend(M)});
 function drawLive(){
+  syncWake();
   const bar=$('livebar');bar.hidden=!S.fx;if(!S.fx)return;
   const lv=lvOf(S.fx),on=!!S.live,bad=on&&!!lv.err;
   bar.classList.toggle('on',on&&!bad);bar.classList.toggle('bad',bad);
@@ -871,7 +888,7 @@ function drawLive(){
   $('lout').hidden=on||!auth;
   const at=t=>new Date(t).toLocaleTimeString('en-IE',{hour:'2-digit',minute:'2-digit'});
   $('ltitle').textContent=on?(bad?'Live score not sent':'Live in the Fixtures app'):'Live score off';
-  $('lsub').textContent=on?(lv.err==='net'?'No signal. It sends again on the next score or within a minute.':lv.err==='denied'?'This login is not allowed to publish. Sign out and use the staff login.':lv.sent?'Score sent '+at(lv.sent):'Sending…')
+  $('lsub').textContent=on?(lv.err==='net'?'No signal. It sends again on the next score or within a minute.':lv.err==='denied'?'This login is not allowed to publish. Sign out and use the staff login.':lv.sent?'Score sent '+at(lv.sent)+(navigator.wakeLock?' · screen stays on':''):'Sending…')
     :lv.err==='signin'?'Signed out. Tap Go live to sign in again.':auth?'Signed in as '+auth.email:'Tap Go live to show this score in the Fixtures app';
 }
 $('lsw').onclick=()=>{
@@ -938,11 +955,16 @@ async function fromFixtures(p){
     if(c==='add'){OTHERS.push(S);S={...def(),len:S.len,ask:S.ask,logo:S.logo,id:Date.now()};setUp(S,p)}
     else{dropLive(S);setUp(S,p)}
   }
-  save();redrawAll();
+  save();redrawAll();if(OTHERS.length)nowScoring();
 }
 function switchTo(M){
   if(M===S)return;
   OTHERS=OTHERS.filter(x=>x!==M);OTHERS.push(S);S=M;save();redrawAll();scrollTo({top:0,behavior:'smooth'});
+  nowScoring();
+}
+function nowScoring(){
+  const t=$('mtoast');t.textContent='Now scoring '+matchName(S);t.hidden=false;
+  clearTimeout(nowScoring.h);nowScoring.h=setTimeout(()=>t.hidden=true,2500);
 }
 function redrawAll(){
   drawTeams();drawCtl();drawLogo();
@@ -965,7 +987,7 @@ $('mclose').onclick=()=>{
 $('xno').onclick=()=>$('xdlg').close();
 $('xyes').onclick=()=>{
   $('xdlg').close();dropLive(S);
-  const rest=OTHERS.sort((a,b)=>(a.id||0)-(b.id||0));S=rest.shift();OTHERS=rest;save();redrawAll();
+  const rest=OTHERS.sort((a,b)=>(a.id||0)-(b.id||0));S=rest.shift();OTHERS=rest;save();redrawAll();nowScoring();
 };
 function start(data){
   S=load(data&&data.S);S.id=S.id||1;
