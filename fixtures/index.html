@@ -151,7 +151,7 @@ footer{font-size:12px;color:var(--dim);text-align:center;line-height:1.6;padding
  <div id="list" class="ko"></div>
 
  <footer>
-  <a href="https://munster.gaa.ie" target="_blank" rel="noopener">munster.gaa.ie</a> · <a href="../index.html">Score Tracker</a>
+  <a href="https://munster.gaa.ie" target="_blank" rel="noopener">munster.gaa.ie</a><span id="trackerlink" hidden> · <a href="../index.html">Score Tracker</a></span>
  </footer>
 </main>
 <div class="toast" id="toast" hidden></div>
@@ -439,7 +439,7 @@ function card(f){
   <button data-act="share" data-id="${esc(f.id)}">${ICON.share}Share</button>
   ${f.score?'':`<button data-act="cal" data-id="${esc(f.id)}" aria-label="Add to calendar">${ICON.cal}Calendar</button>`}
   ${f.url?`<a class="btn" href="${esc(f.url)}" target="_blank" rel="noopener">${ICON.link}Details</a>`:''}
-  ${!f.score&&!f.single&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`;
+  ${staff&&!f.score&&!f.single&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`;
  return`<article class="fx${isMine(f)?' mine':''}">${meta}${body}${where?`<div class="info">${where}</div>`:''}${tvLine(f)}${acts}</article>`;
 }
 function dayHead(f){return f.weekend?weekendLabel(f.date):fmtDay(f.date)}
@@ -488,7 +488,7 @@ function drawNext(){
  el.innerHTML=`<div class="lbl">${county?'Next for '+esc(county):'Next match'} · ${esc(f.compName)}</div>
   <div class="vs">${esc(name(f.home))}<span>v</span>${esc(name(f.away))}</div>
   <div class="when">${esc(whenText(f))}${f.venue?' · '+esc(f.venue):''}</div>${tvLine(f)}
-  <div class="row"><div class="count">${esc(count)}</div>${isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`;
+  <div class="row"><div class="count">${esc(count)}</div>${staff&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`;
 }
 function drawStatus(state){
  const s=$('status'),txt=$('stext');s.classList.toggle('err',state==='err');s.classList.toggle('spin',state==='busy');
@@ -499,6 +499,7 @@ function drawStatus(state){
  txt.title=full;$('refresh').setAttribute('aria-label',full?full+'. Check for updates':'Check for updates');
 }
 function draw(){
+ $('trackerlink').hidden=!staff;
  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
  document.querySelectorAll('#chips [data-sport]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sport===sport));
  drawNext();drawList();
@@ -545,6 +546,13 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.datase
 document.querySelectorAll('#chips [data-sport]').forEach(b=>b.onclick=()=>{sport=b.dataset.sport;store.set('sport',sport);draw()});
 $('county').value=county;
 $('county').onchange=e=>{county=e.target.value;store.set('county',county);draw()};
+// Score keeping (Keep score buttons and the Score Tracker link) is off unless switched on for this phone:
+// tap the crest five times quickly to switch it on or off.
+let staff=store.get('staff',false),taps=[];
+document.querySelector('.top .logo').addEventListener('click',()=>{
+ const now=Date.now();taps=taps.filter(x=>now-x<3000);taps.push(now);
+ if(taps.length>=5){taps=[];staff=!staff;store.set('staff',staff);draw();toast(staff?'Score keeping switched on for this phone':'Score keeping switched off')}
+});
 $('refresh').onclick=()=>update();
 
 async function update(){
