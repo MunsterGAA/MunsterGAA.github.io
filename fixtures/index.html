@@ -61,9 +61,18 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .next .when{color:var(--muted)}
 .next .count{display:inline-block;margin-top:8px;background:var(--lamp);color:var(--board);font:800 17px "Barlow Condensed",sans-serif;padding:3px 10px;border-radius:8px}
 
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);background:var(--board);border-radius:12px;padding:3px;gap:3px}
-.tabs button{background:transparent;min-height:36px;font-size:15px;border-radius:9px}
+.tabs{display:flex;background:var(--board);border-radius:12px;padding:3px;gap:3px}
+.tabs button{flex:1;background:transparent;min-height:36px;font-size:15px;border-radius:9px}
 .tabs button[aria-selected=true]{background:var(--lamp);color:var(--board)}
+.tabs button[hidden]{display:none}
+#livetab{color:#fff;background:#ff4d4f2e;gap:6px}
+#livetab::before{content:"";width:7px;height:7px;border-radius:50%;background:#ff4d4f;animation:blink 1.4s infinite}
+#livetab[aria-selected=true]{background:#ff4d4f;color:#fff}#livetab[aria-selected=true]::before{background:#fff}
+#livetab b{font-weight:800}
+button.mid{min-height:0;font-size:14px;cursor:pointer}
+.fx.lv .t{font-size:22px}.fx.lv .t .sc{font-size:34px;margin-top:2px}
+.fx.lv .lvtxt{font-size:15px}
+.next .count.live{border:0;cursor:pointer;min-height:0}
 .chips{display:flex;gap:5px;margin:-4px -14px 0;padding:0 14px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .chips::-webkit-scrollbar{display:none}
 .chips button{flex:none;min-height:32px;border-radius:999px;padding:0 11px;font-size:14px;background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
@@ -89,7 +98,6 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
 @keyframes blink{50%{opacity:.25}}
 .lvtxt{display:inline-flex;align-items:center;gap:6px;color:#ff8a8c;font-weight:700}
 .lvtxt.ft::before{display:none}
-.next .lvs{color:#fff}.next .lvs b{color:var(--lamp)}
 .next .count.live{background:#ff4d4f;color:#fff}
 .info{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
 .info .ref{color:var(--dim)}
@@ -144,6 +152,7 @@ footer{font-size:12px;color:var(--dim);text-align:center;line-height:1.6;padding
  <section class="next" id="next" aria-live="polite"></section>
 
  <div class="tabs" role="tablist">
+  <button role="tab" data-tab="live" id="livetab" aria-selected="false" hidden>Live <b id="livecount"></b></button>
   <button role="tab" data-tab="fixtures" aria-selected="true">Fixtures</button>
   <button role="tab" data-tab="results" aria-selected="false">Results</button>
   <button role="tab" data-tab="tables" aria-selected="false">Tables</button>
@@ -253,7 +262,7 @@ const store={get:(k,d)=>{try{const v=localStorage.getItem('mgf.'+k);return v==nu
              set:(k,v)=>{try{localStorage.setItem('mgf.'+k,JSON.stringify(v))}catch{}}};
 const qs=new URLSearchParams(location.search);
 const today=()=>qs.get('today')||ymd(new Date());
-let tab=store.get('tab','fixtures'), sport=store.get('sport','all');if(sport==='Other')sport='all';
+let tab=store.get('tab','fixtures');if(tab==='live')tab='fixtures';let sport=store.get('sport','all');if(sport==='Other')sport='all';
 let county=store.get('county','');
 let feed=store.get('feed',null); // {at, events:[...]}
 let FX=[]; // merged fixtures
@@ -436,33 +445,34 @@ const isMine=f=>[name(f.home),name(f.away)].some(ofCounty);
 function visible(){
  return FX.filter(f=>(sport==='all'||f.sport===sport)&&(!county||isMine(f)));
 }
-function teamCell(side,f,cls){
+function teamCell(side,f,cls,L){
  const n=name(side),known=isTeam(side),me=known&&ofCounty(n);
  let sc='';
  if(f.score){const s=cls==='home'?f.score.h:f.score.a,won=winnerOf(f)===side;
   sc=`<span class="sc">${scoreTxt(s)} <span class="tot">(${total(s)})</span></span>`;cls+=won?' won':''}
- else{const L=liveFor(f);if(L){const s=cls==='home'?L.hs:L.as;sc=`<span class="sc">${s[0]}-${String(s[1]).padStart(2,'0')} <span class="tot">(${s[0]*3+s[1]})</span></span>`}}
+ else{if(L){const s=cls==='home'?L.hs:L.as;sc=`<span class="sc">${s[0]}-${String(s[1]).padStart(2,'0')} <span class="tot">(${s[0]*3+s[1]})</span></span>`}}
  return`<div class="t ${cls}${known?'':' tbc'}${me?' me':''}">${esc(n)}${sc}</div>`;
 }
-function card(f){
+function card(f,onLive){
  const L=liveFor(f);
  const meta=`<div class="meta"><span class="comp">${esc(f.compName)}</span><span>${esc(f.round)}</span></div>`;
  const level=f.score&&total(f.score.h)===total(f.score.a);
- const where=[L&&`<span class="lvtxt${L.ph===4?' ft':''}">${esc(liveTxt(L))}</span>`,level&&winnerOf(f)&&`<span>Level at the end: ${esc(winnerOf(f))} went through</span>`,f.venue&&`<span>${ICON.pin} ${esc(f.venue)}</span>`,f.ref&&`<span class="ref">Referee: ${esc(f.ref)}</span>`].filter(Boolean).join('');
- const mid=f.score||L&&L.ph===4?'<div class="mid ft">FT</div>':L?'<div class="mid live">LIVE</div>':`<div class="mid">${f.weekend?'TBC':esc(f.time?fmtTime(f.time):'v')}</div>`;
- const body=f.single?`<div class="t">${esc(f.home)}</div>`:`<div class="teams">${teamCell(f.home,f,'home')}${mid}${teamCell(f.away,f,'away')}</div>`;
+ const where=[onLive&&L&&`<span class="lvtxt${L.ph===4?' ft':''}">${esc(liveTxt(L))}</span>`,level&&winnerOf(f)&&`<span>Level at the end: ${esc(winnerOf(f))} went through</span>`,f.venue&&`<span>${ICON.pin} ${esc(f.venue)}</span>`,f.ref&&`<span class="ref">Referee: ${esc(f.ref)}</span>`].filter(Boolean).join('');
+ const mid=f.score||L&&L.ph===4?'<div class="mid ft">FT</div>':L?(onLive?'<div class="mid live">LIVE</div>':'<button class="mid live" data-golive aria-label="Live now. See the score on the Live tab">LIVE</button>'):`<div class="mid">${f.weekend?'TBC':esc(f.time?fmtTime(f.time):'v')}</div>`;
+ const body=f.single?`<div class="t">${esc(f.home)}</div>`:`<div class="teams">${teamCell(f.home,f,'home',onLive&&L)}${mid}${teamCell(f.away,f,'away',onLive&&L)}</div>`;
  const acts=`<div class="acts">
   <button data-act="share" data-id="${esc(f.id)}">${ICON.share}Share</button>
-  ${f.score?'':`<button data-act="cal" data-id="${esc(f.id)}" aria-label="Add to calendar">${ICON.cal}Calendar</button>`}
+  ${f.score||onLive?'':`<button data-act="cal" data-id="${esc(f.id)}" aria-label="Add to calendar">${ICON.cal}Calendar</button>`}
   ${f.url?`<a class="btn" href="${esc(f.url)}" target="_blank" rel="noopener">${ICON.link}Details</a>`:''}
-  ${staff&&!f.score&&!f.single&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`;
- return`<article class="fx${isMine(f)?' mine':''}">${meta}${body}${where?`<div class="info">${where}</div>`:''}${tvLine(f)}${acts}</article>`;
+  ${staff&&!onLive&&!f.score&&!f.single&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`;
+ return`<article class="fx${isMine(f)?' mine':''}${onLive?' lv':''}">${meta}${body}${where?`<div class="info">${where}</div>`:''}${tvLine(f)}${acts}</article>`;
 }
 function dayHead(f){return f.weekend?weekendLabel(f.date):fmtDay(f.date)}
 function drawList(){
  const el=$('list'),t=today();
  if(tab==='tables')return drawTables();
  let rows=visible();
+ if(tab==='live'){el.innerHTML=liveRows().map(f=>card(f,true)).join('')||'<div class="empty">No live games right now.</div>';return}
  if(tab==='fixtures')rows=rows.filter(f=>!f.score&&(f.date>=t||f.weekend&&addDays(f.date,0)>=t)).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)));
  else rows=rows.filter(f=>f.score).sort((a,b)=>sortKey(b).localeCompare(sortKey(a)));
  if(!rows.length){el.innerHTML=`<div class="empty">${tab==='fixtures'?'No fixtures to show for this choice.':'No results yet. They appear here as soon as munster.gaa.ie posts them.'}</div>`;return}
@@ -502,9 +512,9 @@ function drawNext(){
  const days=Math.round((toDate(start)-toDate(t))/864e5);
  const count=days<=0?(f.weekend?'This weekend':'Today'):days===1?'Tomorrow':(f.weekend?'In '+days+' days':'In '+days+' days');
  el.innerHTML=`<div class="lbl">${county?'Next for '+esc(county):'Next match'} · ${esc(f.compName)}</div>
-  ${L?`<div class="vs lvs">${esc(name(f.home))} <b>${esc(L.hs[0]+'-'+String(L.hs[1]).padStart(2,'0'))}</b><span>–</span><b>${esc(L.as[0]+'-'+String(L.as[1]).padStart(2,'0'))}</b> ${esc(name(f.away))}</div>`:`<div class="vs">${esc(name(f.home))}<span>v</span>${esc(name(f.away))}</div>`}
+  <div class="vs">${esc(name(f.home))}<span>v</span>${esc(name(f.away))}</div>
   <div class="when">${esc(whenText(f))}${f.venue?' · '+esc(f.venue):''}</div>${tvLine(f)}
-  <div class="row"><div class="count${L&&L.ph<4?' live':''}">${esc(L?(L.ph===4?'Full time':'LIVE · '+liveTxt(L)):count)}</div>${staff&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`;
+  <div class="row">${L?`<button class="count live" data-golive>${L.ph===4?'Full time':'LIVE now'} · see Live tab</button>`:`<div class="count">${esc(count)}</div>`}${staff&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`;
 }
 function drawStatus(state){
  const s=$('status'),txt=$('stext');s.classList.toggle('err',state==='err');s.classList.toggle('spin',state==='busy');
@@ -516,6 +526,10 @@ function drawStatus(state){
 }
 function draw(){
  $('trackerlink').hidden=!staff;
+ const nLive=liveRows().length;
+ if(tab==='live'&&!nLive)tab='fixtures';
+ $('livetab').hidden=!nLive;$('livecount').textContent=nLive>1?nLive:'';
+ $('livetab').setAttribute('aria-label',nLive?nLive+' live game'+(nLive>1?'s':''):'Live');
  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
  document.querySelectorAll('#chips [data-sport]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sport===sport));
  drawNext();drawList();
@@ -523,6 +537,9 @@ function draw(){
 
 /* ---------- actions ---------- */
 function shareText(f){
+ const L=liveFor(f);
+ if(L&&!f.single){const sc=x=>x[0]+'-'+String(x[1]).padStart(2,'0');
+  return f.compName+(f.round?' ('+f.round+')':'')+': '+name(f.home)+' '+sc(L.hs)+', '+name(f.away)+' '+sc(L.as)+'\n'+(L.ph===4?'Full time':'LIVE, '+liveTxt(L))}
  const vs=f.single?f.home:name(f.home)+(f.score?' '+scoreTxt(f.score.h)+' ':' v ')+name(f.away)+(f.score?' '+scoreTxt(f.score.a):'');
  return f.compName+(f.round?' ('+f.round+')':'')+': '+vs+(f.score?'':'\n'+whenText(f,true)+(f.venue?', '+f.venue:''));
 }
@@ -559,7 +576,8 @@ document.addEventListener('click',e=>{
  const f=FX.find(x=>x.id===b.dataset.id);if(!f)return;
  ({share,cal:ics,keep:keepScore})[b.dataset.act](f);
 });
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;store.set('tab',tab);draw()});
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;if(tab!=='live')store.set('tab',tab);draw()});
+document.addEventListener('click',e=>{if(e.target.closest('[data-golive]')){tab='live';draw();document.querySelector('.tabs').scrollIntoView({block:'start',behavior:'smooth'})}});
 document.querySelectorAll('#chips [data-sport]').forEach(b=>b.onclick=()=>{sport=b.dataset.sport;store.set('sport',sport);draw()});
 $('county').value=county;
 $('county').onchange=e=>{county=e.target.value;store.set('county',county);draw()};
@@ -585,6 +603,7 @@ function liveFor(f){
  // the scorer may have swapped sides
  return norm(L.h)===norm(name(f.away))||norm(L.a)===norm(name(f.home))?{...L,hs:L.as,as:L.hs}:L;
 }
+const liveRows=()=>visible().filter(f=>liveFor(f)).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)));
 function liveTxt(L){return L.ph===4?'Full time':L.ph===2?'Half-time':(L.ph===1?'1st half':'2nd half')+(L.min?' · '+L.min+"'":'')}
 const liveWanted=()=>FX.some(f=>!f.score&&!f.single&&(f.date===today()||f.weekend&&addDays(f.date,-1)===today()))||Object.keys(live).some(id=>{const f=FX.find(x=>x.id===id);return f&&liveFor(f)});
 async function pollLive(){
