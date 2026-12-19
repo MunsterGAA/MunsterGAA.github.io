@@ -274,17 +274,17 @@ function compOf(title){
  if(/McGrath/i.test(title))return'mcg';
  if(/Munster Hurling League|Munster Senior Hurling League/i.test(title))return'mhl';
  if(/Minor|Under|U-?\d|Camogie|Ladies|Club|Junior|Intermediate|Schools|Colleges|Scór|All-Ireland/i.test(title))return'';
- if(/Munster/i.test(title)&&/Hurling Championship/i.test(title))return'shc';
- if(/Munster/i.test(title)&&/Football Championship/i.test(title))return'sfc';
+ if(/Munster/i.test(title)&&/Hurling (Senior )?Championship/i.test(title))return'shc';
+ if(/Munster/i.test(title)&&/Football (Senior )?Championship/i.test(title))return'sfc';
  return'';
 }
 function parseEvent(e){
- const title=plain(e.title), cut=title.lastIndexOf(' – ');
+ const title=plain(e.title);let cut=title.lastIndexOf(' – ');if(cut<0)cut=title.lastIndexOf(' - ');
  const compTxt=(cut>0?title.slice(0,cut):title).replace(/^\d{4}\s+/,'').trim();
  const rest=cut>0?title.slice(cut+3).trim():'';
  const [date,clock]=(e.start||'').split(' ');
  const time=(!e.allDay&&clock&&clock!=='00:00:00')?clock.slice(0,5):null;
- const out={feedId:e.id,title,compTxt,comp:compOf(title),date,time,venue:e.venue||'',url:e.url};
+ const out={feedId:e.id,title,compTxt,comp:compOf(title),date,time,venue:e.venue||'',url:/^https:\/\//.test(e.url||'')?e.url:''};
  let m=rest.match(/^(.+?)\s+(\d+)-(\d+)\s+(.+?)\s+(\d+)-(\d+)\b/);
  if(m){out.teams=[m[1],m[4]];out.scores=[[+m[2],+m[3]],[+m[5],+m[6]]];
   const d=plain(e.excerpt).match(/^(.+?) defeated (.+?) by/);
@@ -302,7 +302,7 @@ async function fetchFeed(){
  do{
   const r=await fetch(API+'?start_date='+from+'&end_date=2027-12-31&per_page=50&page='+page,{cache:'no-store'});
   if(!r.ok){if(r.status===404&&page===1)break;throw new Error('HTTP '+r.status)}
-  const j=await r.json();events.push(...(j.events||[]).map(slim));pages=Math.min(j.total_pages||1,10);page++;
+  const j=await r.json();events.push(...(j.events||[]).map(slim));pages=Math.min(j.total_pages||1,20);page++;
  }while(page<=pages);
  return{at:Date.now(),events};
 }
@@ -318,19 +318,24 @@ function build(){
   let f=null;
   if(ev.comp&&ev.teams){
    const want=ev.teams.map(norm).sort().join('|');
-   const pool=FX.filter(x=>x.comp===ev.comp);
+   // a final, semi-final or quarter-final named in the title only matches that round;
+   // otherwise the final is left out (two teams can meet in a group and again in the final)
+   const rnd=/Semi/i.test(ev.title)?'Semi-final':/Quarter/i.test(ev.title)?'Quarter-final':/\bFinal\b/i.test(ev.title)?'Final':'';
+   const pool=FX.filter(x=>x.comp===ev.comp&&!x.matched&&(rnd?x.round===rnd:x.round!=='Final'));
    f=pool.find(x=>[name(x.home),name(x.away)].map(norm).sort().join('|')===want);
-   if(!f){ // a knockout game whose teams were not known when the list was made
-    f=pool.find(x=>!x.matched&&(typeof x.home==='object'||typeof x.away==='object')&&
+   if(!f){ // a knockout game whose teams were not known when the list was made (the final too, if the title doesn't say so)
+    const ko=rnd?pool:FX.filter(x=>x.comp===ev.comp&&!x.matched);
+    f=ko.find(x=>(typeof x.home==='object'||typeof x.away==='object')&&
       ev.teams.every(t=>[x.home,x.away].some(s=>could(s,t))));
    }
   }else if(ev.comp&&/Final/i.test(ev.title)&&!/Semi|Quarter/i.test(ev.title)){
    f=FX.find(x=>x.comp===ev.comp&&x.round==='Final');
   }
   if(f){
-   f.matched=true;f.date=ev.date;f.time=ev.time;f.url=ev.url;
+   const was=f.date;
+   f.matched=true;f.time=ev.time||(ev.date===was?f.time:null);f.date=ev.date;if(ev.url)f.url=ev.url;
    if(ev.venue)f.venue=ev.venue;
-   if(f.weekend&&(ev.time||ev.date!==f.date))f.weekend=false;
+   if(f.weekend&&(ev.time||ev.date!==was))f.weekend=false;
    if(ev.teams&&typeof f.home==='object'&&typeof f.away==='object'){
      // both sides were placeholders: take the order from the feed unless it is a result line
      if(!ev.scores){f.home=ev.teams[0];f.away=ev.teams[1]}
@@ -521,8 +526,9 @@ function ics(f){
  const pad=s=>s.replace(/-/g,''),stamp=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
  const icsEsc=s=>String(s).replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
  let when;
- if(f.time&&!f.weekend){const[h,m]=f.time.split(':').map(Number);const end=String(h+2).padStart(2,'0')+String(m).padStart(2,'0');
-  when=`DTSTART:${pad(f.date)}T${f.time.replace(':','')}00\r\nDTEND:${pad(f.date)}T${end}00`}
+ if(f.time&&!f.weekend){const[h,m]=f.time.split(':').map(Number);const e=toDate(f.date);e.setHours(h+2,m);
+  const endDate=ymd(e),end=String(e.getHours()).padStart(2,'0')+String(e.getMinutes()).padStart(2,'0');
+  when=`DTSTART:${pad(f.date)}T${f.time.replace(':','')}00\r\nDTEND:${pad(endDate)}T${end}00`}
  else{const s=f.weekend?addDays(f.date,-1):f.date;when=`DTSTART;VALUE=DATE:${pad(s)}\r\nDTEND;VALUE=DATE:${pad(addDays(f.date,1))}`}
  const body=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Munster GAA Fixtures//EN','BEGIN:VEVENT',
   'UID:'+f.id+'-2027@munstergaa.github.io','DTSTAMP:'+stamp,when,
