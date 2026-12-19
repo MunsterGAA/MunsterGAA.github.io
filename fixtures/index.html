@@ -109,6 +109,8 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 .acts .keep,.next .keep{background:var(--lamp);color:var(--board)}
 .next .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
 .next .row .count{margin-top:0}
+.next .row:empty{display:none}
+.next .lvrow .tv{margin:0;flex-wrap:nowrap}.next .lvrow .count{flex:none;margin-left:auto}
 .empty{color:var(--muted);text-align:center;padding:24px 8px;background:var(--panel);border-radius:14px}
 
 .tbl{background:var(--panel);border-radius:14px;padding:12px;overflow-x:auto}
@@ -513,8 +515,8 @@ function drawNext(){
  const count=days<=0?(f.weekend?'This weekend':'Today'):days===1?'Tomorrow':(f.weekend?'In '+days+' days':'In '+days+' days');
  el.innerHTML=`<div class="lbl">${county?'Next for '+esc(county):'Next match'} · ${esc(f.compName)}</div>
   <div class="vs">${esc(name(f.home))}<span>v</span>${esc(name(f.away))}</div>
-  <div class="when">${esc(whenText(f))}${f.venue?' · '+esc(f.venue):''}</div>${tvLine(f)}
-  <div class="row">${L?`<button class="count live" data-golive>Live scores</button>`:`<div class="count">${esc(count)}</div>`}${staff&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`;
+  <div class="when">${esc(whenText(f))}${f.venue?' · '+esc(f.venue):''}</div>${L?`<div class="row lvrow">${tvLine(f)}<button class="count live" data-golive>Live scores</button></div>`:tvLine(f)}
+  <div class="row">${L?'':`<div class="count">${esc(count)}</div>`}${staff&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`;
 }
 function drawStatus(state){
  const s=$('status'),txt=$('stext');s.classList.toggle('err',state==='err');s.classList.toggle('spin',state==='busy');
