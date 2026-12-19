@@ -391,7 +391,7 @@ function build(){
   if(f.score||f.single)continue;
   const M=MANUAL[f.id],L=live[f.id];
   if(M){f.score={h:M.h,a:M.a};f.winner=M.winner||null;continue}
-  if(L&&L.ph===4&&Array.isArray(L.hs)&&Array.isArray(L.as)){
+  if(L&&L.ph===4&&Array.isArray(L.hs)&&Array.isArray(L.as)&&!beforeThrowIn(f,L)){
    const swap=norm(L.h)===norm(name(f.away))||norm(L.a)===norm(name(f.home));
    f.score={h:swap?L.as:L.hs,a:swap?L.hs:L.as};f.winner=null;f.staff=true;
   }
@@ -613,11 +613,17 @@ $('refresh').onclick=()=>update();
    Kept by Munster GAA staff in the Score Tracker (Go live). Only shown for a match someone is scoring:
    from throw-in, and dropped if nothing new arrives for 30 minutes (3 hours after full time),
    or as soon as the official result is in. */
+// a live score sent more than 30 minutes before throw-in can only be a test: ignore it
+function beforeThrowIn(f,L){
+ const day=f.weekend?addDays(f.date,-1):f.date;
+ const start=new Date(day+'T'+(f.time&&!f.weekend?f.time:'00:00')+':00').getTime();
+ return (+L.t||0)<start-30*6e4;
+}
 const LIVE_DB='https://munster-gaa-live-default-rtdb.europe-west1.firebasedatabase.app';
 let live=store.get('live',{}),liveTimer=0;
 function liveFor(f){
  const L=live[f.id];
- if(!L||f.score||f.single||!(L.ph>=1&&L.ph<=4)||!Array.isArray(L.hs)||!Array.isArray(L.as))return null;
+ if(!L||f.score||f.single||!(L.ph>=1&&L.ph<=4)||!Array.isArray(L.hs)||!Array.isArray(L.as)||beforeThrowIn(f,L))return null;
  // dropped if nothing arrives for an hour in play, 40 minutes at half-time, 3 hours after full time
  const age=Date.now()-(+L.t||0);if(age>(L.ph===4?3*36e5:L.ph===2?40*6e4:60*6e4))return null;
  // the scorer may have swapped sides
