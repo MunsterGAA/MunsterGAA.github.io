@@ -76,6 +76,19 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 @keyframes pulse{70%{box-shadow:0 0 0 7px #3ddc8400}100%{box-shadow:0 0 0 0 #3ddc8400}}
 .clock .ctl{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .go{background:var(--lamp);color:var(--navy)}
+/* more than one match on this phone */
+.mbox{display:flex;flex-direction:column;gap:2px}.mbox[hidden]{display:none}
+.mstrip{display:flex;gap:6px;align-items:stretch;overflow-x:auto;scrollbar-width:none}
+.mstrip .mi{flex:1 1 0;min-width:120px;flex-direction:column;align-items:stretch;gap:1px;padding:6px 10px;min-height:56px;background:var(--board);box-shadow:inset 0 0 0 1px #ffffff1a;text-align:left}
+.mstrip .mi.cur{background:var(--lamp);color:var(--navy);box-shadow:none}
+.mstrip .mt{font:700 14px/1.15 Barlow,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mstrip .ms{font:800 19px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.mstrip small{font-size:12px;opacity:.8;display:flex;align-items:center;gap:5px}
+.mstrip .mi.live small::before{content:"";width:7px;height:7px;border-radius:50%;background:#ff4d4f}
+.mstrip .mi.cur.live small::before{background:#d81e21}
+.mclose{background:transparent;color:var(--dim);font-size:13px;min-height:30px;padding:0 4px;text-decoration:underline;align-self:flex-end;margin-bottom:-6px}
+#mdlg .mopts{display:flex;flex-direction:column;gap:8px}#mdlg .mopts button{width:100%}
+#mdlg small{display:block;color:var(--dim);margin:-4px 0 8px;font-size:13px}
 /* live to the Fixtures app */
 .livebar{display:flex;align-items:center;gap:10px;background:var(--board);border-radius:14px;padding:10px 12px;margin-top:10px;box-shadow:inset 0 0 0 1px #ffffff0f}
 .livebar[hidden]{display:none}
@@ -292,6 +305,10 @@ footer a{color:var(--lamp)}
 </div></header>
 <main class="wrap">
 
+<div class="mbox" id="mbox" hidden>
+ <nav class="mstrip" id="mstrip" aria-label="Your matches"></nav>
+ <button class="mclose" id="mclose">Close this match</button>
+</div>
 <div class="board">
  <input class="matchname" id="title" placeholder="Tap to add the match name" aria-label="Match name">
  <div class="clock">
@@ -385,6 +402,17 @@ footer a{color:var(--lamp)}
 <div id="cundo"><button id="cundobtn" class="undo2"></button><p class="cnote small" id="cundonote"></p></div>
 <div class="row"><button id="ccancel">Cancel</button><button id="csave" class="go">Set time</button></div></dialog>
 
+<dialog id="mdlg"><h2 id="mhead">Another match?</h2>
+<p class="cnote" id="mtxt"></p>
+<div class="mopts">
+ <button id="madd" class="go">Add as another match</button><small id="maddnote">Both matches are kept. Switch between them at the top of the screen.</small>
+ <button id="mrep">Replace the current match</button><small id="mrepnote"></small>
+ <button id="mcan">Cancel</button>
+</div></dialog>
+
+<dialog id="xdlg"><h2>Close this match?</h2><p id="xtxt"></p>
+<div class="row"><button id="xno">Cancel</button><button id="xyes" class="danger">Close match</button></div></dialog>
+
 <dialog id="ldlg"><h2>Staff sign-in</h2>
 <p class="cnote">Sign in once on this phone to show this match's score live in the Fixtures app.</p>
 <form id="lform">
@@ -448,7 +476,12 @@ function load(saved){
   if(saved&&saved.teams)return migrate(saved);
   try{return migrate(JSON.parse(localStorage.getItem(KEY)))}catch(e){return def()}
 }
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+// other matches kept on this phone (scored from one phone at the same time); S is the one on screen
+const OKEY='gaa-scoreboard-others';
+let OTHERS=[];
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(OKEY,JSON.stringify(OTHERS))}catch(e){}}
+// run fn with another match as S (tally, minuteNow and nm all read S)
+function withS(M,fn){const keep=S;S=M;try{return fn()}finally{S=keep}}
 
 /* ---------- clock ---------- */
 const elapsed=()=>S.clock.acc+(S.clock.run?Date.now()-S.clock.since:0);
@@ -620,7 +653,7 @@ function render(){
   $('summary').textContent=msg;
   $('xlink').href='https://x.com/intent/post?text='+encodeURIComponent(msg);
   $('walink').href='https://wa.me/?text='+encodeURIComponent(msg);
-  drawClock();save();liveSoon();
+  drawClock();save();liveSoon();drawStrip();
 }
 
 function add(t,k,src,at,min){
@@ -786,7 +819,8 @@ const LIVE={key:'AIzaSyDLCK5kIOnYzJXFU-cwAQtM-09hiF3Q1Wo',db:'https://munster-ga
 const AKEY='mgl.auth';
 let auth=(()=>{try{return JSON.parse(localStorage.getItem(AKEY))}catch(e){return null}})();
 const setAuth=a=>{auth=a;try{a?localStorage.setItem(AKEY,JSON.stringify(a)):localStorage.removeItem(AKEY)}catch(e){}};
-const lv={busy:false,again:false,timer:0,sent:0,err:''};
+const LV={};
+const lvOf=fx=>LV[fx]||(LV[fx]={busy:false,again:false,timer:0,sent:0,err:''});
 async function token(){
   if(!auth)throw new Error('signin');
   if(auth.id&&Date.now()<auth.exp-120e3)return auth.id;
@@ -808,28 +842,30 @@ function livePayload(){
   const a=tally(0),b=tally(1);
   return {h:nm(0).slice(0,58),a:nm(1).slice(0,58),hs:[a.g,a.p],as:[b.g,b.p],ph:S.clock.phase,min:minuteNow()||'',t:{'.sv':'timestamp'}};
 }
-async function liveSend(){
-  if(!S.live||!S.fx)return;
+async function liveSend(M=S){
+  if(!M.live||!M.fx)return;
+  const lv=lvOf(M.fx);
   if(lv.busy){lv.again=true;return}
   lv.busy=true;
   try{
-    let r=await fetch(livePath(S.fx)+await token(),{method:'PUT',body:JSON.stringify(livePayload())});
-    if(r.status===401){auth.exp=0;r=await fetch(livePath(S.fx)+await token(),{method:'PUT',body:JSON.stringify(livePayload())})}
+    const body=()=>JSON.stringify(withS(M,livePayload));
+    let r=await fetch(livePath(M.fx)+await token(),{method:'PUT',body:body()});
+    if(r.status===401){auth.exp=0;r=await fetch(livePath(M.fx)+await token(),{method:'PUT',body:body()})}
     if(r.status===401||r.status===403)throw new Error('denied');
     if(!r.ok)throw new Error('net');
     lv.sent=Date.now();lv.err='';
   }catch(e){
     lv.err=e.message==='signin'?'signin':e.message==='denied'?'denied':'net';
-    if(lv.err==='signin'){S.live=false;save()}
+    if(lv.err==='signin'){for(const m of allMatches())m.live=false;save()}
   }
-  lv.busy=false;drawLive();
-  if(lv.again){lv.again=false;liveSend()}
+  lv.busy=false;drawLive();drawStrip();
+  if(lv.again){lv.again=false;liveSend(M)}
 }
-function liveSoon(){if(!S.live||!S.fx)return;clearTimeout(lv.timer);lv.timer=setTimeout(liveSend,400)}
+function liveSoon(){if(!S.live||!S.fx)return;const lv=lvOf(S.fx),M=S;clearTimeout(lv.timer);lv.timer=setTimeout(()=>liveSend(M),400)}
 async function liveDel(fx){try{await fetch(livePath(fx)+await token(),{method:'DELETE'})}catch(e){}}
 function drawLive(){
   const bar=$('livebar');bar.hidden=!S.fx;if(!S.fx)return;
-  const on=!!S.live,bad=on&&!!lv.err;
+  const lv=lvOf(S.fx),on=!!S.live,bad=on&&!!lv.err;
   bar.classList.toggle('on',on&&!bad);bar.classList.toggle('bad',bad);
   $('lsw').textContent=on?'Live':'Go live';$('lsw').setAttribute('aria-pressed',on);
   $('lout').hidden=on||!auth;
@@ -840,47 +876,103 @@ function drawLive(){
 }
 $('lsw').onclick=()=>{
   // switching off mid-match takes the score down; after full time it stays as the result
-  if(S.live){S.live=false;lv.err='';save();if(S.clock.phase!==4)liveDel(S.fx);drawLive();return}
+  const lv=lvOf(S.fx);
+  if(S.live){S.live=false;lv.err='';save();if(S.clock.phase!==4)liveDel(S.fx);drawLive();drawStrip();return}
   if(!auth){$('lerr').hidden=true;$('lpw').value='';$('ldlg').showModal();return}
-  S.live=true;lv.err='';lv.sent=0;save();drawLive();liveSend();
+  S.live=true;lv.err='';lv.sent=0;save();drawLive();drawStrip();liveSend();
 };
-$('lout').onclick=()=>{setAuth(null);lv.err='';drawLive()};
+$('lout').onclick=()=>{setAuth(null);lvOf(S.fx).err='';drawLive()};
 $('lcancel').onclick=()=>$('ldlg').close();
 $('lform').onsubmit=async e=>{
   e.preventDefault();$('lgo').disabled=true;$('lerr').hidden=true;
-  try{await signIn($('lemail').value.trim(),$('lpw').value);$('lpw').value='';$('ldlg').close();S.live=true;lv.err='';lv.sent=0;save();drawLive();liveSend()}
+  try{await signIn($('lemail').value.trim(),$('lpw').value);$('lpw').value='';$('ldlg').close();const lv=lvOf(S.fx);S.live=true;lv.err='';lv.sent=0;save();drawLive();drawStrip();liveSend()}
   catch(err){$('lerr').textContent=err.message;$('lerr').hidden=false}
   $('lgo').disabled=false;
 };
 // keep the minute fresh while a half is in play, and resend when the signal comes back
-setInterval(()=>{if(S.live&&(S.clock.phase===1||S.clock.phase===3||lv.err==='net'))liveSend()},60e3);
-addEventListener('online',()=>{if(S.live)liveSend()});
+// every live match on this phone, not just the one on screen
+setInterval(()=>{for(const M of allMatches())if(M.live&&(M.clock.phase===1||M.clock.phase===3||lvOf(M.fx).err==='net'))liveSend(M);drawStrip()},60e3);
+addEventListener('online',()=>{for(const M of allMatches())if(M.live)liveSend(M)});
 
 // Opened from the Fixtures app with "Keep score": fill in the match name and teams.
 // Munster counties get their own colours.
 const COUNTY_COL={tipperary:'#1d5fbf',clare:'#f5b400',cork:'#d4232b',waterford:'#ffffff',limerick:'#12a150',kerry:'#0b6b37'};
-function fromFixtures(){
-  const wasFT=S.clock.phase===4,q=new URLSearchParams(location.search),home=q.get('home'),away=q.get('away');
-  if(!home||!away)return;
+function readFixture(){
+  const q=new URLSearchParams(location.search),home=q.get('home'),away=q.get('away');
+  if(!home||!away)return null;
   history.replaceState(null,'',location.pathname);
-  const same=S.teams[0].name===home&&S.teams[1].name===away&&S.title===(q.get('match')||S.title);
-  const started=S.log.length||S.clock.phase>0;
-  if(started&&!same&&!confirm('Set up '+home+' v '+away+'? This starts a new match and clears the current scores, stats and log.'))return;
-  if(!same){S.log=[];S.clock=newClock();S.players=[{},{}];S.note=''}
-  const fx=q.get('fx')||'';
-  if(fx!==S.fx){if(S.live&&S.fx&&!wasFT)liveDel(S.fx);S.live=false}
-  S.fx=fx;
-  S.teams[0].name=home;S.teams[1].name=away;
-  [home,away].forEach((n,i)=>{const c=COUNTY_COL[n.trim().toLowerCase()];if(c)S.teams[i].color=c});S.title=q.get('match')||S.title;
-  if(q.has('note'))S.note=q.get('note');
-  save();
+  return {home,away,match:q.get('match')||'',note:q.has('note')?q.get('note'):null,fx:q.get('fx')||''};
 }
-function start(data){
-  S=load(data&&data.S);
-  fromFixtures();
+function setUp(M,p){
+  M.log=[];M.clock=newClock();M.players=[{},{}];M.note='';M.live=false;M.fx=p.fx;
+  M.teams[0].name=p.home;M.teams[1].name=p.away;
+  [p.home,p.away].forEach((n,i)=>{const c=COUNTY_COL[n.trim().toLowerCase()];if(c)M.teams[i].color=c});
+  M.title=p.match||M.title;if(p.note!=null)M.note=p.note;
+}
+const allMatches=()=>[S,...OTHERS].sort((a,b)=>(a.id||0)-(b.id||0));
+const matchName=M=>withS(M,()=>nm(0)+' v '+nm(1));
+// stop a live score when a match is dropped mid-game (after full time it stays as the result)
+const dropLive=M=>{if(M.live&&M.fx&&M.clock.phase!==4)liveDel(M.fx);M.live=false};
+function askAdd(p){
+  return new Promise(ok=>{
+    const full=OTHERS.length>=3;
+    $('mhead').textContent=p.home+' v '+p.away;
+    $('mtxt').textContent='You are scoring '+matchName(S)+(S.live?', live in the Fixtures app':'')+'.';
+    $('madd').disabled=full;$('maddnote').textContent=full?'You already have 4 matches. Close one first.':'Both matches are kept. Switch between them at the top of the screen.';
+    $('mrepnote').textContent='Clears '+matchName(S)+(S.live&&S.clock.phase!==4?' and takes its live score down.':'.');
+    const done=v=>{$('mdlg').close();ok(v)};
+    $('madd').onclick=()=>done('add');$('mrep').onclick=()=>done('replace');$('mcan').onclick=()=>done(null);
+    $('mdlg').oncancel=()=>ok(null);
+    $('mdlg').showModal();
+  });
+}
+async function fromFixtures(p){
+  if(!p)return;
+  // already on this phone: just go to it
+  const hit=allMatches().find(m=>p.fx?m.fx===p.fx:m.teams[0].name===p.home&&m.teams[1].name===p.away&&m.title===(p.match||m.title));
+  if(hit){switchTo(hit);return}
+  const started=S.log.length||S.clock.phase>0;
+  if(!started){dropLive(S);setUp(S,p)}
+  else{
+    const c=await askAdd(p);if(!c)return;
+    if(c==='add'){OTHERS.push(S);S={...def(),len:S.len,ask:S.ask,logo:S.logo,id:Date.now()};setUp(S,p)}
+    else{dropLive(S);setUp(S,p)}
+  }
+  save();redrawAll();
+}
+function switchTo(M){
+  if(M===S)return;
+  OTHERS=OTHERS.filter(x=>x!==M);OTHERS.push(S);S=M;save();redrawAll();scrollTo({top:0,behavior:'smooth'});
+}
+function redrawAll(){
   drawTeams();drawCtl();drawLogo();
   $('title').value=S.title;$('len').value=S.len;$('note').value=S.note;
-  render();drawLive();
+  render();drawLive();drawStrip();
+}
+const stripName=n=>n.replace(/\s*\(.*?\)\s*/g,' ').trim();
+function drawStrip(){
+  const many=OTHERS.length>0;$('mbox').hidden=!many;if(!many)return;
+  const PH=['Not started','1st half','Half-time','2nd half','Full time'];
+  const cur=S;
+  $('mstrip').innerHTML=allMatches().map(M=>withS(M,()=>{
+    const a=tally(0),b=tally(1),min=minuteNow();
+    return `<button class="mi${M===cur?' cur':''}${M.live?' live':''}" data-m="${M.id}" aria-pressed="${M===cur}"><span class="mt">${esc(stripName(nm(0)))} v ${esc(stripName(nm(1)))}</span><span class="ms">${a.sc} : ${b.sc}</span><small>${M.live?'Live · ':''}${PH[M.clock.phase]}${min?' · '+min+"'":''}</small></button>`})).join('');
+}
+$('mclose').onclick=()=>{
+  $('xtxt').textContent=matchName(S)+' is removed from this phone.'+(S.live?S.clock.phase===4?' Its full-time score stays in the Fixtures app as the result.':' Its live score is taken down from the Fixtures app.':'');
+  $('xdlg').showModal();
+};
+$('xno').onclick=()=>$('xdlg').close();
+$('xyes').onclick=()=>{
+  $('xdlg').close();dropLive(S);
+  const rest=OTHERS.sort((a,b)=>(a.id||0)-(b.id||0));S=rest.shift();OTHERS=rest;save();redrawAll();
+};
+function start(data){
+  S=load(data&&data.S);S.id=S.id||1;
+  try{OTHERS=(JSON.parse(localStorage.getItem(OKEY))||[]).map(migrate).filter(m=>m&&m.teams)}catch(e){OTHERS=[]}
+  OTHERS.forEach((m,i)=>m.id=m.id||2+i);
+  redrawAll();
+  fromFixtures(readFixture());
   setInterval(()=>{if(S.clock.run)drawClock()},500);
 }
 
@@ -891,6 +983,7 @@ document.addEventListener('click',e=>{
   else if(b.dataset.clk)clockAct(b.dataset.clk);
   else if(b.dataset.del){S.log.splice(+b.dataset.del,1);render()}
   else if(b.dataset.who)openPick(S.log[+b.dataset.who]);
+  else if(b.dataset.m){const M=allMatches().find(m=>String(m.id)===b.dataset.m);if(M)switchTo(M)}
 });
 document.addEventListener('input',e=>{
   const el=e.target,i=el.dataset.i;
