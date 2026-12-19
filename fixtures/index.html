@@ -293,9 +293,11 @@ function slim(e){return{id:e.id,title:e.title,excerpt:(e.excerpt||'').slice(0,60
  venue:e.venue&&!Array.isArray(e.venue)?e.venue.venue:''}}
 
 async function fetchFeed(){
+ // the 2027 season, plus the last three weeks before it (December club games and recent results)
+ const from=[addDays(ymd(new Date()),-21),'2027-01-01'].sort()[0];
  const events=[];let page=1,pages=1;
  do{
-  const r=await fetch(API+'?start_date=2027-01-01&end_date=2027-12-31&per_page=50&page='+page,{cache:'no-store'});
+  const r=await fetch(API+'?start_date='+from+'&end_date=2027-12-31&per_page=50&page='+page,{cache:'no-store'});
   if(!r.ok){if(r.status===404&&page===1)break;throw new Error('HTTP '+r.status)}
   const j=await r.json();events.push(...(j.events||[]).map(slim));pages=Math.min(j.total_pages||1,10);page++;
  }while(page<=pages);
