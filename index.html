@@ -839,7 +839,8 @@ function drawLive(){
     :lv.err==='signin'?'Signed out. Tap Go live to sign in again.':auth?'Signed in as '+auth.email:'Tap Go live to show this score in the Fixtures app';
 }
 $('lsw').onclick=()=>{
-  if(S.live){S.live=false;lv.err='';save();liveDel(S.fx);drawLive();return}
+  // switching off mid-match takes the score down; after full time it stays as the result
+  if(S.live){S.live=false;lv.err='';save();if(S.clock.phase!==4)liveDel(S.fx);drawLive();return}
   if(!auth){$('lerr').hidden=true;$('lpw').value='';$('ldlg').showModal();return}
   S.live=true;lv.err='';lv.sent=0;save();drawLive();liveSend();
 };
@@ -859,7 +860,7 @@ addEventListener('online',()=>{if(S.live)liveSend()});
 // Munster counties get their own colours.
 const COUNTY_COL={tipperary:'#1d5fbf',clare:'#f5b400',cork:'#d4232b',waterford:'#ffffff',limerick:'#12a150',kerry:'#0b6b37'};
 function fromFixtures(){
-  const q=new URLSearchParams(location.search),home=q.get('home'),away=q.get('away');
+  const wasFT=S.clock.phase===4,q=new URLSearchParams(location.search),home=q.get('home'),away=q.get('away');
   if(!home||!away)return;
   history.replaceState(null,'',location.pathname);
   const same=S.teams[0].name===home&&S.teams[1].name===away&&S.title===(q.get('match')||S.title);
@@ -867,7 +868,7 @@ function fromFixtures(){
   if(started&&!same&&!confirm('Set up '+home+' v '+away+'? This starts a new match and clears the current scores, stats and log.'))return;
   if(!same){S.log=[];S.clock=newClock();S.players=[{},{}];S.note=''}
   const fx=q.get('fx')||'';
-  if(fx!==S.fx){if(S.live&&S.fx)liveDel(S.fx);S.live=false}
+  if(fx!==S.fx){if(S.live&&S.fx&&!wasFT)liveDel(S.fx);S.live=false}
   S.fx=fx;
   S.teams[0].name=home;S.teams[1].name=away;
   [home,away].forEach((n,i)=>{const c=COUNTY_COL[n.trim().toLowerCase()];if(c)S.teams[i].color=c});S.title=q.get('match')||S.title;
@@ -906,7 +907,7 @@ $('undo').onclick=()=>{for(let i=S.log.length-1;i>=0;i--)if(S.log[i].k!=='m'){S.
 $('swap').onclick=()=>{S.teams.reverse();S.players.reverse();S.log.forEach(e=>{if(e.k!=='m')e.t=1-e.t});drawTeams();render()};
 $('reset').onclick=()=>$('dlg').showModal();
 $('no').onclick=()=>$('dlg').close();
-$('yes').onclick=()=>{S.log=[];S.clock=newClock();$('dlg').close();drawCtl();render()};
+$('yes').onclick=()=>{if(S.live){S.live=false;if(S.clock.phase!==4)liveDel(S.fx);drawLive()}S.log=[];S.clock=newClock();$('dlg').close();drawCtl();render()};
 /* ---------- copy player stats / match log ---------- */
 function headLines(what){
   const a=tally(0),b=tally(1),tag=tagText(),l=[];

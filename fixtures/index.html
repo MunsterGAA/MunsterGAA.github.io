@@ -101,6 +101,7 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 .next .count.live{background:#ff4d4f;color:#fff}
 .info{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
 .info .ref{color:var(--dim)}
+.info .tbf{color:var(--lamp);font-weight:700}
 .tv{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
 .tv img{height:16px;width:auto;display:block;border-radius:3px}
 .next .tv{margin-top:8px}
@@ -236,6 +237,11 @@ const CHANNELS={
  tg4:{name:'TG4',src:'tv/tg4.png'},
  sporttg4:{name:'Spórt TG4 on YouTube',src:'tv/sporttg4-youtube.png',h:18},
  rte:{name:'RTÉ',src:'tv/rte.png',h:14},
+};
+/* Results typed in by hand, for a game munster.gaa.ie never posts a result for.
+   By fixture id: 'mhl-a1':{h:[1,20],a:[0,18]} means home 1-20, away 0-18.
+   For a level knockout game add winner:'Team name'. */
+const MANUAL={
 };
 const TV={
  // McGrath Cup: group games on StreamSport, final on TG4
@@ -379,6 +385,17 @@ function build(){
   }
  }
  FX.push(...extra);
+ // no result from munster.gaa.ie yet: use a score typed in below, or the full-time score
+ // a Munster GAA scorer recorded with Go live in the Score Tracker
+ for(const f of FX){
+  if(f.score||f.single)continue;
+  const M=MANUAL[f.id],L=live[f.id];
+  if(M){f.score={h:M.h,a:M.a};f.winner=M.winner||null;continue}
+  if(L&&L.ph===4&&Array.isArray(L.hs)&&Array.isArray(L.as)){
+   const swap=norm(L.h)===norm(name(f.away))||norm(L.a)===norm(name(f.home));
+   f.score={h:swap?L.as:L.hs,a:swap?L.hs:L.as};f.winner=null;f.staff=true;
+  }
+ }
  for(const f of FX){f.sport=f.sport||COMPS[f.comp].sport;f.compName=f.compName||COMPS[f.comp].name;if(!f.url&&f.comp)f.url=COMPS[f.comp].page}
  // resolve placeholders from results
  for(let pass=0;pass<3;pass++)for(const f of FX){f.home=resolve(f.home);f.away=resolve(f.away)}
@@ -455,18 +472,19 @@ function teamCell(side,f,cls,L){
  else{if(L){const s=cls==='home'?L.hs:L.as;sc=`<span class="sc">${s[0]}-${String(s[1]).padStart(2,'0')} <span class="tot">(${s[0]*3+s[1]})</span></span>`}}
  return`<div class="t ${cls}${known?'':' tbc'}${me?' me':''}">${esc(n)}${sc}</div>`;
 }
+const pending=f=>!f.score&&!f.single&&f.date<today();
 function card(f,onLive){
- const L=liveFor(f);
+ const L=liveFor(f),pend=pending(f);
  const meta=`<div class="meta"><span class="comp">${esc(f.compName)}</span><span>${esc(f.round)}</span></div>`;
  const level=f.score&&total(f.score.h)===total(f.score.a);
- const where=[onLive&&L&&`<span class="lvtxt${L.ph===4?' ft':''}">${esc(liveTxt(L))}</span>`,level&&winnerOf(f)&&`<span>Level at the end: ${esc(winnerOf(f))} went through</span>`,f.venue&&`<span>${ICON.pin} ${esc(f.venue)}</span>`,f.ref&&`<span class="ref">Referee: ${esc(f.ref)}</span>`].filter(Boolean).join('');
- const mid=f.score||L&&L.ph===4?'<div class="mid ft">FT</div>':L?(onLive?'<div class="mid live">LIVE</div>':'<button class="mid live" data-golive aria-label="Live now. See the score on the Live tab">LIVE</button>'):`<div class="mid">${f.weekend?'TBC':esc(f.time?fmtTime(f.time):'v')}</div>`;
+ const where=[pend&&'<span class="tbf">Result to follow</span>',onLive&&L&&`<span class="lvtxt${L.ph===4?' ft':''}">${esc(liveTxt(L))}</span>`,level&&winnerOf(f)&&`<span>Level at the end: ${esc(winnerOf(f))} went through</span>`,f.venue&&`<span>${ICON.pin} ${esc(f.venue)}</span>`,f.ref&&`<span class="ref">Referee: ${esc(f.ref)}</span>`].filter(Boolean).join('');
+ const mid=pend?'<div class="mid ft">–</div>':f.score||L&&L.ph===4?'<div class="mid ft">FT</div>':L?(onLive?'<div class="mid live">LIVE</div>':'<button class="mid live" data-golive aria-label="Live now. See the score on the Live tab">LIVE</button>'):`<div class="mid">${f.weekend?'TBC':esc(f.time?fmtTime(f.time):'v')}</div>`;
  const body=f.single?`<div class="t">${esc(f.home)}</div>`:`<div class="teams">${teamCell(f.home,f,'home',onLive&&L)}${mid}${teamCell(f.away,f,'away',onLive&&L)}</div>`;
  const acts=`<div class="acts">
   <button data-act="share" data-id="${esc(f.id)}">${ICON.share}Share</button>
-  ${f.score||onLive?'':`<button data-act="cal" data-id="${esc(f.id)}" aria-label="Add to calendar">${ICON.cal}Calendar</button>`}
+  ${f.score||onLive||pend?'':`<button data-act="cal" data-id="${esc(f.id)}" aria-label="Add to calendar">${ICON.cal}Calendar</button>`}
   ${f.url?`<a class="btn" href="${esc(f.url)}" target="_blank" rel="noopener">${ICON.link}Details</a>`:''}
-  ${staff&&!onLive&&!f.score&&!f.single&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`;
+  ${staff&&!onLive&&!pend&&!f.score&&!f.single&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`;
  return`<article class="fx${isMine(f)?' mine':''}${onLive?' lv':''}">${meta}${body}${where?`<div class="info">${where}</div>`:''}${tvLine(f)}${acts}</article>`;
 }
 function dayHead(f){return f.weekend?weekendLabel(f.date):fmtDay(f.date)}
@@ -476,7 +494,7 @@ function drawList(){
  let rows=visible();
  if(tab==='live'){el.innerHTML=liveRows().map(f=>card(f,true)).join('')||'<div class="empty">No live games right now.</div>';return}
  if(tab==='fixtures')rows=rows.filter(f=>!f.score&&(f.date>=t||f.weekend&&addDays(f.date,0)>=t)).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)));
- else rows=rows.filter(f=>f.score).sort((a,b)=>sortKey(b).localeCompare(sortKey(a)));
+ else rows=rows.filter(f=>f.score||pending(f)).sort((a,b)=>sortKey(b).localeCompare(sortKey(a)));
  if(!rows.length){el.innerHTML=`<div class="empty">${tab==='fixtures'?'No fixtures to show for this choice.':'No results yet. They appear here as soon as munster.gaa.ie posts them.'}</div>`;return}
  let html='',last='';
  for(const f of rows){const h=dayHead(f);if(h!==last){html+=`<h3 class="day">${esc(h)}</h3>`;last=h}html+=card(f)}
@@ -596,7 +614,7 @@ $('refresh').onclick=()=>update();
    from throw-in, and dropped if nothing new arrives for 30 minutes (3 hours after full time),
    or as soon as the official result is in. */
 const LIVE_DB='https://munster-gaa-live-default-rtdb.europe-west1.firebasedatabase.app';
-let live={},liveTimer=0;
+let live=store.get('live',{}),liveTimer=0;
 function liveFor(f){
  const L=live[f.id];
  if(!L||f.score||f.single||!(L.ph>=1&&L.ph<=4)||!Array.isArray(L.hs)||!Array.isArray(L.as))return null;
@@ -607,14 +625,17 @@ function liveFor(f){
 const liveRows=()=>visible().filter(f=>liveFor(f)).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)));
 function liveTxt(L){return L.ph===4?'Full time':L.ph===2?'Half-time':(L.ph===1?'1st half':'2nd half')+(L.min?' · '+L.min+"'":'')}
 const liveWanted=()=>FX.some(f=>!f.score&&!f.single&&(f.date===today()||f.weekend&&addDays(f.date,-1)===today()))||Object.keys(live).some(id=>{const f=FX.find(x=>x.id===id);return f&&liveFor(f)});
-async function pollLive(){
+async function fetchLive(){
+ try{const r=await fetch(LIVE_DB+'/live.json',{cache:'no-store'});
+  if(r.ok){const d=(await r.json())||{};if(JSON.stringify(d)!==JSON.stringify(live)){live=d;store.set('live',live);build();draw()}}}catch(e){}
+}
+// checked once on opening (for full-time scores), then every 20 seconds on match days
+async function pollLive(first){
  clearTimeout(liveTimer);
  if(document.hidden)return;
- if(liveWanted()){
-  try{const r=await fetch(LIVE_DB+'/live.json',{cache:'no-store'});
-   if(r.ok){const d=(await r.json())||{};if(JSON.stringify(d)!==JSON.stringify(live)){live=d;draw()}}}catch(e){}
-  liveTimer=setTimeout(pollLive,20e3);
- }
+ const want=liveWanted();
+ if(first||want)await fetchLive();
+ if(want)liveTimer=setTimeout(pollLive,20e3);
 }
 
 async function update(){
@@ -622,8 +643,8 @@ async function update(){
  try{feed=await fetchFeed();store.set('feed',feed);build();draw();drawStatus('ok')}
  catch(e){drawStatus('err')}
 }
-build();draw();drawStatus(feed?'ok':'busy');update().then(pollLive);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!feed||Date.now()-feed.at>15*60e3)update();pollLive()}});
+build();draw();drawStatus(feed?'ok':'busy');update().then(()=>pollLive(true));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!feed||Date.now()-feed.at>15*60e3)update();pollLive(true)}});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
 </script>
 <!-- Visitor counter (GoatCounter): no cookies, nothing personal. Numbers at munstergaa.goatcounter.com -->
