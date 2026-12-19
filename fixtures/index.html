@@ -84,6 +84,13 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .t.won .sc{color:var(--win)}
 .mid{text-align:center;font:800 14px "Barlow Condensed",sans-serif;color:var(--board);background:var(--lamp);border-radius:8px;padding:4px 8px;white-space:nowrap}
 .mid.ft{background:#ffffff1a;color:var(--muted)}
+.mid.live{background:#ff4d4f;color:#fff;display:inline-flex;align-items:center;gap:5px}
+.mid.live::before,.lvtxt::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;animation:blink 1.4s infinite}
+@keyframes blink{50%{opacity:.25}}
+.lvtxt{display:inline-flex;align-items:center;gap:6px;color:#ff8a8c;font-weight:700}
+.lvtxt.ft::before{display:none}
+.next .lvs{color:#fff}.next .lvs b{color:var(--lamp)}
+.next .count.live{background:#ff4d4f;color:#fff}
 .info{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
 .info .ref{color:var(--dim)}
 .tv{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
@@ -434,13 +441,15 @@ function teamCell(side,f,cls){
  let sc='';
  if(f.score){const s=cls==='home'?f.score.h:f.score.a,won=winnerOf(f)===side;
   sc=`<span class="sc">${scoreTxt(s)} <span class="tot">(${total(s)})</span></span>`;cls+=won?' won':''}
+ else{const L=liveFor(f);if(L){const s=cls==='home'?L.hs:L.as;sc=`<span class="sc">${s[0]}-${String(s[1]).padStart(2,'0')} <span class="tot">(${s[0]*3+s[1]})</span></span>`}}
  return`<div class="t ${cls}${known?'':' tbc'}${me?' me':''}">${esc(n)}${sc}</div>`;
 }
 function card(f){
+ const L=liveFor(f);
  const meta=`<div class="meta"><span class="comp">${esc(f.compName)}</span><span>${esc(f.round)}</span></div>`;
  const level=f.score&&total(f.score.h)===total(f.score.a);
- const where=[level&&winnerOf(f)&&`<span>Level at the end: ${esc(winnerOf(f))} went through</span>`,f.venue&&`<span>${ICON.pin} ${esc(f.venue)}</span>`,f.ref&&`<span class="ref">Referee: ${esc(f.ref)}</span>`].filter(Boolean).join('');
- const mid=f.score?'<div class="mid ft">FT</div>':`<div class="mid">${f.weekend?'TBC':esc(f.time?fmtTime(f.time):'v')}</div>`;
+ const where=[L&&`<span class="lvtxt${L.ph===4?' ft':''}">${esc(liveTxt(L))}</span>`,level&&winnerOf(f)&&`<span>Level at the end: ${esc(winnerOf(f))} went through</span>`,f.venue&&`<span>${ICON.pin} ${esc(f.venue)}</span>`,f.ref&&`<span class="ref">Referee: ${esc(f.ref)}</span>`].filter(Boolean).join('');
+ const mid=f.score||L&&L.ph===4?'<div class="mid ft">FT</div>':L?'<div class="mid live">LIVE</div>':`<div class="mid">${f.weekend?'TBC':esc(f.time?fmtTime(f.time):'v')}</div>`;
  const body=f.single?`<div class="t">${esc(f.home)}</div>`:`<div class="teams">${teamCell(f.home,f,'home')}${mid}${teamCell(f.away,f,'away')}</div>`;
  const acts=`<div class="acts">
   <button data-act="share" data-id="${esc(f.id)}">${ICON.share}Share</button>
@@ -489,13 +498,13 @@ function drawNext(){
  const up=FX.filter(f=>!f.score&&!f.single&&f.date>=t&&(!county||isMine(f))).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)));
  const f=up[0],el=$('next');
  if(!f){el.innerHTML=`<div class="lbl">${county?'Next for '+esc(county):'Next match'}</div><div class="when">No more 2027 fixtures listed yet.</div>`;return}
- const start=f.weekend?addDays(f.date,-1):f.date;
+ const L=liveFor(f),start=f.weekend?addDays(f.date,-1):f.date;
  const days=Math.round((toDate(start)-toDate(t))/864e5);
  const count=days<=0?(f.weekend?'This weekend':'Today'):days===1?'Tomorrow':(f.weekend?'In '+days+' days':'In '+days+' days');
  el.innerHTML=`<div class="lbl">${county?'Next for '+esc(county):'Next match'} · ${esc(f.compName)}</div>
-  <div class="vs">${esc(name(f.home))}<span>v</span>${esc(name(f.away))}</div>
+  ${L?`<div class="vs lvs">${esc(name(f.home))} <b>${esc(L.hs[0]+'-'+String(L.hs[1]).padStart(2,'0'))}</b><span>–</span><b>${esc(L.as[0]+'-'+String(L.as[1]).padStart(2,'0'))}</b> ${esc(name(f.away))}</div>`:`<div class="vs">${esc(name(f.home))}<span>v</span>${esc(name(f.away))}</div>`}
   <div class="when">${esc(whenText(f))}${f.venue?' · '+esc(f.venue):''}</div>${tvLine(f)}
-  <div class="row"><div class="count">${esc(count)}</div>${staff&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`;
+  <div class="row"><div class="count${L&&L.ph<4?' live':''}">${esc(L?(L.ph===4?'Full time':'LIVE · '+liveTxt(L)):count)}</div>${staff&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`;
 }
 function drawStatus(state){
  const s=$('status'),txt=$('stext');s.classList.toggle('err',state==='err');s.classList.toggle('spin',state==='busy');
@@ -542,7 +551,7 @@ function ics(f){
 }
 function keepScore(f){
  const when=f.weekend?weekendLabel(f.date):fmtShort(f.date)+(f.time?', '+fmtTime(f.time):'');
- const q=new URLSearchParams({home:name(f.home),away:name(f.away),match:f.compName+(f.round?' – '+f.round:''),note:when+(f.venue?', '+f.venue:'')});
+ const q=new URLSearchParams({home:name(f.home),away:name(f.away),match:f.compName+(f.round?' – '+f.round:''),note:when+(f.venue?', '+f.venue:''),fx:f.id});
  location.href='../index.html?'+q;
 }
 document.addEventListener('click',e=>{
@@ -563,13 +572,38 @@ document.querySelector('.top .logo').addEventListener('click',()=>{
 });
 $('refresh').onclick=()=>update();
 
+/* ---------- live scores ----------
+   Kept by Munster GAA staff in the Score Tracker (Go live). Only shown for a match someone is scoring:
+   from throw-in, and dropped if nothing new arrives for 30 minutes (3 hours after full time),
+   or as soon as the official result is in. */
+const LIVE_DB='https://munster-gaa-live-default-rtdb.europe-west1.firebasedatabase.app';
+let live={},liveTimer=0;
+function liveFor(f){
+ const L=live[f.id];
+ if(!L||f.score||f.single||!(L.ph>=1&&L.ph<=4)||!Array.isArray(L.hs)||!Array.isArray(L.as))return null;
+ const age=Date.now()-(+L.t||0);if(age>(L.ph===4?3*36e5:30*6e4))return null;
+ // the scorer may have swapped sides
+ return norm(L.h)===norm(name(f.away))||norm(L.a)===norm(name(f.home))?{...L,hs:L.as,as:L.hs}:L;
+}
+function liveTxt(L){return L.ph===4?'Full time':L.ph===2?'Half-time':(L.ph===1?'1st half':'2nd half')+(L.min?' · '+L.min+"'":'')}
+const liveWanted=()=>FX.some(f=>!f.score&&!f.single&&(f.date===today()||f.weekend&&addDays(f.date,-1)===today()))||Object.keys(live).some(id=>{const f=FX.find(x=>x.id===id);return f&&liveFor(f)});
+async function pollLive(){
+ clearTimeout(liveTimer);
+ if(document.hidden)return;
+ if(liveWanted()){
+  try{const r=await fetch(LIVE_DB+'/live.json',{cache:'no-store'});
+   if(r.ok){const d=(await r.json())||{};if(JSON.stringify(d)!==JSON.stringify(live)){live=d;draw()}}}catch(e){}
+  liveTimer=setTimeout(pollLive,20e3);
+ }
+}
+
 async function update(){
  drawStatus('busy');
  try{feed=await fetchFeed();store.set('feed',feed);build();draw();drawStatus('ok')}
  catch(e){drawStatus('err')}
 }
-build();draw();drawStatus(feed?'ok':'busy');update();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!feed||Date.now()-feed.at>15*60e3))update()});
+build();draw();drawStatus(feed?'ok':'busy');update().then(pollLive);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!feed||Date.now()-feed.at>15*60e3)update();pollLive()}});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
 </script>
 <!-- Visitor counter (GoatCounter): no cookies, nothing personal. Numbers at munstergaa.goatcounter.com -->

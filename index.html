@@ -76,6 +76,21 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 @keyframes pulse{70%{box-shadow:0 0 0 7px #3ddc8400}100%{box-shadow:0 0 0 0 #3ddc8400}}
 .clock .ctl{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .go{background:var(--lamp);color:var(--navy)}
+/* live to the Fixtures app */
+.livebar{display:flex;align-items:center;gap:10px;background:var(--board);border-radius:14px;padding:10px 12px;margin-top:10px;box-shadow:inset 0 0 0 1px #ffffff0f}
+.livebar[hidden]{display:none}
+.livebar .lt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.livebar .lt b{font:700 16px Barlow,sans-serif;display:flex;align-items:center;gap:7px}
+.livebar .lt b::before{content:"";width:9px;height:9px;border-radius:50%;background:#6d87a0;flex:none}
+.livebar.on .lt b::before{background:#ff4d4f;box-shadow:0 0 0 0 #ff4d4f99;animation:lpulse 1.6s infinite}
+.livebar.bad .lt b::before{background:var(--lamp);animation:none}
+@keyframes lpulse{70%{box-shadow:0 0 0 7px #ff4d4f00}100%{box-shadow:0 0 0 0 #ff4d4f00}}
+.livebar .lt small{font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.livebar .lsw{min-width:64px;font-weight:700}
+.livebar.on .lsw{background:#ff4d4f;color:#fff}
+.livebar .lout{background:transparent;color:var(--dim);font-size:13px;min-height:36px;padding:0 6px;text-decoration:underline}
+#ldlg input{width:100%;margin-bottom:10px}
+#ldlg .lerr{color:#ff9b9b;font-size:14px;margin:0 0 10px}
 .teams{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .team{background:linear-gradient(180deg,#0e3d66,#0a3257);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:inset 0 5px 0 var(--c),inset 0 0 0 1px #ffffff0f;padding-top:16px}
 .team.lead .score{color:var(--lamp)}
@@ -288,6 +303,12 @@ footer a{color:var(--lamp)}
  <p class="status" id="status" aria-live="polite"></p>
 </div>
 
+<div class="livebar" id="livebar" hidden>
+ <div class="lt"><b id="ltitle">Live score off</b><small id="lsub"></small></div>
+ <button class="lout" id="lout" hidden>Sign out</button>
+ <button class="lsw" id="lsw" aria-pressed="false">Go live</button>
+</div>
+
 <nav class="bar" aria-label="Match tools">
  <button id="undo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Undo</button>
  <button id="players"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14a6.5 6.5 0 0 1 3.5 6"/></svg>Players</button>
@@ -363,6 +384,15 @@ footer a{color:var(--lamp)}
 </div>
 <div id="cundo"><button id="cundobtn" class="undo2"></button><p class="cnote small" id="cundonote"></p></div>
 <div class="row"><button id="ccancel">Cancel</button><button id="csave" class="go">Set time</button></div></dialog>
+
+<dialog id="ldlg"><h2>Staff sign-in</h2>
+<p class="cnote">Sign in once on this phone to show this match's score live in the Fixtures app.</p>
+<form id="lform">
+ <input id="lemail" type="email" autocomplete="username" placeholder="Email" aria-label="Email" required>
+ <input id="lpw" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" required>
+ <p class="lerr" id="lerr" hidden></p>
+ <div class="row"><button type="button" id="lcancel">Cancel</button><button id="lgo" class="go">Sign in</button></div>
+</form></dialog>
 
 <dialog id="odlg"><h2 id="otitle"></h2><div class="outs" id="outs"></div>
 <div class="row"><button id="ocancel">Cancel</button></div></dialog>
@@ -590,7 +620,7 @@ function render(){
   $('summary').textContent=msg;
   $('xlink').href='https://x.com/intent/post?text='+encodeURIComponent(msg);
   $('walink').href='https://wa.me/?text='+encodeURIComponent(msg);
-  drawClock();save();
+  drawClock();save();liveSoon();
 }
 
 function add(t,k,src,at,min){
@@ -749,6 +779,82 @@ $('phsave').onclick=()=>{
   $('phmsg').textContent='Saved';setTimeout(()=>$('phmsg').textContent='',4000);
 };
 
+/* ---------- live score to the Fixtures app ----------
+   Only for a match opened from the Fixtures app (Keep score), and only once a signed-in staff member
+   switches it on. The score goes to Firebase (project munster-gaa-live); the Fixtures app reads it. */
+const LIVE={key:'AIzaSyDLCK5kIOnYzJXFU-cwAQtM-09hiF3Q1Wo',db:'https://munster-gaa-live-default-rtdb.europe-west1.firebasedatabase.app'};
+const AKEY='mgl.auth';
+let auth=(()=>{try{return JSON.parse(localStorage.getItem(AKEY))}catch(e){return null}})();
+const setAuth=a=>{auth=a;try{a?localStorage.setItem(AKEY,JSON.stringify(a)):localStorage.removeItem(AKEY)}catch(e){}};
+const lv={busy:false,again:false,timer:0,sent:0,err:''};
+async function token(){
+  if(!auth)throw new Error('signin');
+  if(auth.id&&Date.now()<auth.exp-120e3)return auth.id;
+  const r=await fetch('https://securetoken.googleapis.com/v1/token?key='+LIVE.key,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(auth.refresh)});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok){if(r.status===400||r.status===401||r.status===403){setAuth(null);throw new Error('signin')}throw new Error('net')}
+  setAuth({...auth,id:d.id_token,refresh:d.refresh_token,exp:Date.now()+(+d.expires_in||3600)*1000});
+  return auth.id;
+}
+async function signIn(email,password){
+  const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+LIVE.key,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,password,returnSecureToken:true})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok){const m=(d.error&&d.error.message)||'';
+    throw new Error(/TOO_MANY/.test(m)?'Too many tries. Wait a few minutes and try again.':/DISABLED/.test(m)?'This login has been switched off.':/INVALID|EMAIL|PASSWORD/.test(m)?'Email or password not recognised.':'Could not sign in. Check your signal and try again.')}
+  setAuth({email:d.email||email,id:d.idToken,refresh:d.refreshToken,exp:Date.now()+(+d.expiresIn||3600)*1000});
+}
+const livePath=fx=>LIVE.db+'/live/'+encodeURIComponent(fx)+'.json?auth=';
+function livePayload(){
+  const a=tally(0),b=tally(1);
+  return {h:nm(0).slice(0,58),a:nm(1).slice(0,58),hs:[a.g,a.p],as:[b.g,b.p],ph:S.clock.phase,min:minuteNow()||'',t:{'.sv':'timestamp'}};
+}
+async function liveSend(){
+  if(!S.live||!S.fx)return;
+  if(lv.busy){lv.again=true;return}
+  lv.busy=true;
+  try{
+    let r=await fetch(livePath(S.fx)+await token(),{method:'PUT',body:JSON.stringify(livePayload())});
+    if(r.status===401){auth.exp=0;r=await fetch(livePath(S.fx)+await token(),{method:'PUT',body:JSON.stringify(livePayload())})}
+    if(r.status===401||r.status===403)throw new Error('denied');
+    if(!r.ok)throw new Error('net');
+    lv.sent=Date.now();lv.err='';
+  }catch(e){
+    lv.err=e.message==='signin'?'signin':e.message==='denied'?'denied':'net';
+    if(lv.err==='signin'){S.live=false;save()}
+  }
+  lv.busy=false;drawLive();
+  if(lv.again){lv.again=false;liveSend()}
+}
+function liveSoon(){if(!S.live||!S.fx)return;clearTimeout(lv.timer);lv.timer=setTimeout(liveSend,400)}
+async function liveDel(fx){try{await fetch(livePath(fx)+await token(),{method:'DELETE'})}catch(e){}}
+function drawLive(){
+  const bar=$('livebar');bar.hidden=!S.fx;if(!S.fx)return;
+  const on=!!S.live,bad=on&&!!lv.err;
+  bar.classList.toggle('on',on&&!bad);bar.classList.toggle('bad',bad);
+  $('lsw').textContent=on?'Live':'Go live';$('lsw').setAttribute('aria-pressed',on);
+  $('lout').hidden=on||!auth;
+  const at=t=>new Date(t).toLocaleTimeString('en-IE',{hour:'2-digit',minute:'2-digit'});
+  $('ltitle').textContent=on?(bad?'Live score not sent':'Live in the Fixtures app'):'Live score off';
+  $('lsub').textContent=on?(lv.err==='net'?'No signal. It sends again on the next score or within a minute.':lv.err==='denied'?'This login is not allowed to publish. Sign out and use the staff login.':lv.sent?'Score sent '+at(lv.sent):'Sending…')
+    :lv.err==='signin'?'Signed out. Tap Go live to sign in again.':auth?'Signed in as '+auth.email:'Tap Go live to show this score in the Fixtures app';
+}
+$('lsw').onclick=()=>{
+  if(S.live){S.live=false;lv.err='';save();liveDel(S.fx);drawLive();return}
+  if(!auth){$('lerr').hidden=true;$('lpw').value='';$('ldlg').showModal();return}
+  S.live=true;lv.err='';lv.sent=0;save();drawLive();liveSend();
+};
+$('lout').onclick=()=>{setAuth(null);lv.err='';drawLive()};
+$('lcancel').onclick=()=>$('ldlg').close();
+$('lform').onsubmit=async e=>{
+  e.preventDefault();$('lgo').disabled=true;$('lerr').hidden=true;
+  try{await signIn($('lemail').value.trim(),$('lpw').value);$('lpw').value='';$('ldlg').close();S.live=true;lv.err='';lv.sent=0;save();drawLive();liveSend()}
+  catch(err){$('lerr').textContent=err.message;$('lerr').hidden=false}
+  $('lgo').disabled=false;
+};
+// keep the minute fresh while a half is in play, and resend when the signal comes back
+setInterval(()=>{if(S.live&&(S.clock.phase===1||S.clock.phase===3||lv.err==='net'))liveSend()},60e3);
+addEventListener('online',()=>{if(S.live)liveSend()});
+
 // Opened from the Fixtures app with "Keep score": fill in the match name and teams.
 // Munster counties get their own colours.
 const COUNTY_COL={tipperary:'#1d5fbf',clare:'#f5b400',cork:'#d4232b',waterford:'#ffffff',limerick:'#12a150',kerry:'#0b6b37'};
@@ -760,6 +866,9 @@ function fromFixtures(){
   const started=S.log.length||S.clock.phase>0;
   if(started&&!same&&!confirm('Set up '+home+' v '+away+'? This starts a new match and clears the current scores, stats and log.'))return;
   if(!same){S.log=[];S.clock=newClock();S.players=[{},{}];S.note=''}
+  const fx=q.get('fx')||'';
+  if(fx!==S.fx){if(S.live&&S.fx)liveDel(S.fx);S.live=false}
+  S.fx=fx;
   S.teams[0].name=home;S.teams[1].name=away;
   [home,away].forEach((n,i)=>{const c=COUNTY_COL[n.trim().toLowerCase()];if(c)S.teams[i].color=c});S.title=q.get('match')||S.title;
   if(q.has('note'))S.note=q.get('note');
@@ -770,7 +879,7 @@ function start(data){
   fromFixtures();
   drawTeams();drawCtl();drawLogo();
   $('title').value=S.title;$('len').value=S.len;$('note').value=S.note;
-  render();
+  render();drawLive();
   setInterval(()=>{if(S.clock.run)drawClock()},500);
 }
 
