@@ -546,5 +546,9 @@ build();draw();drawStatus(feed?'ok':'busy');update();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!feed||Date.now()-feed.at>15*60e3))update()});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
 </script>
+<!-- Visitor counter (GoatCounter): no cookies, nothing personal. Numbers at munstergaa.goatcounter.com -->
+<script>window.goatcounter={path:'/fixtures',title:'Fixtures'};</script>
+<script data-goatcounter="https://munstergaa.goatcounter.com/count" async src="https://gc.zgo.at/count.js"
+ onload="if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)goatcounter.count({path:'fixtures-home-screen',title:'Fixtures opened from home screen',event:true})"></script>
 </body>
 </html>
