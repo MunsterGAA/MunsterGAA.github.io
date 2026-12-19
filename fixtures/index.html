@@ -293,14 +293,20 @@ const addDays=(s,n)=>{const d=toDate(s);d.setDate(d.getDate()+n);return ymd(d)};
 const fmtDay=s=>toDate(s).toLocaleDateString('en-IE',{weekday:'long',day:'numeric',month:'long'});
 const fmtShort=s=>toDate(s).toLocaleDateString('en-IE',{weekday:'short',day:'numeric',month:'short'});
 function fmtTime(t){if(!t)return'';let[h,m]=t.split(':').map(Number);const ap=h>=12?'pm':'am';h=h%12||12;return h+(m?':'+String(m).padStart(2,'0'):'')+ap}
-function weekendLabel(s){const sat=toDate(addDays(s,-1)),sun=toDate(s);
- return 'Weekend of '+sat.getDate()+'–'+sun.getDate()+' '+sun.toLocaleDateString('en-IE',{month:'long'})}
+function weekendLabel(s){const sat=toDate(addDays(s,-1)),sun=toDate(s),mon=d=>d.toLocaleDateString('en-IE',{month:'long'});
+ // "Weekend of 7–8 March", or "Weekend of 31 May – 1 June" when it spans two months
+ return 'Weekend of '+(sat.getMonth()===sun.getMonth()?sat.getDate()+'–':sat.getDate()+' '+mon(sat)+' – ')+sun.getDate()+' '+mon(sun)}
 function whenText(f,short){
  if(f.weekend)return weekendLabel(f.date)+(short?'':', date and time to be confirmed');
  return (short?fmtShort(f.date):fmtDay(f.date))+(f.time?', '+fmtTime(f.time):', time to be confirmed')}
 const total=s=>s[0]*3+s[1];
 const scoreTxt=s=>s[0]+'-'+s[1];
 const plain=h=>{const d=new DOMParser().parseFromString(h||'','text/html');return(d.body.textContent||'').replace(/\s+/g,' ').trim()};
+// fetch with a time limit: on a poor signal a request can hang, and nothing else would update after it
+function fetchT(url,opt={},ms=15e3){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
+ return fetch(url,{...opt,signal:c.signal}).then(r=>r.json().then(j=>({ok:r.ok,status:r.status,j}),()=>({ok:false,status:r.status,j:null}))).finally(()=>clearTimeout(t))}
+// only touch the page when something changed: keeps a tapped button focused, and screen readers quiet
+function setHTML(el,h){if(el._h!==h){el._h=h;el.innerHTML=h}}
 const norm=s=>String(s).toLowerCase().replace(/[’']/g,'').replace(/\s+/g,' ').trim();
 function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2600)}
 
@@ -319,7 +325,7 @@ function parseEvent(e){
  const rest=cut>0?title.slice(cut+3).trim():'';
  const [date,clock]=(e.start||'').split(' ');
  const time=(!e.allDay&&clock&&clock!=='00:00:00')?clock.slice(0,5):null;
- const out={feedId:e.id,title,compTxt,comp:compOf(title),date,time,venue:e.venue||'',url:/^https:\/\//.test(e.url||'')?e.url:''};
+ const out={feedId:e.id,title,compTxt,comp:compOf(title),date,time,venue:plain(e.venue),url:/^https:\/\//.test(e.url||'')?e.url:''};
  let m=rest.match(/^(.+?)\s+(\d+)-(\d+)\s+(.+?)\s+(\d+)-(\d+)\b/);
  if(m){out.teams=[m[1],m[4]];out.scores=[[+m[2],+m[3]],[+m[5],+m[6]]];
   const d=plain(e.excerpt).match(/^(.+?) defeated (.+?) by/);
@@ -335,9 +341,9 @@ async function fetchFeed(){
  const from=[addDays(ymd(new Date()),-21),'2027-01-01'].sort()[0];
  const events=[];let page=1,pages=1;
  do{
-  const r=await fetch(API+'?start_date='+from+'&end_date=2027-12-31&per_page=50&page='+page,{cache:'no-store'});
+  const r=await fetchT(API+'?start_date='+from+'&end_date=2027-12-31&per_page=50&page='+page,{cache:'no-store'});
   if(!r.ok){if(r.status===404&&page===1)break;throw new Error('HTTP '+r.status)}
-  const j=await r.json();events.push(...(j.events||[]).map(slim));pages=Math.min(j.total_pages||1,20);page++;
+  const j=r.j||{};events.push(...(j.events||[]).map(slim));pages=Math.min(j.total_pages||1,20);page++;
  }while(page<=pages);
  return{at:Date.now(),events};
 }
@@ -402,7 +408,7 @@ function build(){
   if(f.score||f.single)continue;
   const M=MANUAL[f.id],L=live[f.id];
   if(M){f.score={h:M.h,a:M.a};f.winner=M.winner||null;continue}
-  if(L&&L.ph===4&&Array.isArray(L.hs)&&Array.isArray(L.as)&&!beforeThrowIn(f,L)){
+  if(okLive(L)&&L.ph===4&&!beforeThrowIn(f,L)){
    const swap=norm(L.h)===norm(name(f.away))||norm(L.a)===norm(name(f.home));
    f.score={h:swap?L.as:L.hs,a:swap?L.hs:L.as};f.winner=null;f.staff=true;
   }
@@ -458,6 +464,14 @@ function table(comp,grp){
  }
  const rows=Object.values(row).map(r=>({...r,for:r.fg*3+r.fp,ag3:r.ag*3+r.ap,diff:r.fg*3+r.fp-(r.ag*3+r.ap)}))
   .sort((x,y)=>y.pts-x.pts||y.diff-x.diff||y.for-x.for||x.team.localeCompare(y.team));
+ // GAA tie-break: when only two teams are level on points, the winner of the game between them goes ahead.
+ // Otherwise (three or more level, or that game was a draw or not played yet) score difference, then total scored.
+ for(let i=0;i+1<rows.length;i++){
+  const a=rows[i],b=rows[i+1];
+  if(a.pts!==b.pts||rows[i-1]?.pts===a.pts||rows[i+2]?.pts===a.pts)continue;
+  const g=games.find(g=>g.score&&(g.home===a.team&&g.away===b.team||g.home===b.team&&g.away===a.team));
+  if(g&&winnerOf(g)===b.team){rows[i]=b;rows[i+1]=a}
+ }
  return{rows,complete:games.length>0&&games.every(g=>g.score),played:games.filter(g=>g.score).length,games:games.length};
 }
 
@@ -503,13 +517,13 @@ function drawList(){
  const el=$('list'),t=today();
  if(tab==='tables')return drawTables();
  let rows=visible();
- if(tab==='live'){el.innerHTML=liveRows().map(f=>card(f,true)).join('')||'<div class="empty">No live games right now.</div>';return}
+ if(tab==='live'){setHTML(el,liveRows().map(f=>card(f,true)).join('')||'<div class="empty">No live games right now.</div>');return}
  if(tab==='fixtures')rows=rows.filter(f=>!f.score&&(f.date>=t||f.weekend&&addDays(f.date,0)>=t)).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)));
  else rows=rows.filter(f=>f.score||pending(f)).sort((a,b)=>sortKey(b).localeCompare(sortKey(a)));
- if(!rows.length){el.innerHTML=`<div class="empty">${tab==='fixtures'?'No fixtures to show for this choice.':'No results yet. They appear here as soon as munster.gaa.ie posts them.'}</div>`;return}
+ if(!rows.length){setHTML(el,`<div class="empty">${tab==='fixtures'?'No fixtures to show for this choice.':'No results yet. They appear here as soon as munster.gaa.ie posts them.'}</div>`);return}
  let html='',last='';
  for(const f of rows){const h=dayHead(f);if(h!==last){html+=`<h3 class="day">${esc(h)}</h3>`;last=h}html+=card(f)}
- el.innerHTML=html;
+ setHTML(el,html);
 }
 function drawTables(){
  let html='';
@@ -529,23 +543,23 @@ function drawTables(){
    html+=`<div class="tbl"><h3>${esc(C.name)}${g==='Round robin'?'':' · '+esc(g)}</h3>
    <table><thead><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>Diff</th><th>Pts</th></tr></thead><tbody>
    ${t.rows.map((r,i)=>`<tr class="${i<C.qual&&t.played?'q':''}${county&&r.team===county?' me':''}"><td>${i+1}</td><td>${esc(r.team)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.diff>0?'+':''}${r.diff}</td><td>${r.pts}</td></tr>`).join('')}
-   </tbody></table><p class="note">${esc(C.note)} ${t.played} of ${t.games} games played. Teams level on points are split by score difference, then total scored.</p></div>`;
+   </tbody></table><p class="note">${esc(C.note)} ${t.played} of ${t.games} games played. Two teams level on points are split by the game between them; otherwise by score difference, then total scored.</p></div>`;
   }
  }
- $('list').innerHTML=html||'<div class="empty">No tables for this choice.</div>';
+ setHTML($('list'),html||'<div class="empty">No tables for this choice.</div>');
 }
 function drawNext(){
  const t=today();
  const up=FX.filter(f=>!f.score&&!f.single&&f.date>=t&&(!county||isMine(f))).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)));
  const f=up[0],el=$('next');
- if(!f){el.innerHTML=`<div class="lbl">${county?'Next for '+esc(county):'Next match'}</div><div class="when">No more 2027 fixtures listed yet.</div>`;return}
+ if(!f){setHTML(el,`<div class="lbl">${county?'Next for '+esc(county):'Next match'}</div><div class="when">No more 2027 fixtures listed yet.</div>`);return}
  const L=liveFor(f),start=f.weekend?addDays(f.date,-1):f.date;
  const days=Math.round((toDate(start)-toDate(t))/864e5);
  const count=days<=0?(f.weekend?'This weekend':'Today'):days===1?'Tomorrow':(f.weekend?'In '+days+' days':'In '+days+' days');
- el.innerHTML=`<div class="lbl">${county?'Next for '+esc(county):'Next match'} · ${esc(f.compName)}</div>
+ setHTML(el,`<div class="lbl">${county?'Next for '+esc(county):'Next match'} · ${esc(f.compName)}</div>
   <div class="vs">${esc(name(f.home))}<span>v</span>${esc(name(f.away))}</div>
   <div class="when">${esc(whenText(f))}${f.venue?' · '+esc(f.venue):''}</div>${L?`<div class="row lvrow">${tvLine(f)}<button class="count live" data-golive>Live scores</button></div>`:tvLine(f)}
-  <div class="row">${L?'':`<div class="count">${esc(count)}</div>`}${staff&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`;
+  <div class="row">${L?'':`<div class="count">${esc(count)}</div>`}${staff&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`);
 }
 function drawStatus(state){
  const s=$('status'),txt=$('stext');s.classList.toggle('err',state==='err');s.classList.toggle('spin',state==='busy');
@@ -592,7 +606,7 @@ function ics(f){
   'LOCATION:'+icsEsc(f.venue||''),
   'DESCRIPTION:'+icsEsc(f.compName+(f.round?' – '+f.round:'')+(f.time&&!f.weekend?'':'\nTime to be confirmed. Check munster.gaa.ie.')),
   'END:VEVENT','END:VCALENDAR'].join('\r\n');
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type:'text/calendar'}));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type:'text/calendar;charset=utf-8'}));
  a.download=(name(f.home)+'-v-'+name(f.away)).replace(/[^\w-]+/g,'-')+'.ics';document.body.append(a);a.click();
  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Calendar file downloaded. Open it to add the match.');
 }
@@ -630,11 +644,14 @@ function beforeThrowIn(f,L){
  const start=dublinMs(day,f.time&&!f.weekend?f.time:'00:00');
  return (+L.t||0)<start-30*6e4;
 }
+// a live record is used only if it looks right: the phase 0-4 and each score [goals, points] in whole numbers
+const okSc=a=>Array.isArray(a)&&a.length===2&&a.every(n=>Number.isInteger(n)&&n>=0&&n<100);
+const okLive=L=>!!L&&typeof L==='object'&&Number.isInteger(L.ph)&&L.ph>=0&&L.ph<=4&&okSc(L.hs)&&okSc(L.as);
 const LIVE_DB='https://munster-gaa-live-default-rtdb.europe-west1.firebasedatabase.app';
 let live=store.get('live',{}),liveTimer=0;
 function liveFor(f){
  const L=live[f.id];
- if(!L||f.score||f.single||!(L.ph>=1&&L.ph<=4)||!Array.isArray(L.hs)||!Array.isArray(L.as)||beforeThrowIn(f,L))return null;
+ if(!okLive(L)||f.score||f.single||L.ph<1||beforeThrowIn(f,L))return null;
  // dropped if nothing arrives for an hour in play, 40 minutes at half-time, 3 hours after full time
  const age=Date.now()-(+L.t||0);if(age>(L.ph===4?3*36e5:L.ph===2?40*6e4:60*6e4))return null;
  // the scorer may have swapped sides
@@ -653,8 +670,8 @@ function liveMin(L){
 function liveTxt(L){const m=liveMin(L);return L.ph===4?'Full time':L.ph===2?'Half-time':(L.ph===1?'1st half':'2nd half')+(m?' · '+m+"'":'')}
 const liveWanted=()=>FX.some(f=>!f.score&&!f.single&&(f.date===today()||f.weekend&&addDays(f.date,-1)===today()))||Object.keys(live).some(id=>{const f=FX.find(x=>x.id===id);return f&&liveFor(f)});
 async function fetchLive(){
- try{const r=await fetch(LIVE_DB+'/live.json',{cache:'no-store'});
-  if(r.ok){const d=(await r.json())||{};if(JSON.stringify(d)!==JSON.stringify(live)){live=d;store.set('live',live);build();draw()}}}catch(e){}
+ try{const r=await fetchT(LIVE_DB+'/live.json',{cache:'no-store'},10e3);
+  if(r.ok){const d=r.j&&typeof r.j==='object'?r.j:{};if(JSON.stringify(d)!==JSON.stringify(live)){live=d;store.set('live',live);build();draw()}}}catch(e){}
 }
 // checked once on opening (for full-time scores), then every 20 seconds on match days
 async function pollLive(first){

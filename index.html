@@ -841,18 +841,21 @@ const AKEY='mgl.auth';
 let auth=(()=>{try{return JSON.parse(localStorage.getItem(AKEY))}catch(e){return null}})();
 const setAuth=a=>{auth=a;try{a?localStorage.setItem(AKEY,JSON.stringify(a)):localStorage.removeItem(AKEY)}catch(e){}};
 const LV={};
+function tfetch(url,opt,ms=10e3){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(url,{...opt,signal:c.signal}).finally(()=>clearTimeout(t))}
 const lvOf=fx=>LV[fx]||(LV[fx]={busy:false,again:false,timer:0,sent:0,err:''});
 async function token(){
   if(!auth)throw new Error('signin');
   if(auth.id&&Date.now()<auth.exp-120e3)return auth.id;
-  const r=await fetch('https://securetoken.googleapis.com/v1/token?key='+LIVE.key,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(auth.refresh)});
+  const r=await tfetch('https://securetoken.googleapis.com/v1/token?key='+LIVE.key,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(auth.refresh)});
   const d=await r.json().catch(()=>({}));
   if(!r.ok){if(r.status===400||r.status===401||r.status===403){setAuth(null);throw new Error('signin')}throw new Error('net')}
   setAuth({...auth,id:d.id_token,refresh:d.refresh_token,exp:Date.now()+(+d.expires_in||3600)*1000});
   return auth.id;
 }
 async function signIn(email,password){
-  const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+LIVE.key,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,password,returnSecureToken:true})});
+  let r;
+  try{r=await tfetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+LIVE.key,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,password,returnSecureToken:true})})}
+  catch(e){throw new Error('Could not sign in. Check your signal and try again.')}
   const d=await r.json().catch(()=>({}));
   if(!r.ok){const m=(d.error&&d.error.message)||'';
     throw new Error(/TOO_MANY/.test(m)?'Too many tries. Wait a few minutes and try again.':/DISABLED/.test(m)?'This login has been switched off.':/INVALID|EMAIL|PASSWORD/.test(m)?'Email or password not recognised.':'Could not sign in. Check your signal and try again.')}
@@ -871,22 +874,29 @@ async function liveSend(M=S){
   const lv=lvOf(M.fx);
   if(lv.busy){lv.again=true;return}
   lv.busy=true;
-  try{
+  lv.p=(async()=>{try{
     const body=()=>JSON.stringify(withS(M,livePayload));
-    let r=await fetch(livePath(M.fx)+await token(),{method:'PUT',body:body()});
-    if(r.status===401){auth.exp=0;r=await fetch(livePath(M.fx)+await token(),{method:'PUT',body:body()})}
+    let r=await tfetch(livePath(M.fx)+await token(),{method:'PUT',body:body()});
+    if(r.status===401){if(auth)auth.exp=0;r=await tfetch(livePath(M.fx)+await token(),{method:'PUT',body:body()})}
     if(r.status===401||r.status===403)throw new Error('denied');
     if(!r.ok)throw new Error('net');
     lv.sent=Date.now();lv.err='';
   }catch(e){
     lv.err=e.message==='signin'?'signin':e.message==='denied'?'denied':'net';
-    if(lv.err==='signin'){for(const m of allMatches())m.live=false;save()}
-  }
+    // signed out: every live match on this phone stops, and each says why
+    if(lv.err==='signin'){for(const m of allMatches()){if(m.live&&m.fx)lvOf(m.fx).err='signin';m.live=false}save()}
+  }})();
+  await lv.p;
   lv.busy=false;drawLive();drawStrip();
   if(lv.again){lv.again=false;liveSend(M)}
 }
 function liveSoon(){if(!S.live||!S.fx)return;const lv=lvOf(S.fx),M=S;clearTimeout(lv.timer);lv.timer=setTimeout(()=>liveSend(M),400)}
-async function liveDel(fx){try{await fetch(livePath(fx)+await token(),{method:'DELETE'})}catch(e){}}
+async function liveDel(fx){
+  const lv=lvOf(fx);clearTimeout(lv.timer);lv.again=false;
+  try{await lv.p}catch(e){}
+  if(allMatches().some(m=>m.fx===fx&&m.live))return; // switched back on meanwhile
+  try{await tfetch(livePath(fx)+await token(),{method:'DELETE'})}catch(e){}
+}
 // keep the screen on while any match on this phone is live: a locked phone sends nothing
 let wake=null,waking=false;
 async function syncWake(){
