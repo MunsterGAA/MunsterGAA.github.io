@@ -431,7 +431,7 @@ footer a{color:var(--lamp)}
 <ul class="rlist" id="rlist"></ul>
 <div class="row"><button id="rdone" class="go">Done</button></div></dialog>
 
-<dialog id="gdlg"><h2>Not today's match</h2><p id="gtxt"></p>
+<dialog id="gdlg"><h2 id="ghead">Not today's match</h2><p id="gtxt"></p>
 <div class="row"><button id="gyes">Go live anyway</button><button id="gno" class="go">Cancel</button></div></dialog>
 
 <dialog id="ldlg"><h2>Staff sign-in</h2>
@@ -921,9 +921,11 @@ $('lsw').onclick=()=>{
 // Go live is for match day: ask first if this match is on another day
 function dayCheck(go){
   const n=new Date(),today=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');
-  if(!S.day||(today>=S.day&&today<=(S.day2||S.day)))return go();
+  if(S.day&&today>=S.day&&today<=(S.day2||S.day))return go();
   const fmt=d=>new Date(d+'T12:00:00').toLocaleDateString('en-IE',{weekday:'long',day:'numeric',month:'long'});
-  $('gtxt').textContent=matchName(S)+' is on '+(S.day2&&S.day2!==S.day?'the weekend of '+fmt(S.day)+' and '+fmt(S.day2):fmt(S.day))+', not today. Going live shows this score to everyone using the Fixtures app. If you are practising, leave Live off.';
+  // a match saved before dates were stored: ask, rather than go live silently
+  $('gtxt').textContent=!S.day?'This app does not know the date of '+matchName(S)+'. Only go live if it is being played today. Going live shows this score to everyone using the Fixtures app.':matchName(S)+' is on '+(S.day2&&S.day2!==S.day?'the weekend of '+fmt(S.day)+' and '+fmt(S.day2):fmt(S.day))+', not today. Going live shows this score to everyone using the Fixtures app. If you are practising, leave Live off.';
+  $('ghead').textContent=S.day?"Not today's match":'Is this match on today?';
   $('gyes').onclick=()=>{$('gdlg').close();go()};$('gno').onclick=()=>$('gdlg').close();
   $('gdlg').showModal();
 }
@@ -977,7 +979,7 @@ async function fromFixtures(p){
   if(!p)return;
   // already on this phone: just go to it
   const hit=allMatches().find(m=>p.fx?m.fx===p.fx:m.teams[0].name===p.home&&m.teams[1].name===p.away&&m.title===(p.match||m.title));
-  if(hit){switchTo(hit);return}
+  if(hit){if(p.day){hit.day=p.day;hit.day2=p.day2||p.day;save()}switchTo(hit);return}
   const started=S.log.length||S.clock.phase>0;
   if(!started){dropLive(S);setUp(S,p)}
   else{
