@@ -77,7 +77,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .clock .ctl{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .go{background:var(--lamp);color:var(--navy)}
 /* more than one match on this phone */
-.mtoast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);z-index:20;background:var(--lamp);color:var(--navy);font:700 17px Barlow,sans-serif;padding:12px 18px;border-radius:12px;box-shadow:0 10px 30px #000a;white-space:nowrap;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.mtoast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);z-index:20;background:var(--lamp);color:var(--navy);font:700 17px Barlow,sans-serif;padding:12px 18px;border-radius:12px;box-shadow:0 10px 30px #000a;text-align:center;width:max-content;max-width:calc(100vw - 32px);pointer-events:none}
 .mtoast[hidden]{display:none}
 .mbox{display:flex;flex-direction:column;gap:2px}.mbox[hidden]{display:none}
 .mstrip{display:flex;gap:6px;align-items:stretch;overflow-x:auto;scrollbar-width:none}
@@ -109,6 +109,16 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .teams{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .team{background:linear-gradient(180deg,#0e3d66,#0a3257);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:inset 0 5px 0 var(--c),inset 0 0 0 1px #ffffff0f;padding-top:16px}
 .team.lead .score{color:var(--lamp)}
+button.score{display:block;width:100%;background:none;padding:0;min-height:0;border-radius:8px;color:#fff;position:relative}
+.team.lead button.score{color:var(--lamp)}
+button.score .ed{position:absolute;right:2px;top:4px;width:16px;height:16px;opacity:.45}
+#rdlg .rlist{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto}
+#rdlg .rlist li{display:flex;align-items:center;gap:10px;background:#031a2e;border-radius:10px;padding:6px 6px 6px 12px}
+#rdlg .rlist span{flex:1;min-width:0}
+#rdlg .rlist b{font-weight:700}
+#rdlg .rlist small{display:block;color:var(--dim);font-size:13px}
+#rdlg .rlist button{min-height:40px;font-size:15px}
+#rdlg .rlist .none{background:none;color:var(--dim);padding:0}
 .name-row{display:flex;gap:8px;align-items:center}
 .name{flex:1;font:800 22px "Barlow Condensed",sans-serif;background:transparent;border:0;border-bottom:1px solid transparent;border-radius:0;text-align:center;padding:4px 6px;min-height:40px}
 .name:hover{border-bottom-color:var(--line)}
@@ -416,6 +426,14 @@ footer a{color:var(--lamp)}
 <dialog id="xdlg"><h2>Close this match?</h2><p id="xtxt"></p>
 <div class="row"><button id="xno">Cancel</button><button id="xyes" class="danger">Close match</button></div></dialog>
 
+<dialog id="rdlg"><h2 id="rhead">Remove a score</h2>
+<p class="cnote">Tap Remove on a goal or point the referee disallowed, or one entered by mistake.</p>
+<ul class="rlist" id="rlist"></ul>
+<div class="row"><button id="rdone" class="go">Done</button></div></dialog>
+
+<dialog id="gdlg"><h2>Not today's match</h2><p id="gtxt"></p>
+<div class="row"><button id="gyes">Go live anyway</button><button id="gno" class="go">Cancel</button></div></dialog>
+
 <dialog id="ldlg"><h2>Staff sign-in</h2>
 <p class="cnote">Sign in once on this phone to show this match's score live in the Fixtures app.</p>
 <form id="lform">
@@ -568,7 +586,7 @@ function drawTeams(){
       <input class="name" id="name${i}" value="${esc(t.name)}" aria-label="Team ${i?'B':'A'} name" data-i="${i}" data-f="name">
       <input type="color" id="col${i}" value="${esc(t.color)}" aria-label="Team ${i?'B':'A'} colour" data-i="${i}" data-f="color">
     </div>
-    <div class="score" id="sc${i}"></div>
+    <button class="score" data-rm="${i}" aria-label="Remove a score for ${esc(t.name||(i?'Team B':'Team A'))}"><span id="sc${i}"></span><svg class="i ed" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>
     <div class="total" id="tot${i}"></div>
     <div class="grid2">
       <button class="goal" data-i="${i}" data-k="g">+ Goal</button>
@@ -895,9 +913,20 @@ $('lsw').onclick=()=>{
   // switching off mid-match takes the score down; after full time it stays as the result
   const lv=lvOf(S.fx);
   if(S.live){S.live=false;lv.err='';save();if(S.clock.phase!==4)liveDel(S.fx);drawLive();drawStrip();return}
-  if(!auth){$('lerr').hidden=true;$('lpw').value='';$('ldlg').showModal();return}
-  S.live=true;lv.err='';lv.sent=0;save();drawLive();drawStrip();liveSend();
+  dayCheck(()=>{
+    if(!auth){$('lerr').hidden=true;$('lpw').value='';$('ldlg').showModal();return}
+    S.live=true;lv.err='';lv.sent=0;save();drawLive();drawStrip();liveSend();
+  });
 };
+// Go live is for match day: ask first if this match is on another day
+function dayCheck(go){
+  const n=new Date(),today=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');
+  if(!S.day||(today>=S.day&&today<=(S.day2||S.day)))return go();
+  const fmt=d=>new Date(d+'T12:00:00').toLocaleDateString('en-IE',{weekday:'long',day:'numeric',month:'long'});
+  $('gtxt').textContent=matchName(S)+' is on '+(S.day2&&S.day2!==S.day?'the weekend of '+fmt(S.day)+' and '+fmt(S.day2):fmt(S.day))+', not today. Going live shows this score to everyone using the Fixtures app. If you are practising, leave Live off.';
+  $('gyes').onclick=()=>{$('gdlg').close();go()};$('gno').onclick=()=>$('gdlg').close();
+  $('gdlg').showModal();
+}
 $('lout').onclick=()=>{setAuth(null);lvOf(S.fx).err='';drawLive()};
 $('lcancel').onclick=()=>$('ldlg').close();
 $('lform').onsubmit=async e=>{
@@ -918,13 +947,14 @@ function readFixture(){
   const q=new URLSearchParams(location.search),home=q.get('home'),away=q.get('away');
   if(!home||!away)return null;
   history.replaceState(null,'',location.pathname);
-  return {home,away,match:q.get('match')||'',note:q.has('note')?q.get('note'):null,fx:q.get('fx')||''};
+  return {home,away,match:q.get('match')||'',note:q.has('note')?q.get('note'):null,fx:q.get('fx')||'',day:q.get('day')||'',day2:q.get('day2')||''};
 }
 function setUp(M,p){
   M.log=[];M.clock=newClock();M.players=[{},{}];M.note='';M.live=false;M.fx=p.fx;
   M.teams[0].name=p.home;M.teams[1].name=p.away;
   [p.home,p.away].forEach((n,i)=>{const c=COUNTY_COL[n.trim().toLowerCase()];if(c)M.teams[i].color=c});
   M.title=p.match||M.title;if(p.note!=null)M.note=p.note;
+  M.day=p.day||'';M.day2=p.day2||p.day||'';
 }
 const allMatches=()=>[S,...OTHERS].sort((a,b)=>(a.id||0)-(b.id||0));
 const matchName=M=>withS(M,()=>nm(0)+' v '+nm(1));
@@ -961,6 +991,25 @@ function switchTo(M){
   if(M===S)return;
   OTHERS=OTHERS.filter(x=>x!==M);OTHERS.push(S);S=M;save();redrawAll();scrollTo({top:0,behavior:'smooth'});
   nowScoring();
+}
+function openRemove(t){
+  const rows=[];
+  S.log.forEach((e,i)=>{if(e.t===t&&(e.k==='g'||e.k==='p')&&(e.n||1)>0)rows.push([e,i])});
+  $('rhead').textContent='Remove a score · '+nm(t);
+  $('rlist').innerHTML=rows.length?rows.reverse().map(([e,i])=>`<li><span><b>${e.k==='g'?'Goal':'Point'}${e.min?' · '+esc(e.min)+"'":e.half===2?' · 2nd half':''}</b>${(x=>x?`<small>${x}</small>`:'')([e.src?'from a '+SRC[e.src]:'',e.pl?esc(pname(t,e.pl)):''].filter(Boolean).join(' · '))}</span><button data-rmx="${i}">Remove</button></li>`).join('')
+    :'<li class="none">No goals or points yet.</li>';
+  $('rdlg').showModal();
+}
+function removeAt(i){
+  const e=S.log[i];if(!e)return;
+  const t=e.t;S.log.splice(i,1);render();
+  flash((e.k==='g'?'Goal':'Point')+' removed. '+stripName(nm(t))+' now '+tally(t).sc);
+  $('rdlg').close();
+}
+$('rdone').onclick=()=>$('rdlg').close();
+function flash(msg){
+  const t=$('mtoast');t.textContent=msg;t.hidden=false;
+  clearTimeout(nowScoring.h);nowScoring.h=setTimeout(()=>t.hidden=true,2500);
 }
 function nowScoring(){
   const t=$('mtoast');t.textContent='Now scoring '+matchName(S);t.hidden=false;
@@ -1005,6 +1054,8 @@ document.addEventListener('click',e=>{
   else if(b.dataset.clk)clockAct(b.dataset.clk);
   else if(b.dataset.del){S.log.splice(+b.dataset.del,1);render()}
   else if(b.dataset.who)openPick(S.log[+b.dataset.who]);
+  else if(b.dataset.rm!=null&&b.dataset.rmx==null)openRemove(+b.dataset.rm);
+  else if(b.dataset.rmx!=null)removeAt(+b.dataset.rmx);
   else if(b.dataset.m){const M=allMatches().find(m=>String(m.id)===b.dataset.m);if(M)switchTo(M)}
 });
 document.addEventListener('input',e=>{

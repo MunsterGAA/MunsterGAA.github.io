@@ -587,7 +587,7 @@ function ics(f){
 }
 function keepScore(f){
  const when=f.weekend?weekendLabel(f.date):fmtShort(f.date)+(f.time?', '+fmtTime(f.time):'');
- const q=new URLSearchParams({home:name(f.home),away:name(f.away),match:f.compName+(f.round?' – '+f.round:''),note:when+(f.venue?', '+f.venue:''),fx:f.id});
+ const q=new URLSearchParams({home:name(f.home),away:name(f.away),match:f.compName+(f.round?' – '+f.round:''),note:when+(f.venue?', '+f.venue:''),fx:f.id,day:f.weekend?addDays(f.date,-1):f.date,day2:f.date});
  location.href='../index.html?'+q;
 }
 document.addEventListener('click',e=>{
