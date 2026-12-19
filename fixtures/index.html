@@ -43,9 +43,12 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .top .sub{margin:2px 0 0;font-size:14px;color:#3d6386}
 .logo{height:60px;width:auto;flex:none;display:block}
 
-.bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
-.bar label{display:flex;align-items:center;gap:8px;font-weight:600}
-.status{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--dim)}
+.bar{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.bar label{display:flex;align-items:center;gap:8px;font-weight:600;flex:none;white-space:nowrap}
+.status{display:flex;align-items:center;justify-content:flex-end;gap:8px;font-size:14px;color:var(--dim);min-width:0}
+.status #stext{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;line-height:1.2}
+.status button{flex:none}
+@media(max-width:400px){.bar label{gap:6px}.bar select{padding:8px 6px}.status .lg{display:none}}
 .status button{min-height:36px;padding:0 10px;background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
 .status.err{color:#ffb4a8}
 .spin svg{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
@@ -484,7 +487,9 @@ function drawStatus(state){
  const s=$('status'),txt=$('stext');s.classList.toggle('err',state==='err');s.classList.toggle('spin',state==='busy');
  const at=feed?.at?new Date(feed.at):null;
  const when=at?(ymd(at)===ymd(new Date())?at.toLocaleTimeString('en-IE',{hour:'2-digit',minute:'2-digit'}):fmtShort(ymd(at))):'';
- txt.textContent=state==='busy'?'Checking for updates…':state==='err'?(at?'No signal. Showing fixtures saved '+when:'No signal. Showing the published list'):(at?'Updated '+when:'');
+ const full=state==='busy'?'Checking for updates…':state==='err'?(at?'No signal. Showing fixtures saved '+when:'No signal. Showing the published list'):(at?'Updated '+when:'');
+ txt.innerHTML=state==='busy'?'<span class="lg">Checking…</span>':state==='err'?'No signal':(at?'<span class="lg">Updated </span>'+esc(when):'');
+ txt.title=full;$('refresh').setAttribute('aria-label',full?full+'. Check for updates':'Check for updates');
 }
 function draw(){
  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
