@@ -152,7 +152,7 @@ footer{font-size:12px;color:var(--dim);text-align:center;line-height:1.6;padding
  <section class="next" id="next" aria-live="polite"></section>
 
  <div class="tabs" role="tablist">
-  <button role="tab" data-tab="live" id="livetab" aria-selected="false" hidden>Live <b id="livecount"></b></button>
+  <button role="tab" data-tab="live" id="livetab" aria-selected="false" hidden>Live</button>
   <button role="tab" data-tab="fixtures" aria-selected="true">Fixtures</button>
   <button role="tab" data-tab="results" aria-selected="false">Results</button>
   <button role="tab" data-tab="tables" aria-selected="false">Tables</button>
@@ -514,7 +514,7 @@ function drawNext(){
  el.innerHTML=`<div class="lbl">${county?'Next for '+esc(county):'Next match'} · ${esc(f.compName)}</div>
   <div class="vs">${esc(name(f.home))}<span>v</span>${esc(name(f.away))}</div>
   <div class="when">${esc(whenText(f))}${f.venue?' · '+esc(f.venue):''}</div>${tvLine(f)}
-  <div class="row">${L?`<button class="count live" data-golive>${L.ph===4?'Full time':'LIVE now'} · see Live tab</button>`:`<div class="count">${esc(count)}</div>`}${staff&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`;
+  <div class="row">${L?`<button class="count live" data-golive>Live scores</button>`:`<div class="count">${esc(count)}</div>`}${staff&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`;
 }
 function drawStatus(state){
  const s=$('status'),txt=$('stext');s.classList.toggle('err',state==='err');s.classList.toggle('spin',state==='busy');
@@ -528,8 +528,7 @@ function draw(){
  $('trackerlink').hidden=!staff;
  const nLive=liveRows().length;
  if(tab==='live'&&!nLive)tab='fixtures';
- $('livetab').hidden=!nLive;$('livecount').textContent=nLive>1?nLive:'';
- $('livetab').setAttribute('aria-label',nLive?nLive+' live game'+(nLive>1?'s':''):'Live');
+ $('livetab').hidden=!nLive; $('livetab').setAttribute('aria-label',nLive?nLive+' live game'+(nLive>1?'s':''):'Live');
  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
  document.querySelectorAll('#chips [data-sport]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sport===sport));
  drawNext();drawList();
