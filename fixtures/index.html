@@ -146,7 +146,6 @@ footer{font-size:12px;color:var(--dim);text-align:center;line-height:1.6;padding
   <button data-sport="all" aria-pressed="true">All</button>
   <button data-sport="Hurling" aria-pressed="false">Hurling</button>
   <button data-sport="Football" aria-pressed="false">Football</button>
-  <button id="onlymine" aria-pressed="false" hidden>Only my county</button>
  </div>
 
  <div id="list" class="ko"></div>
@@ -243,7 +242,7 @@ const store={get:(k,d)=>{try{const v=localStorage.getItem('mgf.'+k);return v==nu
              set:(k,v)=>{try{localStorage.setItem('mgf.'+k,JSON.stringify(v))}catch{}}};
 const qs=new URLSearchParams(location.search);
 const today=()=>qs.get('today')||ymd(new Date());
-let tab=store.get('tab','fixtures'), sport=store.get('sport','all');if(sport==='Other')sport='all';let onlyMine=store.get('onlyMine',false);
+let tab=store.get('tab','fixtures'), sport=store.get('sport','all');if(sport==='Other')sport='all';
 let county=store.get('county','');
 let feed=store.get('feed',null); // {at, events:[...]}
 let FX=[]; // merged fixtures
@@ -415,12 +414,14 @@ const ICON={
  pin:'<svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px;vertical-align:-2px"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>',
  score:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14M7 10v4M17 10v4"/></svg>'};
 const sortKey=f=>f.date+' '+(f.weekend?'99':(f.time||'98'));
-const isMine=f=>!!county&&[name(f.home),name(f.away)].some(n=>norm(n)===norm(county));
+// a team belongs to the chosen county if it is the county team, or a club shown as "Ballygunner (Waterford)"
+const ofCounty=n=>!!county&&(norm(n)===norm(county)||norm(n).endsWith('('+norm(county)+')'));
+const isMine=f=>[name(f.home),name(f.away)].some(ofCounty);
 function visible(){
- return FX.filter(f=>(sport==='all'||f.sport===sport)&&(!onlyMine||!county||isMine(f)));
+ return FX.filter(f=>(sport==='all'||f.sport===sport)&&(!county||isMine(f)));
 }
 function teamCell(side,f,cls){
- const n=name(side),known=isTeam(side),me=county&&known&&norm(n)===norm(county);
+ const n=name(side),known=isTeam(side),me=known&&ofCounty(n);
  let sc='';
  if(f.score){const s=cls==='home'?f.score.h:f.score.a,won=winnerOf(f)===side;
   sc=`<span class="sc">${scoreTxt(s)} <span class="tot">(${total(s)})</span></span>`;cls+=won?' won':''}
@@ -455,7 +456,7 @@ function drawTables(){
  let html='';
  for(const [c,C] of Object.entries(COMPS)){
   if(sport!=='all'&&C.sport!==sport)continue;
-  if(onlyMine&&county&&!FX.some(f=>f.comp===c&&isMine(f)))continue;
+  if(county&&!FX.some(f=>f.comp===c&&isMine(f)))continue;
   if(!C.groups){ // knockout
    const ko=FX.filter(f=>f.comp===c);
    html+=`<div class="tbl"><h3>${esc(C.name)}</h3>${ko.map(f=>{
@@ -464,6 +465,7 @@ function drawTables(){
    continue;
   }
   for(const g of Object.keys(C.groups)){
+   if(county&&!C.groups[g].some(ofCounty))continue;
    const t=table(c,g);
    html+=`<div class="tbl"><h3>${esc(C.name)}${g==='Round robin'?'':' · '+esc(g)}</h3>
    <table><thead><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>Diff</th><th>Pts</th></tr></thead><tbody>
@@ -497,7 +499,6 @@ function drawStatus(state){
 function draw(){
  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
  document.querySelectorAll('#chips [data-sport]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sport===sport));
- $('onlymine').hidden=!county;$('onlymine').textContent='Only '+(county||'my county');$('onlymine').setAttribute('aria-pressed',onlyMine&&!!county);
  drawNext();drawList();
 }
 
@@ -540,7 +541,6 @@ document.addEventListener('click',e=>{
 });
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;store.set('tab',tab);draw()});
 document.querySelectorAll('#chips [data-sport]').forEach(b=>b.onclick=()=>{sport=b.dataset.sport;store.set('sport',sport);draw()});
-$('onlymine').onclick=()=>{onlyMine=!onlyMine;store.set('onlyMine',onlyMine);draw()};
 $('county').value=county;
 $('county').onchange=e=>{county=e.target.value;store.set('county',county);draw()};
 $('refresh').onclick=()=>update();
