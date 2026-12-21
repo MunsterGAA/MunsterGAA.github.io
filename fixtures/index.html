@@ -20,7 +20,7 @@
 @font-face{font-family:"Barlow Condensed";font-weight:800;font-display:swap;src:url(../fonts/barlow-condensed-800.woff2) format("woff2")}
 :root{color-scheme:dark;--blue:#08538c;--bg1:#0a5c9a;--bg2:#062b4a;--board:#05233d;--panel:#0b365c;--btn:#134a76;--line:#1d4b73;--ink:#fff;--muted:#cfe0f0;--dim:#a9c3dc;--lamp:#f7c83c;--win:#7ee0a1}
 @media (prefers-color-scheme:dark){:root{--bg1:#062b4a;--bg2:#03182b}}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0;touch-action:manipulation} /* no double-tap zoom on iPhone (pinch zoom still works) */
 [hidden]{display:none!important}
 html{background:var(--bg2)}
 body{margin:0;min-height:100vh;color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;background:linear-gradient(180deg,var(--bg1) 0,var(--bg2) 900px) no-repeat,var(--bg2)}
