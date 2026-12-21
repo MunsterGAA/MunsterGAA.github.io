@@ -27,7 +27,7 @@ no build step. Both work offline (service worker) and install to a phone's home 
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v19 → v20 …) and/or `fixtures/sw.js` (fx-v30 → fx-v31 …)
+1. Change `VERSION` in `sw.js` (v20 → v21 …) and/or `fixtures/sw.js` (fx-v31 → fx-v32 …)
    for whichever app changed, so phones pick up the new files.
 2. Commit on the working branch, fast-forward `main` to it, push `main`.
    GitHub Pages publishes from `main` within a minute or two.
@@ -91,6 +91,8 @@ no build step. Both work offline (service worker) and install to a phone's home 
 
 ## Other
 
+- Icons and start-up screens (`icons/`, `icons/startup/` for iPhones) are the crest on
+  Munster blue (#08538c). The owner doesn't want white behind the crest anywhere.
 - Double-tap zoom is off in both apps (`touch-action: manipulation`), so the five crest taps
   and quick scoring work on iPhones. Pinch zoom still works: keep it that way.
 - Visitor counts: GoatCounter (`munstergaa`), no cookies.
