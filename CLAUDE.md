@@ -27,7 +27,7 @@ no build step. Both work offline (service worker) and install to a phone's home 
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v21 → v22 …) and/or `fixtures/sw.js` (fx-v32 → fx-v33 …)
+1. Change `VERSION` in `sw.js` (v21 → v22 …) and/or `fixtures/sw.js` (fx-v33 → fx-v34 …)
    for whichever app changed, so phones pick up the new files.
 2. Commit on the working branch, fast-forward `main` to it, push `main`.
    GitHub Pages publishes from `main` within a minute or two.
@@ -77,6 +77,11 @@ no build step. Both work offline (service worker) and install to a phone's home 
   no update in play, 40 at half-time, or 3 hours after full time. It ignores records sent
   more than 30 minutes before throw-in (practice runs). A full-time record counts as the
   result until munster.gaa.ie posts one.
+- The Fixtures app never downloads the whole of `/live` (finished games stay there all season,
+  and Firebase's free plan allows 10 GB of downloads a month). `liveIds()` picks the records
+  to fetch one by one: every 20 seconds, games from 30 minutes before throw-in to 5 hours
+  after (from midnight if there's no time) plus any still live; on opening, every game that
+  has started and has no result from munster.gaa.ie yet.
 - Claude can't write to Firebase: there's no login, and the host is blocked in cloud
   sessions. To remove a bad record, the owner deletes it in the Firebase console.
 

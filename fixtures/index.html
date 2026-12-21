@@ -684,18 +684,41 @@ function liveMin(L){
  return m>len?(len+off)+'+'+(m-len):String(m+off);
 }
 function liveTxt(L){const m=liveMin(L);return L.ph===4?'Full time':L.ph===2?'Half-time':(L.ph===1?'1st half':'2nd half')+(m?' · '+m+"'":'')}
-const liveWanted=()=>FX.some(f=>!f.score&&!f.single&&(f.date===today()||f.weekend&&addDays(f.date,-1)===today()))||Object.keys(live).some(id=>{const f=FX.find(x=>x.id===id);return f&&liveFor(f)});
-async function fetchLive(){
- try{const r=await fetchT(LIVE_DB+'/live.json',{cache:'no-store'},10e3);
-  if(r.ok){const d=r.j&&typeof r.j==='object'?r.j:{};if(JSON.stringify(d)!==JSON.stringify(live)){live=d;store.set('live',live);build();draw()}}}catch(e){}
+// Only the games that matter are downloaded, one record each, so the download stays small all season
+// (finished games stay in the database, but nobody's phone fetches them again):
+// - every 20 seconds: games from 30 minutes before throw-in (from midnight if there's no time yet)
+//   until 5 hours after, and any game whose score is still live, however long it runs
+// - when the app opens: every game that has started and has no result from munster.gaa.ie yet
+function liveIds(opening){
+ const now=Date.now();
+ return FX.filter(f=>{
+  if(f.single||f.score&&!f.staff)return false;
+  const L=liveFor(f);if(L&&L.ph<4)return true;
+  const day=f.weekend?addDays(f.date,-1):f.date,timed=f.time&&!f.weekend;
+  const start=dublinMs(day,timed?f.time:'00:00');
+  if(now<start-30*6e4)return false;
+  if(opening)return true;
+  return now<=(timed?start+5*36e5:dublinMs(addDays(f.date,1),'03:00'));
+ }).map(f=>f.id);
 }
-// checked once on opening (for full-time scores), then every 20 seconds on match days
+const matchDay=()=>liveIds(false).length>0||FX.some(f=>!f.single&&!f.score&&(f.date===today()||f.weekend&&addDays(f.date,-1)===today()));
+async function fetchLive(ids){
+ if(!ids.length)return;
+ const got=await Promise.all(ids.map(id=>fetchT(LIVE_DB+'/live/'+encodeURIComponent(id)+'.json',{cache:'no-store'},10e3).catch(()=>null)));
+ let changed=false;
+ ids.forEach((id,i)=>{const r=got[i];if(!r||!r.ok)return;
+  const d=r.j&&typeof r.j==='object'?r.j:null;
+  if(JSON.stringify(d)!==JSON.stringify(live[id]??null)){if(d)live[id]=d;else delete live[id];changed=true}});
+ // forget records for games munster.gaa.ie now has the result for
+ for(const id of Object.keys(live)){const f=FX.find(x=>x.id===id);if(f&&f.score&&!f.staff){delete live[id];changed=true}}
+ if(changed){store.set('live',live);build();draw()}
+}
+// on opening, then every 20 seconds on match days (nothing is downloaded until a game is near throw-in)
 async function pollLive(first){
  clearTimeout(liveTimer);
  if(document.hidden)return;
- const want=liveWanted();
- if(first||want)await fetchLive();
- if(want)liveTimer=setTimeout(pollLive,20e3);
+ await fetchLive(liveIds(first));
+ if(matchDay())liveTimer=setTimeout(pollLive,20e3);
 }
 
 async function update(){
