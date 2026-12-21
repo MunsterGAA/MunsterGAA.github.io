@@ -141,7 +141,7 @@ tr.q td:first-child{box-shadow:inset 3px 0 0 var(--win)}
 .note{font-size:12px;color:var(--dim);margin:8px 0 0}
 .ko{display:flex;flex-direction:column;gap:8px}
 
-footer{font-size:12px;color:var(--dim);text-align:center;line-height:1.6;padding-top:6px}
+footer{font-size:12px;color:var(--dim);text-align:center;line-height:1.6;padding:6px 0 calc(14px + env(safe-area-inset-bottom))}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff;color:var(--blue);font-weight:600;padding:10px 16px;border-radius:10px;box-shadow:0 8px 24px #0006;z-index:9}
 </style>
 </head>
@@ -185,6 +185,7 @@ footer{font-size:12px;color:var(--dim);text-align:center;line-height:1.6;padding
 
  <footer>
   <a href="https://munster.gaa.ie" target="_blank" rel="noopener">munster.gaa.ie</a><span id="trackerlink" hidden> · <a href="../index.html">Score Tracker</a></span>
+  <br>© 2026 Munster GAA. All rights reserved.
  </footer>
 </main>
 <div class="toast" id="toast" hidden></div>
