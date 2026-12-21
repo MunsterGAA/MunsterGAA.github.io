@@ -780,7 +780,7 @@ function queuePhoto(){clearTimeout(phTimer);phTimer=setTimeout(drawPhoto,250)}
 function fit(x,txt,font,max){let sz=font[1];do{x.font=`${font[0]} ${sz}px ${font[2]}`;if(x.measureText(txt).width<=max)break;sz*=.94}while(sz>8);return sz}
 // The photo gets two banners: the match name across the top, and along the bottom the crest,
 // both teams and scores, and the half and minute on the right.
-const PSTYLE='board'; // 'board': teams on two rows, like a scoreboard; 'line': both teams on one line
+const PSTYLE='line'; // 'line': both teams on one line (chosen by Munster GAA); 'board': teams on two rows, like a scoreboard
 async function drawPhoto(){
   if(!photo)return;const run=++phRun;
   try{await Promise.all([document.fonts.load('800 40px "Barlow Condensed"'),document.fonts.load('600 20px Barlow'),document.fonts.load('600 20px "Barlow Condensed"')])}catch(e){}
