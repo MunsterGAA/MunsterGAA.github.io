@@ -29,3 +29,9 @@ filled in.
 
 The published list is in `fixtures/index.html` (`BASE`). After changing
 files, change `VERSION` in `fixtures/sw.js` (fx-v1 → fx-v2 …).
+
+## Copyright
+
+© 2026 Munster GAA. All rights reserved. The apps, their code and design, and the
+Munster GAA name and crest may not be copied or reused without written permission
+from Munster GAA. See `LICENSE`.

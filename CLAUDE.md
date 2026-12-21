@@ -27,7 +27,7 @@ no build step. Both work offline (service worker) and install to a phone's home 
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v20 → v21 …) and/or `fixtures/sw.js` (fx-v31 → fx-v32 …)
+1. Change `VERSION` in `sw.js` (v21 → v22 …) and/or `fixtures/sw.js` (fx-v32 → fx-v33 …)
    for whichever app changed, so phones pick up the new files.
 2. Commit on the working branch, fast-forward `main` to it, push `main`.
    GitHub Pages publishes from `main` within a minute or two.
@@ -91,6 +91,8 @@ no build step. Both work offline (service worker) and install to a phone's home 
 
 ## Other
 
+- Copyright: © 2026 Munster GAA, all rights reserved. It's in `LICENSE`, the README, a
+  comment at the top of each page and the footer of both apps. Keep it in all of them.
 - Icons and start-up screens (`icons/`, `icons/startup/` for iPhones) are the crest on
   Munster blue (#08538c). The owner doesn't want white behind the crest anywhere.
 - Double-tap zoom is off in both apps (`touch-action: manipulation`), so the five crest taps
