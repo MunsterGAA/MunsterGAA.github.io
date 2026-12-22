@@ -99,6 +99,8 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 .chips{display:flex;flex-wrap:wrap;gap:5px;flex:1}
 .chips button{flex:none;min-height:34px;min-width:36px;border-radius:999px;padding:0 10px;font-size:14px;background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
 .chips button[aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:none}
+.chips button.wk{color:var(--lamp);box-shadow:inset 0 0 0 1px #f7c83c99}
+.chips button.wk[aria-pressed=true]{background:var(--lamp);color:var(--board);box-shadow:none}
 .ctitle{background:var(--panel);border-radius:12px;padding:10px 14px;box-shadow:inset 4px 0 0 var(--lamp)}
 .ctitle b{display:block;font:800 20px/1.1 "Barlow Condensed",sans-serif}
 .ctitle span{font-size:13px;color:var(--muted)}
@@ -381,6 +383,7 @@ const today=()=>qs.get('today')||dublinYmd();
 let tab=store.get('tab','fixtures');if(tab==='live')tab='fixtures';let sport=store.get('sport','all');if(sport==='Other')sport='all';
 let county=store.get('county','');
 let comp=store.get('comp','');if(!Object.keys(COMPS).includes(comp))comp='';
+let week=store.get('week',false)===true; // Next 7 days (Fixtures) or Last 7 days (Results), every competition
 let feed=store.get('feed',null); // {at, events:[...]}
 let FX=[]; // merged fixtures
 
@@ -601,8 +604,14 @@ const sortKey=f=>f.date+' '+(f.weekend?'99':(f.time||'98'));
 // a team belongs to the chosen county if it is the county team, or a club shown as "Ballygunner (Waterford)"
 const ofCounty=n=>!!county&&(norm(n)===norm(county)||norm(n).endsWith('('+norm(county)+')'));
 const isMine=f=>[name(f.home),name(f.away)].some(ofCounty);
+// today and the 6 days after it on Fixtures, today and the 6 days before it on Results
+function inWeek(f){
+ const t=today(),first=f.weekend?addDays(f.date,-1):f.date;
+ return tab==='results'?f.date>=addDays(t,-6)&&first<=t:f.date>=t&&first<=addDays(t,6);
+}
+const weekOn=()=>week&&tab!=='tables';
 function visible(){
- return FX.filter(f=>(sport==='all'||f.sport===sport)&&(!comp||f.comp===comp)&&(!county||isMine(f)));
+ return FX.filter(f=>(sport==='all'||f.sport===sport)&&(!comp||f.comp===comp)&&(!county||isMine(f))&&(!weekOn()||inWeek(f)));
 }
 function teamCell(side,f,cls,L){
  const n=name(side),known=isTeam(side),me=known&&ofCounty(n);
@@ -628,14 +637,24 @@ function card(f,onLive){
  return`<article class="fx${isMine(f)?' mine':''}${onLive?' lv':''}">${meta}${body}${where?`<div class="info">${where}</div>`:''}${tvLine(f)}${acts}</article>`;
 }
 function dayHead(f){return f.weekend?weekendLabel(f.date):fmtDay(f.date)}
+function listRows(){
+ const t=today(),rows=visible();
+ if(tab==='fixtures')return rows.filter(f=>!f.score&&(f.date>=t||f.weekend&&addDays(f.date,0)>=t)).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)));
+ return rows.filter(f=>f.score||pending(f)).sort((a,b)=>sortKey(b).localeCompare(sortKey(a)));
+}
 function drawList(){
  const el=$('list'),t=today();
  if(tab==='tables')return drawTables();
- let rows=visible();
  if(tab==='live'){setHTML(el,liveRows().map(f=>card(f,true)).join('')||'<div class="empty">No live games right now.</div>');return}
- if(tab==='fixtures')rows=rows.filter(f=>!f.score&&(f.date>=t||f.weekend&&addDays(f.date,0)>=t)).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)));
- else rows=rows.filter(f=>f.score||pending(f)).sort((a,b)=>sortKey(b).localeCompare(sortKey(a)));
- if(!rows.length){setHTML(el,`<div class="empty">${tab==='fixtures'?'No fixtures to show for this choice.':'No results yet. They appear here as soon as munster.gaa.ie posts them.'}</div>`);return}
+ const rows=listRows();
+ if(!rows.length){
+  let msg=tab==='fixtures'?'No fixtures to show for this choice.':'No results yet. They appear here as soon as munster.gaa.ie posts them.';
+  if(weekOn()&&tab==='fixtures'){ // a quiet week: say when the next game is
+   const nx=FX.filter(f=>!f.score&&!f.single&&f.date>=t&&(sport==='all'||f.sport===sport)&&(!county||isMine(f))).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)))[0];
+   msg='No games in the next 7 days.'+(nx?`<br>Next: ${esc(nx.weekend?weekendLabel(nx.date):fmtDay(nx.date))}, ${esc(name(nx.home))} v ${esc(name(nx.away))} (${esc(nx.compName)})`:'');
+  }else if(weekOn())msg='No results in the last 7 days.';
+  else msg=esc(msg);
+  setHTML(el,`<div class="empty">${msg}</div>`);return}
  let html='',last='';
  for(const f of rows){const h=dayHead(f);if(h!==last){html+=`<h3 class="day">${esc(h)}</h3>`;last=h}html+=card(f)}
  setHTML(el,html);
@@ -687,10 +706,14 @@ function drawStatus(state){
 const fmtMonthDay=s=>toDate(s).toLocaleDateString('en-IE',{day:'numeric',month:'long'});
 function drawComps(){
  const keys=Object.keys(COMPS).filter(c=>sport==='all'||COMPS[c].sport===sport);
- setHTML($('comps'),`<button data-comp="" aria-pressed="${!comp}">All</button>`+keys.map(c=>
+ const wk=tab==='results'?'Last 7 days':'Next 7 days';
+ setHTML($('comps'),`<button data-comp="" aria-pressed="${!comp&&!weekOn()}">All</button>`+
+  (tab==='tables'?'':`<button class="wk" data-comp="7d" aria-pressed="${weekOn()}">${wk}</button>`)+keys.map(c=>
   `<button data-comp="${c}" aria-pressed="${comp===c}" title="${esc(COMPS[c].name)}">${esc(COMPS[c].short)}</button>`).join(''));
- const C=COMPS[comp];$('ctitle').hidden=!C;
- if(C){const ds=FX.filter(f=>f.comp===comp).map(f=>f.date).sort();
+ const C=COMPS[comp];$('ctitle').hidden=!C&&!weekOn();
+ if(weekOn()){const t=today(),[a,z]=tab==='results'?[addDays(t,-6),t]:[t,addDays(t,6)],n=tab==='live'?0:listRows().length;
+  setHTML($('ctitle'),`<b>${wk}</b><span>${esc(fmtDay(a))} to ${esc(fmtDay(z))}${n?' · '+n+(n===1?' game':' games'):''}</span>`)}
+ else if(C){const ds=FX.filter(f=>f.comp===comp).map(f=>f.date).sort();
   setHTML($('ctitle'),`<b>${esc(C.name)}</b>${ds.length?`<span>${esc(fmtMonthDay(ds[0]))} to ${esc(fmtMonthDay(ds[ds.length-1]))} 2027</span>`:''}`)}
 }
 function draw(){
@@ -749,7 +772,8 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-golive]')){tab=
 document.querySelectorAll('#chips [data-sport]').forEach(b=>b.onclick=()=>{sport=b.dataset.sport;store.set('sport',sport);
  if(comp&&sport!=='all'&&COMPS[comp].sport!==sport){comp='';store.set('comp',comp)} // a hurling competition is no choice under Football
  draw()});
-$('comps').onclick=e=>{const b=e.target.closest('[data-comp]');if(!b)return;comp=b.dataset.comp;store.set('comp',comp);draw()};
+$('comps').onclick=e=>{const b=e.target.closest('[data-comp]');if(!b)return;
+ week=b.dataset.comp==='7d';comp=week?'':b.dataset.comp;store.set('comp',comp);store.set('week',week);draw()};
 $('county').value=county;
 $('county').onchange=e=>{county=e.target.value;store.set('county',county);draw()};
 // Score keeping (Keep score buttons and the Score Tracker link) is off unless switched on for this phone:

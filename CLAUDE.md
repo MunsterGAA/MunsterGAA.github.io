@@ -28,7 +28,7 @@ no build step. All work offline (service worker) and install to a phone's home s
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v23 → v24 …), `fixtures/sw.js` (fx-v38 → fx-v39 …) and/or
+1. Change `VERSION` in `sw.js` (v23 → v24 …), `fixtures/sw.js` (fx-v39 → fx-v40 …) and/or
    `schools/sw.js` (sc-v3 → sc-v4 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
@@ -47,6 +47,9 @@ no build step. All work offline (service worker) and install to a phone's home s
   owner's abbreviation on its button: SHL (Munster Hurling League), SFL (McGrath Cup), MSHC, MSFC,
   U20H, U20F, MH, MF. Choices: All/Hurling/Football, then a competition; the full name of the
   chosen one shows underneath, and Tables then lists its knockout games too.
+- "Next 7 days" (gold button after All, `week`): every game in the app, club games included, from
+  today to 6 days ahead; on Results it reads "Last 7 days". Hidden on Tables. Works with My county
+  and Hurling/Football; a quiet week names the next game.
 - Each time it opens it reads the munster.gaa.ie events feed
   (`/wp-json/tribe/events/v1/events`), and `build()` merges new dates, times, venues
   and results into `BASE`. Other games in the feed (club games etc.) are added as extras.
