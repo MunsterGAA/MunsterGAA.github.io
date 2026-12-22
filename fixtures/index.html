@@ -42,12 +42,12 @@ if(/SamsungBrowser/.test(navigator.userAgent))document.querySelector('link[rel=m
 html{background:var(--bg2)}
 body{margin:0;min-height:100vh;color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;background:linear-gradient(180deg,var(--bg1) 0,var(--bg2) 900px) no-repeat,var(--bg2)}
 .wrap{max-width:760px;margin:0 auto;padding:0 14px}
-main{display:flex;flex-direction:column;gap:14px;padding-top:14px;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+main{display:flex;flex-direction:column;gap:10px;padding-top:10px;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 h1{font:800 26px/1.05 "Barlow Condensed",sans-serif;margin:0}
 h2{font:800 20px/1.1 "Barlow Condensed",sans-serif;margin:0}
 h3{font:800 17px/1.1 "Barlow Condensed",sans-serif;margin:0;color:var(--lamp);letter-spacing:.02em;text-transform:uppercase}
 a{color:var(--lamp)}
-select{font:inherit;font-size:16px;color:#fff;background:#031a2e;border:1px solid #24557f;border-radius:8px;padding:8px 10px;min-height:44px}
+select{font:inherit;font-size:16px;color:#fff;background:#031a2e;border:1px solid #24557f;border-radius:8px;padding:6px 10px;min-height:40px}
 select:focus{outline:2px solid var(--lamp);outline-offset:1px}
 button,.btn{font:600 14px Barlow,sans-serif;min-height:40px;border-radius:10px;border:0;cursor:pointer;color:#fff;background:var(--btn);padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
 button:hover,.btn:hover{filter:brightness(1.1)}
@@ -69,12 +69,12 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .status #stext{white-space:nowrap;text-align:right;line-height:1.15;display:flex;flex-direction:column;align-items:flex-end}
 .status #stext small{font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:.85}
 .status button{flex:none}
-@media(max-width:400px){.bar label{gap:6px}.bar select{padding:8px 6px}}
+@media(max-width:400px){.bar label{gap:6px}.bar select{padding:6px 6px}}
 .status button{min-height:36px;padding:0 10px;background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
 .status.err{color:#ffb4a8}
 .spin svg{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 
-.next{background:var(--board);border-radius:16px;padding:14px 16px;box-shadow:0 14px 34px #0006,inset 0 0 0 1px #f7c83c40}
+.next{background:var(--board);border-radius:16px;padding:12px 16px;box-shadow:0 14px 34px #0006,inset 0 0 0 1px #f7c83c40}
 .next .lbl{font:600 12px Barlow,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--lamp)}
 .next .vs{font:800 clamp(24px,6.4vw,33px)/1.05 "Barlow Condensed",sans-serif;margin:4px 0}
 .next .vs span{color:var(--dim);font-weight:600;font-size:.7em;margin:0 .25em}
@@ -93,14 +93,14 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 .fx.lv .t{font-size:22px}.fx.lv .t .sc{font-size:34px;margin-top:2px}
 .fx.lv .lvtxt{font-size:15px}
 .next .count.live{border:0;cursor:pointer;min-height:0}
-.pickers{background:var(--board);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:8px}
+.pickers{background:var(--board);border-radius:14px;padding:6px;display:flex;flex-direction:column;gap:6px}
 .seg{display:flex;gap:4px;background:#ffffff0d;border-radius:10px;padding:3px}
-.seg button{flex:1;background:transparent;min-height:40px;font-size:16px;border-radius:8px;color:var(--muted)}
+.seg button{flex:1;background:transparent;min-height:36px;font-size:16px;border-radius:8px;color:var(--muted)}
 .seg button[aria-pressed=true]{background:#fff;color:var(--blue)}
 .prow{display:flex;align-items:flex-start;gap:6px}
 .prow>b{flex:none;width:40px;line-height:34px;font:600 11px/34px Barlow,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
 .chips{display:flex;flex-wrap:wrap;gap:5px;flex:1}
-.chips button{flex:none;min-height:34px;min-width:36px;border-radius:999px;padding:0 10px;font-size:14px;background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
+.chips button{flex:none;min-height:32px;min-width:36px;border-radius:999px;padding:0 10px;font-size:14px;background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
 .chips button[aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:none}
 .chips button.wk{color:var(--lamp);box-shadow:inset 0 0 0 1px #f7c83c99}
 .chips button.wk[aria-pressed=true]{background:var(--lamp);color:var(--board);box-shadow:none}
@@ -109,7 +109,7 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 .ctitle span{font-size:13px;color:var(--muted)}
 @media(max-width:380px){.pickers{padding:6px}.prow{gap:4px}.prow>b{width:36px;font-size:10px;letter-spacing:.03em}.chips{gap:4px}.chips button{padding:0 8px;min-width:31px;font-size:13px}}
 
-.day{margin:6px 0 -4px}
+.day{margin:2px 0 -4px}
 .fx{background:var(--panel);border-radius:14px;padding:11px 14px;display:flex;flex-direction:column;gap:6px;box-shadow:inset 0 0 0 1px #ffffff10}
 .fx.mine{box-shadow:inset 4px 0 0 var(--lamp),inset 0 0 0 1px #f7c83c55}
 .meta{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--dim)}
@@ -145,6 +145,7 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 @media(max-width:400px){.acts{flex-wrap:wrap}.acts .keep{flex-basis:100%}} /* staff phones: four buttons with words don't fit on a narrow screen */
 .next .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
 .next .row .count{margin-top:0}
+.next .row .tv{margin:0} /* the countdown sits on the Live on line */
 .next .row:empty{display:none}
 .next .lvrow .tv{margin:0;flex-wrap:nowrap}.next .lvrow .count{flex:none;margin-left:auto}
 .empty{color:var(--muted);text-align:center;padding:24px 8px;background:var(--panel);border-radius:14px}
@@ -701,8 +702,8 @@ function drawNext(){
  const count=days<=0?(f.weekend?'This weekend':'Today'):days===1?'Tomorrow':(f.weekend?'In '+days+' days':'In '+days+' days');
  setHTML(el,`<div class="lbl">${county?'Next for '+esc(county):'Next match'} · ${esc(f.compName)}</div>
   <div class="vs">${esc(name(f.home))}<span>v</span>${esc(name(f.away))}</div>
-  <div class="when">${esc(whenText(f))}${f.venue?' · '+esc(f.venue):''}</div>${L?`<div class="row lvrow">${tvLine(f)}<button class="count live" data-golive>Live scores</button></div>`:tvLine(f)}
-  <div class="row">${L?'':`<div class="count">${esc(count)}</div>`}${staff&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`);
+  <div class="when">${esc(whenText(f))}${f.venue?' · '+esc(f.venue):''}</div>${L?`<div class="row lvrow">${tvLine(f)}<button class="count live" data-golive>Live scores</button></div>`:''}
+  <div class="row">${L?'':`${tvLine(f)}<div class="count">${esc(count)}</div>`}${staff&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`);
 }
 function drawStatus(state){
  const s=$('status'),txt=$('stext');s.classList.toggle('err',state==='err');s.classList.toggle('spin',state==='busy');
