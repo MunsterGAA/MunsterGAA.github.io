@@ -136,6 +136,7 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 .info .tbf{color:var(--lamp);font-weight:700}
 .tv{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
 .tv img{height:16px;width:auto;display:block;border-radius:3px}
+.tv a{display:block;padding:6px 0;margin:-6px 0} /* a bigger area to tap round a linked logo */
 .next .tv{margin-top:8px}
 .acts{display:flex;gap:6px}
 .acts{margin-top:2px}
@@ -334,7 +335,7 @@ const BASE=[
    Which matches are on TV or streamed, by fixture id from BASE above, e.g. 'mcg-a1':['streamsport'].
    A match can have more than one. Leave a match out to show nothing. */
 const CHANNELS={
- streamsport:{name:'StreamSport',src:'tv/streamsport.png',h:18},
+ streamsport:{name:'StreamSport',src:'tv/streamsport.png',h:18,url:'https://munstergaa.streamsport.ie/'}, // url: tapping the logo opens it
  gaaplus:{name:'GAA+',src:'tv/gaaplus.png',h:18},
  tg4:{name:'TG4',src:'tv/tg4.png'},
  sporttg4:{name:'Spórt TG4 on YouTube',src:'tv/sporttg4-youtube.png',h:18},
@@ -368,7 +369,8 @@ const TV={
 function tvLine(f){
  const list=(TV[f.id]||[]).filter(k=>CHANNELS[k]);
  if(!list.length||f.score)return'';
- return`<div class="tv">Live on ${list.map(k=>`<img src="${CHANNELS[k].src}"${CHANNELS[k].h?` style="height:${CHANNELS[k].h}px"`:''} alt="${esc(CHANNELS[k].name)}" title="${esc(CHANNELS[k].name)}">`).join('')}</div>`;
+ return`<div class="tv">Live on ${list.map(k=>{const c=CHANNELS[k],img=`<img src="${c.src}"${c.h?` style="height:${c.h}px"`:''} alt="${esc(c.name)}" title="${esc(c.url?'Watch on '+c.name:c.name)}">`;
+  return c.url?`<a href="${esc(c.url)}" target="_blank" rel="noopener">${img}</a>`:img}).join('')}</div>`;
 }
 
 /* ---------- state ---------- */

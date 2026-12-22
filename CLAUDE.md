@@ -28,7 +28,7 @@ no build step. All work offline (service worker) and install to a phone's home s
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v25 → v26 …), `fixtures/sw.js` (fx-v45 → fx-v46 …) and/or
+1. Change `VERSION` in `sw.js` (v25 → v26 …), `fixtures/sw.js` (fx-v46 → fx-v47 …) and/or
    `schools/sw.js` (sc-v7 → sc-v8 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
@@ -57,7 +57,8 @@ no build step. All work offline (service worker) and install to a phone's home s
   teams weren't known when the list was made goes to the nearest-dated game it could be
   (names like "Round Robin 1st placed team" count as not known yet).
 - `MANUAL`: results typed in by hand, for games munster.gaa.ie never posts a result for.
-- `TV` and `CHANNELS`: broadcaster logos by fixture id (logos in `fixtures/tv/`).
+- `TV` and `CHANNELS`: broadcaster logos by fixture id (logos in `fixtures/tv/`). A channel's `url`
+  makes its logo a link: StreamSport opens https://munstergaa.streamsport.ie/ (the owner's link).
 - Tables: 2 points for a win, 1 for a draw. When exactly two teams are level on points,
   the winner of the game between them goes ahead; otherwise score difference, then
   total scored. The owner has not yet confirmed this is Munster's rule: check with them
