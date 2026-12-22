@@ -89,8 +89,9 @@ async function page(feed, n) {
       if (!j || !j.ok) throw new Error('bad reply');
       return j;
     } catch (e) {
-      if (i >= 2) throw new Error(`${feed} page ${n}: ${e.message}`);
-      await new Promise(res => setTimeout(res, 5000 * (i + 1)));
+      // munstergaapps.ie sometimes drops out for a minute: wait 10s, 30s, then 60s before giving up
+      if (i >= 3) throw new Error(`${feed} page ${n}: ${e.message}`);
+      await new Promise(res => setTimeout(res, [10e3, 30e3, 60e3][i]));
     }
   }
 }

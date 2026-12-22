@@ -82,6 +82,8 @@ no build step. All work offline (service worker) and install to a phone's home s
   full at night, and force-pushes the copy as a one-commit `schools-data` branch, so `main` never
   gets bot commits. The app reads it from raw.githubusercontent.com (which allows other sites),
   and falls back to `schools/data.json`, a spare copy shipped with the app.
+  A failed run emails the owner. The job retries each page for about two minutes first, since
+  munstergaapps.ie sometimes drops out briefly; one failed run on its own is nothing to worry about.
   GitHub turns off scheduled jobs in a public repository after 60 days with no activity: if the
   app's "Updated" date goes stale, check the Actions tab and switch the job back on.
 - To run it here: `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node schools/update.mjs schools/data.json`
