@@ -28,7 +28,7 @@ no build step. All work offline (service worker) and install to a phone's home s
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v25 → v26 …), `fixtures/sw.js` (fx-v44 → fx-v45 …) and/or
+1. Change `VERSION` in `sw.js` (v25 → v26 …), `fixtures/sw.js` (fx-v45 → fx-v46 …) and/or
    `schools/sw.js` (sc-v7 → sc-v8 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
