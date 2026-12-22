@@ -777,7 +777,10 @@ document.addEventListener('click',e=>{
  ({share,cal:ics,keep:keepScore})[b.dataset.act](f);
 });
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;if(tab!=='live')store.set('tab',tab);draw()});
-document.addEventListener('click',e=>{if(e.target.closest('[data-golive]')){tab='live';draw();document.querySelector('.tabs').scrollIntoView({block:'start',behavior:'smooth'})}});
+document.addEventListener('click',e=>{if(e.target.closest('[data-golive]')){
+ // the Next match box ignores Hurling/Football, competition and 7 days: if they hide every live game, clear them so the Live tab opens
+ if(!liveRows().length){sport='all';comp='';week=false;store.set('sport',sport);store.set('comp',comp);store.set('week',week)}
+ tab='live';draw();document.querySelector('.tabs').scrollIntoView({block:'start',behavior:'smooth'})}});
 document.querySelectorAll('#chips [data-sport]').forEach(b=>b.onclick=()=>{sport=b.dataset.sport;store.set('sport',sport);
  if(comp&&sport!=='all'&&COMPS[comp].sport!==sport){comp='';store.set('comp',comp)} // a hurling competition is no choice under Football
  draw()});
