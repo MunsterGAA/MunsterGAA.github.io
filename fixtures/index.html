@@ -110,7 +110,7 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 @media(max-width:380px){.pickers{padding:6px}.prow{gap:4px}.prow>b{width:36px;font-size:10px;letter-spacing:.03em}.chips{gap:4px}.chips button{padding:0 8px;min-width:31px;font-size:13px}}
 
 .day{margin:6px 0 -4px}
-.fx{background:var(--panel);border-radius:14px;padding:11px 14px;display:flex;flex-direction:column;gap:6px;box-shadow:inset 0 0 0 1px #ffffff10}
+.fx{background:var(--panel);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;box-shadow:inset 0 0 0 1px #ffffff10}
 .fx.mine{box-shadow:inset 4px 0 0 var(--lamp),inset 0 0 0 1px #f7c83c55}
 .meta{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--dim)}
 .meta .comp{font-weight:600;color:var(--muted)}
@@ -137,11 +137,8 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 .tv{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
 .tv img{height:16px;width:auto;display:block;border-radius:3px}
 .next .tv{margin-top:8px}
-/* the last line of a card: TV logos on the left, small Share/Calendar/Details buttons on the right */
-.foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 8px}
-.acts{display:flex;gap:6px;margin-left:auto}
-.acts button,.acts .btn{flex:none;width:40px;min-height:40px;padding:0;border-radius:10px;background:#ffffff12}
-.acts .keep{width:auto;padding:0 12px;font-size:14px;white-space:nowrap}
+.acts{display:flex;gap:6px}
+.acts button,.acts .btn{flex:1 1 0;flex-direction:column;gap:3px;min-height:54px;font-size:12px;line-height:1.1;padding:6px 2px;background:#ffffff12;white-space:nowrap}
 .acts .keep,.next .keep{background:var(--lamp);color:var(--board)}
 .next .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
 .next .row .count{margin-top:0}
@@ -638,11 +635,11 @@ function card(f,onLive){
  const mid=pend?'<div class="mid ft">–</div>':f.score||L&&L.ph===4?'<div class="mid ft">FT</div>':L?(onLive?'<div class="mid live">LIVE</div>':'<button class="mid live" data-golive aria-label="Live now. See the score on the Live tab">LIVE</button>'):`<div class="mid">${f.weekend?'TBC':esc(f.time?fmtTime(f.time):'v')}</div>`;
  const body=f.single?`<div class="t">${esc(f.home)}</div>`:`<div class="teams">${teamCell(f.home,f,'home',onLive&&L)}${mid}${teamCell(f.away,f,'away',onLive&&L)}</div>`;
  const acts=`<div class="acts">
-  <button data-act="share" data-id="${esc(f.id)}" aria-label="Share" title="Share">${ICON.share}</button>
-  ${f.score||onLive||pend?'':`<button data-act="cal" data-id="${esc(f.id)}" aria-label="Add to calendar" title="Add to calendar">${ICON.cal}</button>`}
-  ${f.url?`<a class="btn" href="${esc(f.url)}" target="_blank" rel="noopener" aria-label="Details on munster.gaa.ie" title="Details on munster.gaa.ie">${ICON.link}</a>`:''}
+  <button data-act="share" data-id="${esc(f.id)}">${ICON.share}Share</button>
+  ${f.score||onLive||pend?'':`<button data-act="cal" data-id="${esc(f.id)}" aria-label="Add to calendar">${ICON.cal}Calendar</button>`}
+  ${f.url?`<a class="btn" href="${esc(f.url)}" target="_blank" rel="noopener">${ICON.link}Details</a>`:''}
   ${staff&&!onLive&&!pend&&!f.score&&!f.single&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`;
- return`<article class="fx${isMine(f)?' mine':''}${onLive?' lv':''}">${meta}${body}${where?`<div class="info">${where}</div>`:''}<div class="foot">${tvLine(f)}${acts}</div></article>`;
+ return`<article class="fx${isMine(f)?' mine':''}${onLive?' lv':''}">${meta}${body}${where?`<div class="info">${where}</div>`:''}${tvLine(f)}${acts}</article>`;
 }
 function dayHead(f){return f.weekend?weekendLabel(f.date):fmtDay(f.date)}
 function listRows(){
