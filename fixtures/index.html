@@ -451,7 +451,7 @@ async function fetchFeed(){
  const events=[];let page=1,pages=1;
  do{
   const r=await fetchT(API+'?start_date='+from+'&end_date=2027-12-31&per_page=50&page='+page,{cache:'no-store'});
-  if(!r.ok){if(r.status===404&&page===1)break;throw new Error('HTTP '+r.status)}
+  if(!r.ok)throw new Error('HTTP '+r.status); // a fault on munster.gaa.ie keeps the saved copy (no events at all is a normal reply, not 404)
   const j=r.j||{};events.push(...(j.events||[]).map(slim));pages=Math.min(j.total_pages||1,20);page++;
  }while(page<=pages);
  return{at:Date.now(),events};

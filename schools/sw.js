@@ -1,6 +1,6 @@
 // Keeps the Schools app working with no signal. Change VERSION whenever you upload new files.
 // Its stores are named "sc-…" so they never clash with the other apps'.
-const VERSION = 'sc-v6';
+const VERSION = 'sc-v7';
 const FILES = [
   './', 'manifest.webmanifest', 'data.json', '../fixtures/crest.png',
   '../fonts/barlow-400.woff2', '../fonts/barlow-600.woff2',
@@ -18,10 +18,12 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  const isData = new URL(req.url).pathname.endsWith('/schools/data.json');
+  const path = new URL(req.url).pathname, isData = path.endsWith('/schools/data.json');
   if (req.mode === 'navigate' || isData) {
     const key = isData ? 'data.json' : './';
-    e.respondWith(fetch(req).then(r => { const copy = r.clone(); caches.open(VERSION).then(c => c.put(key, copy)); return r; })
+    // only a good copy is stored: not an error page, nor another file opened in the browser
+    const keep = isData || path === '/schools/' || path === '/schools/index.html';
+    e.respondWith(fetch(req).then(r => { if (keep && r.ok) { const copy = r.clone(); caches.open(VERSION).then(c => c.put(key, copy)); } return r; })
       .catch(() => caches.match(key)));
     return;
   }
