@@ -30,6 +30,17 @@ filled in.
 The published list is in `fixtures/index.html` (`BASE`). After changing
 files, change `VERSION` in `fixtures/sw.js` (fx-v1 → fx-v2 …).
 
+## Schools app
+
+Live at **https://munstergaa.github.io/schools/**
+
+Munster GAA Post Primary Schools fixtures, results and group tables, from
+munstergaapps.ie. Pick hurling or football, an age and a grade, or pick
+your school to see its games. A GitHub job (`.github/workflows/schools.yml`)
+copies the games every 30 minutes with `schools/update.mjs` and keeps the
+copy on the `schools-data` branch. After changing the app, change `VERSION`
+in `schools/sw.js` (sc-v1 → sc-v2 …).
+
 ## Copyright
 
 © 2026 Munster GAA. All rights reserved. The apps, their code and design, and the

@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<!-- © 2026 Munster GAA. All rights reserved. Not to be copied or reused without written permission. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Munster GAA Schools</title>
+<meta name="description" content="Munster GAA Post Primary Schools fixtures, results and tables on your phone.">
+<meta name="theme-color" content="#08538c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Schools">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-32.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<!-- iPhone start-up screens: the crest on Munster blue, one for each screen size -->
+<link rel="apple-touch-startup-image" media="screen and (device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="../icons/startup/startup-1320x2868.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="../icons/startup/startup-1290x2796.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width:428px) and (device-height:926px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="../icons/startup/startup-1284x2778.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width:420px) and (device-height:912px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="../icons/startup/startup-1260x2736.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="../icons/startup/startup-1242x2688.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="../icons/startup/startup-828x1792.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="../icons/startup/startup-1206x2622.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="../icons/startup/startup-1179x2556.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="../icons/startup/startup-1170x2532.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="../icons/startup/startup-1125x2436.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width:414px) and (device-height:736px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="../icons/startup/startup-1242x2208.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="../icons/startup/startup-750x1334.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width:320px) and (device-height:568px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="../icons/startup/startup-640x1136.png">
+<link rel="preload" href="../fonts/barlow-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/barlow-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(../fonts/barlow-400.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(../fonts/barlow-600.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(../fonts/barlow-condensed-600.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:800;font-display:swap;src:url(../fonts/barlow-condensed-800.woff2) format("woff2")}
+:root{color-scheme:dark;--blue:#08538c;--bg1:#0a5c9a;--bg2:#062b4a;--board:#05233d;--panel:#0b365c;--btn:#134a76;--line:#1d4b73;--ink:#fff;--muted:#cfe0f0;--dim:#a9c3dc;--lamp:#f7c83c;--win:#7ee0a1}
+@media (prefers-color-scheme:dark){:root{--bg1:#062b4a;--bg2:#03182b}}
+*{box-sizing:border-box;min-width:0;touch-action:manipulation} /* no double-tap zoom on iPhone (pinch zoom still works) */
+[hidden]{display:none!important}
+html{background:var(--bg2)}
+body{margin:0;min-height:100vh;color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;background:linear-gradient(180deg,var(--bg1) 0,var(--bg2) 900px) no-repeat,var(--bg2)}
+.wrap{max-width:760px;margin:0 auto;padding:0 14px}
+main{display:flex;flex-direction:column;gap:12px;padding-top:14px;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+h1{font:800 26px/1.05 "Barlow Condensed",sans-serif;margin:0}
+h3{font:800 17px/1.1 "Barlow Condensed",sans-serif;margin:0;color:var(--lamp);letter-spacing:.02em;text-transform:uppercase}
+a{color:var(--lamp)}
+button,.btn{font:600 14px Barlow,sans-serif;min-height:40px;border-radius:10px;border:0;cursor:pointer;color:#fff;background:var(--btn);padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+button:hover,.btn:hover{filter:brightness(1.1)}
+button:focus-visible,.btn:focus-visible,input:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+.top{padding-top:env(safe-area-inset-top);background:#fff;color:var(--blue);border-bottom:4px solid var(--lamp);box-shadow:0 2px 12px #0003}
+.top .wrap{display:flex;align-items:center;gap:12px;min-height:72px;padding-top:6px;padding-bottom:6px}
+.top .ttl{flex:1}
+.top .sub{margin:2px 0 0;font-size:13px;color:#3d6386}
+.logo{height:60px;width:auto;flex:none;display:block}
+.swap{flex:none;background:var(--blue);color:#fff;font:600 13px Barlow,sans-serif;border-radius:999px;min-height:36px;padding:0 12px}
+@media(max-width:400px){.top .wrap{gap:9px}.logo{height:52px}h1{font-size:23px}.top .sub{font-size:12px}.swap{padding:0 10px}}
+
+.bar{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.pick{flex:0 1 auto;justify-content:flex-start;min-height:44px;background:#031a2e;box-shadow:inset 0 0 0 1px #24557f;border-radius:8px;font-size:15px;padding:0 12px;overflow:hidden}
+.pick span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick.on{box-shadow:inset 0 0 0 2px var(--lamp);color:var(--lamp)}
+.status{display:flex;align-items:center;justify-content:flex-end;gap:8px;font-size:13px;color:var(--dim);flex:none}
+.status #stext{white-space:nowrap;text-align:right;line-height:1.15;display:flex;flex-direction:column;align-items:flex-end}
+.status #stext small{font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:.85}
+.status button{flex:none;min-height:36px;padding:0 10px;background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.status.err{color:#ffb4a8}
+.spin svg{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+
+.next{background:var(--board);border-radius:16px;padding:14px 16px;box-shadow:0 14px 34px #0006,inset 0 0 0 1px #f7c83c40}
+.next .lbl{font:600 12px Barlow,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--lamp)}
+.next .vs{font:800 clamp(22px,5.8vw,30px)/1.05 "Barlow Condensed",sans-serif;margin:4px 0}
+.next .vs span{color:var(--dim);font-weight:600;font-size:.7em;margin:0 .25em}
+.next .when{color:var(--muted)}
+.next .count{display:inline-block;margin-top:8px;background:var(--lamp);color:var(--board);font:800 17px "Barlow Condensed",sans-serif;padding:3px 10px;border-radius:8px}
+
+.tabs{display:flex;background:var(--board);border-radius:12px;padding:3px;gap:3px}
+.tabs button{flex:1;background:transparent;min-height:38px;font-size:15px;border-radius:9px}
+.tabs button[aria-selected=true]{background:var(--lamp);color:var(--board)}
+
+/* the choices: hurling or football, age, grade */
+.pickers{background:var(--board);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:8px}
+.seg{display:flex;gap:4px;background:#ffffff0d;border-radius:10px;padding:3px}
+.seg button{flex:1;background:transparent;min-height:40px;font-size:16px;border-radius:8px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:#fff;color:var(--blue)}
+.row{display:flex;align-items:center;gap:6px}
+.row>b{flex:none;width:40px;font:600 11px Barlow,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
+.chips{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;flex:1}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;min-height:34px;min-width:36px;border-radius:999px;padding:0 10px;font-size:14px;background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
+.chips button[aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:none}
+.ctitle{background:var(--panel);border-radius:12px;padding:10px 14px;box-shadow:inset 4px 0 0 var(--lamp)}
+.ctitle b{display:block;font:800 22px/1.1 "Barlow Condensed",sans-serif}
+.ctitle span{font-size:13px;color:var(--muted)}
+#seasons{flex:none;margin:0}
+@media(max-width:380px){.pickers{padding:6px}.row{gap:4px}.row>b{width:36px;font-size:10px;letter-spacing:.03em}.chips{gap:4px}.chips button{padding:0 8px;min-width:31px;font-size:13px}}
+
+.day{margin:6px 0 -4px}
+.ko{display:flex;flex-direction:column;gap:8px}
+.fx{background:var(--panel);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;box-shadow:inset 0 0 0 1px #ffffff10}
+.fx.mine{box-shadow:inset 4px 0 0 var(--lamp),inset 0 0 0 1px #f7c83c55}
+.meta{display:flex;justify-content:space-between;gap:4px 8px;font-size:12px;color:var(--dim);flex-wrap:wrap}
+.meta .comp{font-weight:600;color:var(--muted)}
+.meta .lvl{margin-left:6px;color:var(--dim);white-space:nowrap}
+.teams{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
+.t{font:800 18px/1.1 "Barlow Condensed",sans-serif;overflow-wrap:anywhere}
+.t.away{text-align:right}
+.t.tbc{color:var(--dim);font-weight:600;font-size:15px}
+.t.me{color:var(--lamp)}
+.t .sc{display:block;font-size:24px;color:#fff;font-variant-numeric:tabular-nums}
+.t .tot{font:600 13px Barlow,sans-serif;color:var(--dim)}
+.t.won .sc{color:var(--win)}
+.mid{text-align:center;font:800 14px "Barlow Condensed",sans-serif;color:var(--board);background:var(--lamp);border-radius:8px;padding:4px 8px;white-space:nowrap}
+.mid.ft{background:#ffffff1a;color:var(--muted)}
+.info{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.info .dimmed{color:var(--dim)}
+.info .tbf{color:var(--lamp);font-weight:700}
+.acts{display:flex;gap:6px}
+.acts button,.acts .btn{flex:1 1 0;min-height:40px;font-size:13px;padding:0 6px;background:#ffffff12;white-space:nowrap}
+.empty{color:var(--muted);text-align:center;padding:24px 8px;background:var(--panel);border-radius:14px}
+.more{background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted);min-height:44px}
+.hint{font-size:13px;color:var(--dim);text-align:center;margin:0}
+
+.tbl{background:var(--panel);border-radius:14px;padding:12px;overflow-x:auto}
+.tbl h3{margin-bottom:2px}
+.tbl .lvl{font-size:12px;color:var(--dim);margin:0 0 8px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th{font:600 11px Barlow,sans-serif;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;text-align:center;padding:4px 4px 6px}
+td{text-align:center;padding:7px 4px;border-top:1px solid var(--line)}
+th:nth-child(2),td:nth-child(2){text-align:left}
+td:nth-child(2){font-weight:600;line-height:1.2}
+td:last-child{font-weight:800;color:var(--lamp)}
+tr.me td:nth-child(2){color:var(--lamp)}
+.note{font-size:12px;color:var(--dim);margin:8px 0 0}
+.kor{font-size:14px;color:var(--muted);margin:6px 0 0}
+.kor span{color:var(--dim)}
+
+/* choosing your school */
+dialog{border:0;padding:0;margin:0 auto;inset:0;width:100%;max-width:560px;height:100%;max-height:100%;background:var(--bg2);color:#fff}
+dialog::backdrop{background:#000a}
+.dh{position:sticky;top:0;display:flex;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:var(--board);border-bottom:1px solid var(--line)}
+.dh input{flex:1;font:inherit;font-size:16px;color:#fff;background:#031a2e;border:1px solid #24557f;border-radius:8px;padding:8px 10px;min-height:44px}
+.dlist{display:flex;flex-direction:column;padding:4px 14px calc(20px + env(safe-area-inset-bottom))}
+.dlist button{justify-content:flex-start;text-align:left;background:transparent;border-radius:0;box-shadow:inset 0 -1px 0 var(--line);min-height:48px;font-size:16px;font-weight:400;padding:6px 4px}
+.dlist button.on{color:var(--lamp);font-weight:600}
+.dlist .clear{color:var(--lamp);font-weight:600}
+
+footer{font-size:12px;color:var(--dim);text-align:center;line-height:1.6;padding:6px 0 calc(14px + env(safe-area-inset-bottom))}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff;color:var(--blue);font-weight:600;padding:10px 16px;border-radius:10px;box-shadow:0 8px 24px #0006;z-index:9}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+ <img class="logo" src="../fixtures/crest.png" alt="Munster GAA crest">
+ <div class="ttl"><h1>Munster GAA Schools</h1><p class="sub">Post Primary Schools Fixtures and Results</p></div>
+ <a class="btn swap" href="../fixtures/">Inter-county</a>
+</div></header>
+
+<main class="wrap">
+ <div class="bar">
+  <button class="pick" id="pick" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/></svg><span id="picktxt">My school</span></button>
+  <div class="status" id="status" role="status">
+   <span id="stext">Checking for updates…</span>
+   <button id="refresh" aria-label="Check for updates"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+  </div>
+ </div>
+
+ <section class="next" id="next" aria-live="polite" hidden></section>
+
+ <div class="tabs" role="tablist">
+  <button role="tab" data-tab="fixtures" aria-selected="true">Fixtures</button>
+  <button role="tab" data-tab="results" aria-selected="false">Results</button>
+  <button role="tab" data-tab="tables" aria-selected="false">Tables</button>
+ </div>
+
+ <div class="pickers">
+  <div class="seg" id="codes" role="group" aria-label="Hurling or football">
+   <button data-code="all">All</button><button data-code="H">Hurling</button><button data-code="F">Football</button>
+  </div>
+  <div class="row"><b>Age</b><div class="chips" id="ages" role="group" aria-label="Age group">
+   <button data-age="all">All</button><button data-age="19">Under 19</button><button data-age="17">Under 17</button><button data-age="15">Under 15</button>
+  </div></div>
+  <div class="row" id="graderow"><b>Grade</b><div class="chips" id="grades" role="group" aria-label="Grade"></div></div>
+ </div>
+
+ <div class="ctitle" id="ctitle" hidden></div>
+ <div class="row" id="seasonrow" hidden><b>Season</b><div class="chips" id="seasons" role="group" aria-label="Season"></div></div>
+
+ <div id="list" class="ko"></div>
+
+ <footer>
+  Games from <a href="https://munstergaapps.ie/fixtures-results/" target="_blank" rel="noopener">munstergaapps.ie</a> · <a href="../fixtures/">Inter-county fixtures</a>
+  <br>© 2026 Munster GAA. All rights reserved.
+ </footer>
+</main>
+
+<dialog id="dlg" aria-label="Choose your school">
+ <div class="dh"><input id="q" type="search" placeholder="Type a school or town" autocomplete="off" enterkeyhint="search" aria-label="Search for a school"><button id="dclose">Close</button></div>
+ <div class="dlist" id="dlist"></div>
+</dialog>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SITE='https://munstergaapps.ie';
+// The schools games, copied from munstergaapps.ie every 30 minutes by a GitHub job
+// (.github/workflows/schools.yml). data.json beside this page is a spare copy for the first visit.
+const DATA=['https://raw.githubusercontent.com/MunsterGAA/MunsterGAA.github.io/schools-data/data.json','data.json'];
+
+/* ---------- competitions ----------
+   Each is code (H hurling, F football) + age (19, 17, 15) + grade (A to E, or Dev for development).
+   name: what it is called in the app; ga: its Irish name, when the app uses another name. */
+const COMPS={
+ H19A:{name:'Dr. Harty Cup',ga:'Corn an Artaigh'},
+ H19B:{name:'Corn Thomáis Mhic Choilm'},
+ H19C:{name:'Corn Risteard Uí Mhathúna'},
+ H19D:{name:'Corn Sheáin Uí hAnragain'},
+ H19E:{name:'Corn Liam Ó Cinneide'},
+ H17A:{name:'Dean Ryan Cup',ga:'Corn an Rianaigh'},
+ H17B:{name:'Corn Shéamuis Uí Dhonnchú'},
+ H17C:{name:'Corn an Darra Uí Dhonabhain'},
+ H17D:{name:'Corn Chiarain Uí Dhrisceoil'},
+ H17E:{name:'Corn Gearoid Ó Beineid'},
+ H15A:{name:'Corn Aodh Uí Dhudha'},
+ H15B:{name:'Corn Reamainn Uí hOgain'},
+ H15C:{name:'Corn Sheamais Mhic Ghabhann'},
+ H15D:{name:'Corn Chaoimhin Uí Mhearain'},
+ H15E:{name:'Corn Sheáin Stac'},
+ F19A:{name:'Corn Uí Mhuirí'},
+ F19B:{name:'Corn Dhonncha Uí Nuanain'},
+ F19C:{name:'Corn Sheáin Uí Mhurchu'},
+ F19D:{name:'Corn Sheáin Uí Mhaolomhnaigh'},
+ F19E:{name:'Corn Micheal Ó Fuireastail'},
+ F17A:{name:'Frewen Cup',ga:'Corn an Fhriunnaigh'},
+ F17B:{name:'Corn Liam Uí Uigínn'},
+ F17C:{name:'Corn Roibeard Uí Bhuachalla'},
+ F17D:{name:'Corn Seosamh Uí Néill'},
+ F17E:{name:'Corn Coilm Ó Ciardubhain'},
+ F15A:{name:'Corn an Bhráthair Choilm Taft'},
+ F15B:{name:'Corn Éamainn Uí Dhonnchú'},
+ F15C:{name:'Corn Éamainn Uí Mhairtin'},
+ F15D:{name:'Corn Mhairtin Mhic Chonmara'},
+ F15E:{name:'Corn Seán Ó hEathirn'},
+};
+const CODE={H:'Hurling',F:'Football'};
+const level=k=>'Under '+k.slice(1,3)+' '+(k.slice(3)==='Dev'?CODE[k[0]]+' Development':k.slice(3)+' '+CODE[k[0]]);
+const levelShort=k=>'U'+k.slice(1,3)+' '+(k.slice(3)==='Dev'?'Development':k.slice(3))+' '+CODE[k[0]];
+const compName=k=>COMPS[k]?.name||level(k);
+
+/* ---------- school names ----------
+   Some schools are spelled more than one way on munstergaapps.ie. Each name on the left is shown as the
+   name on the right, so a school has one name everywhere (and one line in a table). */
+const FIX={
+ 'Tarbet Comprehensive School':'Tarbert Comprehensive School',
+ 'Tarbert Comp.':'Tarbert Comprehensive School',
+ 'Scoil Mhuire & Ide, Newcastle West':'Scoil Mhuire & Ide Newcastle West',
+ 'Hazelwood College, Dromcollogher':'Hazelwood College Dromcollogher',
+ 'St. Munchins College Limerick':"St. Munchin's College, Limerick",
+ 'Borrisokane C.C':'Borrisokane Community College',
+ 'Colaiste Iosaef Kilmallock':'Coláiste Iosaef, Kilmallock',
+ 'Mary Immaculate Secondary School Lisdoonvarna':'Mary Immaculate Lisdoonvarna',
+ 'Colaiste Dun lascaigh':'Colaiste Dun Iascaigh',
+ 'St. Annes Killaloe':"St. Anne's Community College Killaloe",
+ 'St Michaels Listowel':"St. Michael's College Listowel",
+ 'St. Michaels College Listowel':"St. Michael's College Listowel",
+ 'Thurles C.B.S':'Thurles CBS',
+ 'Thurles CBS Secondary':'Thurles CBS',
+ 'Nenagh C.B.S':'Nenagh CBS',
+ 'Nenagh CBS Secondary':'Nenagh CBS',
+};
+
+/* ---------- helpers ---------- */
+const store={get:(k,d)=>{try{const v=localStorage.getItem('mgs.'+k);return v==null?d:JSON.parse(v)}catch{return d}},
+             set:(k,v)=>{try{localStorage.setItem('mgs.'+k,JSON.stringify(v))}catch{}}};
+const qs=new URLSearchParams(location.search);
+// Dates and times are Irish time, so fans abroad see the right day
+function dublinYmd(d=new Date()){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Dublin',year:'numeric',month:'2-digit',day:'2-digit'}).format(d)}catch(e){return ymd(d)}}
+function dublinMs(date,time){
+ const[y,mo,d]=date.split('-').map(Number),[h,mi]=(time||'00:00').split(':').map(Number);
+ const lastSun=m=>{const x=new Date(Date.UTC(y,m+1,0));return Date.UTC(y,m,x.getUTCDate()-x.getUTCDay(),1)};
+ const utc=Date.UTC(y,mo-1,d,h,mi),guess=utc-36e5;
+ return guess>=lastSun(2)&&guess<lastSun(9)?guess:utc;
+}
+const today=()=>qs.get('today')||dublinYmd();
+function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+const toDate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=toDate(s);d.setDate(d.getDate()+n);return ymd(d)};
+const fmtDay=s=>toDate(s).toLocaleDateString('en-IE',{weekday:'long',day:'numeric',month:'long'});
+const fmtShort=s=>toDate(s).toLocaleDateString('en-IE',{weekday:'short',day:'numeric',month:'short'});
+function fmtTime(t){if(!t)return'';let[h,m]=t.split(':').map(Number);const ap=h>=12?'pm':'am';h=h%12||12;return h+(m?':'+String(m).padStart(2,'0'):'')+ap}
+const whenText=(f,short)=>(short?fmtShort(f.date):fmtDay(f.date))+(f.time?', '+fmtTime(f.time):'');
+const total=s=>s[0]*3+s[1];
+const scoreTxt=s=>s[0]+'-'+s[1];
+// a schools season runs from September to April: 2026/27
+const seasonOf=d=>{const y=+d.slice(0,4),m=+d.slice(5,7),s=m>=8?y:y-1;return s+'/'+String(s+1).slice(2)};
+const fold=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+function fetchT(url,ms=15e3){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
+ return fetch(url,{signal:c.signal,cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null).finally(()=>clearTimeout(t))}
+function setHTML(el,h){if(el._h!==h){el._h=h;el.innerHTML=h}}
+function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2600)}
+const ICON={
+ share:'<svg class="i" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>',
+ cal:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>',
+ link:'<svg class="i" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
+ pin:'<svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px;vertical-align:-2px"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>'};
+
+/* ---------- state ---------- */
+let data=store.get('data',null); // the last copy: {at, links, fixtures, results}
+let G=[],SCHOOLS=[],SEASONS=[];
+let tab=store.get('tab','fixtures'),code=store.get('code','all'),age=store.get('age','all'),grade=store.get('grade','all');
+let school=store.get('school',''),season=store.get('season',''),shown=50;
+
+/* ---------- reading the copy ---------- */
+// one side of a game: a school, or a later-round place such as "Winner of Semi-Final"
+// or "St. Flannans College Ennis/Thurles C.B.S?" (whichever of those gets there)
+function side(raw){
+ raw=String(raw||'').trim();
+ if(/^winner of/i.test(raw))return{n:/n\/a/i.test(raw)?'To be confirmed':raw.replace(/Semi-?Final/i,'semi-final').replace(/Quarter[ -]?Final/i,'quarter-final'),team:false,parts:[]};
+ const parts=raw.split('/').map(s=>s.replace(/\?/g,'').trim()).filter(Boolean).map(s=>FIX[s]||s);
+ if(parts.length>1||/\?/.test(raw))return{n:parts.length>1?parts.slice(0,-1).join(', ')+' or '+parts.at(-1):parts[0],team:false,parts};
+ return{n:parts[0]||'To be confirmed',team:!!parts[0],parts};
+}
+function build(){
+ G=[];if(!data)return;
+ const links=data.links||[],seen=new Set();
+ for(const [list,res] of [[data.results,true],[data.fixtures,false]])for(const g of list||[]){
+  const id=[g.d,g.c,g.h,g.a].join('|');if(seen.has(id))continue;seen.add(id);
+  G.push({id,date:g.d,time:g.t||'',comp:g.c,round:g.r||'',group:g.g||'',ko:!!g.ko,home:side(g.h),away:side(g.a),venue:g.v||'',
+   url:Number.isInteger(g.u)&&links[g.u]?SITE+links[g.u]:'',res,ns:res&&!!g.ns,
+   score:res&&Array.isArray(g.hs)&&Array.isArray(g.as)?{h:g.hs,a:g.as}:null,season:seasonOf(g.d)});
+ }
+ SCHOOLS=[...new Set(G.flatMap(f=>[f.home,f.away]).filter(s=>s.team).map(s=>s.n))].sort((a,b)=>a.localeCompare(b,'en',{sensitivity:'base'}));
+ // the current season and the one before
+ const now=seasonOf(today());
+ SEASONS=[...new Set([now,...G.map(f=>f.season)])].sort().reverse().filter(s=>s<=now).slice(0,2);
+ if(!SEASONS.includes(season))season=SEASONS[0];
+ if(school&&!SCHOOLS.includes(school))school='';
+}
+
+/* ---------- choosing ---------- */
+const involves=f=>!!school&&(f.home.parts.includes(school)||f.away.parts.includes(school));
+const isMe=s=>!!school&&s.team&&s.n===school;
+const oneComp=()=>code!=='all'&&age!=='all'&&grade!=='all'?code+age+grade:'';
+function chosen(f){
+ if(code!=='all'&&f.comp[0]!==code)return false;
+ if(age!=='all'&&f.comp.slice(1,3)!==age)return false;
+ if(oneComp()&&f.comp!==oneComp())return false;
+ return !school||involves(f);
+}
+const sortKey=f=>f.date+' '+(f.time||'99');
+
+/* ---------- tables ----------
+   This season's group tables, as munstergaapps.ie publishes them (its lists of results miss some games
+   its tables include). Schools level on points are put in order as the Munster PPS rules say: first the
+   games between them (points, score difference, scores, goals scored, fewest goals conceded), then score
+   difference in all group games, then total scored. The games between them are only used when all of
+   them are known; otherwise the order goes by score difference. */
+function siteTables(){
+ const out=[],byComp=new Map();
+ for(const t of data?.tables||[]){if(!byComp.has(t.c))byComp.set(t.c,[]);byComp.get(t.c).push(t)}
+ for(const [k,ts] of byComp)ts.forEach((t,i)=>{
+  // a school spelled two ways has two lines on munstergaapps.ie: add them together
+  const m=new Map();
+  (t.rows||[]).forEach(([n,...v],at)=>{const team=FIX[n]||n,r=m.get(team);
+   if(r)v.forEach((x,j)=>r.v[j]+=x);else m.set(team,{team,v:v.map(Number),at})});
+  const rows=[...m.values()].map(({team,v,at})=>({team,p:v[0],w:v[1],d:v[2],l:v[3],f:v[4],a:v[5],pts:v[6],diff:v[4]-v[5],at}));
+  out.push({comp:k,label:t.g||(ts.length>1?'Group '+(i+1):''),rows:ordered(rows,k)});
+ });
+ return out;
+}
+function ordered(rows,k){
+ const now=seasonOf(today()),by=new Map(rows.map(r=>[r.team,r]));
+ const games=G.filter(f=>f.comp===k&&f.season===now&&f.score&&!f.ko&&by.has(f.home.n)&&by.has(f.away.n));
+ const among=T=>games.filter(f=>T.includes(f.home.n)&&T.includes(f.away.n));
+ const h2h=T=>{const s=new Map(T.map(t=>[t,[0,0,0,0,0]])); // points, difference, scored, goals scored, -goals conceded
+  for(const f of among(T)){const a=s.get(f.home.n),b=s.get(f.away.n),hs=total(f.score.h),as=total(f.score.a);
+   a[0]+=hs>as?2:hs===as?1:0;b[0]+=as>hs?2:hs===as?1:0;a[1]+=hs-as;b[1]+=as-hs;a[2]+=hs;b[2]+=as;
+   a[3]+=f.score.h[0];b[3]+=f.score.a[0];a[4]-=f.score.a[0];b[4]-=f.score.h[0]}
+  return s};
+ const overall=T=>[...T].sort((a,b)=>by.get(b).diff-by.get(a).diff||by.get(b).f-by.get(a).f||by.get(a).at-by.get(b).at)[0];
+ function best(T){ // the top school among those level on points
+  if(T.length===1)return T[0];
+  if(new Set(among(T).map(f=>[f.home.n,f.away.n].sort().join('|'))).size<T.length*(T.length-1)/2)return overall(T);
+  const s=h2h(T),cmp=(a,b)=>{for(let i=0;i<5;i++){const d=s.get(b)[i]-s.get(a)[i];if(d)return d}return 0};
+  const sorted=[...T].sort(cmp),top=sorted.filter(t=>!cmp(t,sorted[0]));
+  return top.length<T.length?best(top):overall(T);
+ }
+ const out=[],byPts=[...rows].sort((a,b)=>b.pts-a.pts);
+ for(let i=0;i<byPts.length;){
+  let j=i;while(j<byPts.length&&byPts[j].pts===byPts[i].pts)j++;
+  let level=byPts.slice(i,j).map(r=>r.team);
+  while(level.length){const b=best(level);out.push(by.get(b));level=level.filter(t=>t!==b)}
+  i=j;
+ }
+ return out;
+}
+
+/* ---------- drawing ---------- */
+function teamCell(s,f,cls){
+ let sc='';
+ if(f.score){const x=cls==='home'?f.score.h:f.score.a,y=cls==='home'?f.score.a:f.score.h;
+  sc=`<span class="sc">${scoreTxt(x)} <span class="tot">(${total(x)})</span></span>`;if(total(x)>total(y))cls+=' won'}
+ return`<div class="t ${cls}${s.team?'':' tbc'}${isMe(s)?' me':''}">${esc(s.n)}${sc}</div>`;
+}
+function card(f){
+ const meta=`<div class="meta"><span><span class="comp">${esc(compName(f.comp))}</span>${COMPS[f.comp]?`<span class="lvl">${esc(levelShort(f.comp))}</span>`:''}</span><span>${esc([f.group,f.round].filter(Boolean).join(' · '))}</span></div>`;
+ const mid=f.score?'<div class="mid ft">FT</div>':f.res?'<div class="mid ft">–</div>':`<div class="mid">${f.time?esc(fmtTime(f.time)):'v'}</div>`;
+ const info=[f.ns&&'<span class="tbf">No score entered on munstergaapps.ie (often a walkover)</span>',
+  f.venue?`<span>${ICON.pin} ${esc(f.venue)}</span>`:!f.res&&`<span class="dimmed">${ICON.pin} Venue to be confirmed</span>`].filter(Boolean).join('');
+ const acts=`<div class="acts"><button data-act="share" data-id="${esc(f.id)}">${ICON.share}Share</button>
+  ${f.res?'':`<button data-act="cal" data-id="${esc(f.id)}" aria-label="Add to calendar">${ICON.cal}Calendar</button>`}
+  ${f.url?`<a class="btn" href="${esc(f.url)}" target="_blank" rel="noopener">${ICON.link}Details</a>`:''}</div>`;
+ return`<article class="fx${involves(f)?' mine':''}">${meta}<div class="teams">${teamCell(f.home,f,'home')}${mid}${teamCell(f.away,f,'away')}</div>${info?`<div class="info">${info}</div>`:''}${acts}</article>`;
+}
+function drawPickers(){
+ document.querySelectorAll('#codes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.code===code));
+ document.querySelectorAll('#ages button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.age===age));
+ // grades: only once hurling or football and an age are picked, and only the grades that have games
+ const showGrades=code!=='all'&&age!=='all';
+ $('graderow').hidden=!showGrades;
+ if(showGrades){
+  const have=new Set(G.filter(f=>f.comp.slice(0,3)===code+age).map(f=>f.comp.slice(3)));
+  const list=['A','B','C','D','E','Dev'].filter(x=>have.has(x));
+  if(grade!=='all'&&!list.includes(grade))grade='all';
+  setHTML($('grades'),['all',...list].map(x=>`<button data-grade="${x}" aria-pressed="${x===grade}"${x==='Dev'?' aria-label="Development"':''}>${x==='all'?'All':x}</button>`).join(''));
+ }
+ const k=oneComp(),C=COMPS[k];
+ $('ctitle').hidden=!k;
+ if(k)setHTML($('ctitle'),`<b>${esc(compName(k))}</b><span>${esc(level(k))}${C?.ga?' · '+esc(C.ga):''}</span>`);
+ $('seasonrow').hidden=tab==='fixtures'||SEASONS.length<2;
+ setHTML($('seasons'),SEASONS.map(s=>`<button data-season="${s}" aria-pressed="${s===season}">${s}</button>`).join(''));
+ $('picktxt').textContent=school||'My school';$('pick').classList.toggle('on',!!school);
+ $('pick').setAttribute('aria-label',school?'My school: '+school+'. Change':'Choose my school');
+}
+function drawNext(){
+ const el=$('next');el.hidden=!school;if(!school)return;
+ const t=today(),f=G.filter(x=>!x.res&&x.date>=t&&(isMe(x.home)||isMe(x.away))).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)))[0];
+ if(!f){ // no game fixed: maybe a later round the school could reach
+  const may=G.filter(x=>!x.res&&x.date>=t&&involves(x)).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)))[0];
+  setHTML(el,`<div class="lbl">Next for ${esc(school)}</div><div class="when">${may?`No game fixed yet. Could play in the ${esc(compName(may.comp))}${may.round?' '+esc(may.round.toLowerCase()):''} on ${esc(fmtDay(may.date))}.`:'No more games listed yet. New rounds appear here as soon as munstergaapps.ie posts them.'}</div>`);return}
+ const days=Math.round((toDate(f.date)-toDate(t))/864e5);
+ setHTML(el,`<div class="lbl">Next for ${esc(school)} · ${esc(compName(f.comp))}</div>
+  <div class="vs">${esc(f.home.n)}<span>v</span>${esc(f.away.n)}</div>
+  <div class="when">${esc(whenText(f))}${f.venue?' · '+esc(f.venue):''}${f.round?' · '+esc(f.round):''}</div>
+  <div class="count">${days<=0?'Today':days===1?'Tomorrow':'In '+days+' days'}</div>`);
+}
+function drawList(){
+ const el=$('list'),t=today();
+ if(tab==='tables')return drawTables();
+ let rows=G.filter(chosen);
+ if(tab==='fixtures')rows=rows.filter(f=>!f.res&&f.date>=t).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)));
+ else rows=rows.filter(f=>f.res&&f.season===season).sort((a,b)=>sortKey(b).localeCompare(sortKey(a)));
+ if(!rows.length){setHTML(el,`<div class="empty">${!data?'Getting the games…':tab==='fixtures'?'No fixtures listed for this choice yet. New rounds appear here as soon as munstergaapps.ie posts them.':'No results for this choice.'}</div>`);return}
+ let html='',last='';
+ for(const f of rows.slice(0,shown)){const h=fmtDay(f.date);if(h!==last){html+=`<h3 class="day">${esc(h)}</h3>`;last=h}html+=card(f)}
+ if(rows.length>shown)html+=`<button class="more" id="more">Show more (${rows.length-shown} more)</button>`;
+ setHTML(el,html);
+}
+const compChosen=k=>(code==='all'||k[0]===code)&&(age==='all'||k.slice(1,3)===age)&&(!oneComp()||k===oneComp());
+function drawTables(){
+ const now=seasonOf(today()),one=oneComp();
+ if(season!==now){setHTML($('list'),`<div class="empty">munstergaapps.ie only keeps the tables for this season (${now}).</div>`);return}
+ const tables=siteTables().filter(t=>compChosen(t.comp)&&(!school||t.rows.some(r=>r.team===school)));
+ const ko=G.filter(f=>f.season===now&&compChosen(f.comp)&&(f.ko||!tables.some(t=>t.comp===f.comp))&&(!school||involves(f))&&(one||school));
+ const keys=[...new Set([...tables.map(t=>t.comp),...ko.map(f=>f.comp)])].sort((a,b)=>(b.slice(1,3)-a.slice(1,3))||a.localeCompare(b));
+ let html='';
+ for(const k of keys){
+  for(const t of tables.filter(t=>t.comp===k))
+   html+=`<div class="tbl"><h3>${esc(compName(k))}${t.label?' · '+esc(t.label):''}</h3><p class="lvl">${esc(level(k))}</p>
+   <table><thead><tr><th>#</th><th>School</th><th>P</th><th>W</th><th>D</th><th>L</th><th>Diff</th><th>Pts</th></tr></thead><tbody>
+   ${t.rows.map((r,i)=>`<tr class="${r.team===school?'me':''}"><td>${i+1}</td><td>${esc(r.team)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.diff>0?'+':''}${r.diff}</td><td>${r.pts}</td></tr>`).join('')}
+   </tbody></table></div>`;
+  // the knockout games, for one competition or for my school
+  const kg=ko.filter(f=>f.comp===k).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)));
+  if(kg.length)html+=`<div class="tbl"><h3>${esc(compName(k))} · Knockout</h3><p class="lvl">${esc(level(k))}</p>${kg.map(f=>{
+   const s=f.score?` <b>${scoreTxt(f.score.h)}</b> – <b>${scoreTxt(f.score.a)}</b> `:' v ';
+   return`<p class="kor"><span>${esc(f.round||fmtShort(f.date))}:</span> ${esc(f.home.n)}${s}${esc(f.away.n)}</p>`}).join('')}</div>`;
+ }
+ if(tables.length)html+='<p class="hint">2 points for a win, 1 for a draw. Schools level on points are split by the games between them, then by score difference.</p>';
+ if(html&&!one&&!school)html='<p class="hint">Pick Hurling or Football, an age and a grade above to see one competition.</p>'+html;
+ setHTML($('list'),html||`<div class="empty">${!data?'Getting the games…':'No group tables for this choice. Some competitions are knockout only.'}</div>`);
+}
+function drawStatus(state){
+ const s=$('status'),txt=$('stext');s.classList.toggle('err',state==='err');s.classList.toggle('spin',state==='busy');
+ const at=data?.at?new Date(data.at):null;
+ const when=at?(ymd(at)===ymd(new Date())?at.toLocaleTimeString('en-IE',{hour:'2-digit',minute:'2-digit'}):fmtShort(ymd(at))):'';
+ txt.innerHTML=state==='busy'?'<small>Checking</small><span>…</span>':state==='err'?'<small>No signal</small>'+(at?'<span>Saved '+esc(when)+'</span>':''):(at?'<small>Updated</small><span>'+esc(when)+'</span>':'');
+ const full=state==='busy'?'Checking for updates':state==='err'?'No signal. Showing games saved '+when:at?'Updated '+when:'';
+ txt.title=full;$('refresh').setAttribute('aria-label',full+'. Check for updates');
+}
+function draw(){
+ document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
+ drawPickers();drawNext();drawList();
+}
+
+/* ---------- my school ---------- */
+function drawSchools(){
+ const q=fold($('q').value),list=SCHOOLS.filter(s=>!q||fold(s).includes(q));
+ setHTML($('dlist'),(school?'<button class="clear" data-school="">Show all schools</button>':'')+
+  (list.map(s=>`<button data-school="${esc(s)}" class="${s===school?'on':''}">${esc(s)}</button>`).join('')||'<p class="hint" style="padding:20px 0">No school found. Try part of the name or the town.</p>'));
+}
+$('pick').onclick=()=>{$('q').value='';drawSchools();$('dlg').showModal();if(matchMedia('(hover:hover)').matches)$('q').focus()};
+$('q').oninput=drawSchools;
+$('dclose').onclick=()=>$('dlg').close();
+$('dlist').onclick=e=>{const b=e.target.closest('[data-school]');if(!b)return;school=b.dataset.school;store.set('school',school);shown=50;$('dlg').close();draw();scrollTo({top:0})};
+
+/* ---------- actions ---------- */
+function shareText(f){
+ const vs=f.home.n+(f.score?' '+scoreTxt(f.score.h)+', ':' v ')+f.away.n+(f.score?' '+scoreTxt(f.score.a):'');
+ return compName(f.comp)+' ('+levelShort(f.comp)+(f.round?', '+f.round:'')+'): '+vs+(f.res?'':'\n'+whenText(f,true)+(f.venue?', '+f.venue:''));
+}
+async function share(f){
+ const text=shareText(f),url=location.origin+location.pathname;
+ if(navigator.share){try{await navigator.share({text,url});return}catch(e){if(e.name==='AbortError')return}}
+ open('https://wa.me/?text='+encodeURIComponent(text+'\n'+url),'_blank','noopener');
+}
+function ics(f){
+ const pad=s=>s.replace(/-/g,''),stamp=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+ const icsEsc=s=>String(s).replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
+ let when;
+ if(f.time){const z=ms=>new Date(ms).toISOString().replace(/[-:]/g,'').slice(0,15)+'Z',s=dublinMs(f.date,f.time);when=`DTSTART:${z(s)}\r\nDTEND:${z(s+2*36e5)}`}
+ else when=`DTSTART;VALUE=DATE:${pad(f.date)}\r\nDTEND;VALUE=DATE:${pad(addDays(f.date,1))}`;
+ const body=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Munster GAA Schools//EN','BEGIN:VEVENT',
+  'UID:'+fold(f.id).replace(/ /g,'-')+'@munstergaa.github.io','DTSTAMP:'+stamp,when,
+  'SUMMARY:'+icsEsc(f.home.n+' v '+f.away.n),'LOCATION:'+icsEsc(f.venue||''),
+  'DESCRIPTION:'+icsEsc(compName(f.comp)+' ('+level(f.comp)+')'+(f.round?' – '+f.round:'')+(f.venue?'':'\nVenue to be confirmed. Check munstergaapps.ie.')),
+  'END:VEVENT','END:VCALENDAR'].join('\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type:'text/calendar;charset=utf-8'}));
+ a.download=(f.home.n+'-v-'+f.away.n).replace(/[^\w-]+/g,'-')+'.ics';document.body.append(a);a.click();
+ setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Calendar file downloaded. Open it to add the match.');
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-act]');if(!b)return;
+ const f=G.find(x=>x.id===b.dataset.id);if(f)({share,cal:ics})[b.dataset.act](f);
+});
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;store.set('tab',tab);shown=50;draw()};
+$('codes').onclick=e=>{const b=e.target.closest('[data-code]');if(!b)return;code=b.dataset.code;store.set('code',code);shown=50;draw()};
+$('ages').onclick=e=>{const b=e.target.closest('[data-age]');if(!b)return;age=b.dataset.age;store.set('age',age);shown=50;draw()};
+$('grades').onclick=e=>{const b=e.target.closest('[data-grade]');if(!b)return;grade=b.dataset.grade;store.set('grade',grade);shown=50;draw()};
+$('seasons').onclick=e=>{const b=e.target.closest('[data-season]');if(!b)return;season=b.dataset.season;store.set('season',season);shown=50;draw()};
+$('list').addEventListener('click',e=>{if(e.target.id==='more'){shown+=50;drawList()}});
+$('refresh').onclick=()=>update();
+
+async function update(){
+ drawStatus('busy');
+ let got=null;
+ for(const u of DATA){const j=await fetchT(u);if(j&&Array.isArray(j.results)&&Array.isArray(j.fixtures)){got=j;break}}
+ if(!got){drawStatus('err');return}
+ if(!data||!data.at||got.at>=data.at){data=got;store.set('data',data);build();draw()}
+ drawStatus('ok');
+}
+build();draw();drawStatus(data?'ok':'busy');update();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!update.at||Date.now()-update.at>5*60e3)){update.at=Date.now();update()}});
+update.at=Date.now();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+</script>
+<!-- Visitor counter (GoatCounter): no cookies, nothing personal. Numbers at munstergaa.goatcounter.com -->
+<script>window.goatcounter={path:'/schools',title:'Schools'};</script>
+<script data-goatcounter="https://munstergaa.goatcounter.com/count" async src="https://gc.zgo.at/count.js"
+ onload="if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)goatcounter.count({path:'schools-home-screen',title:'Schools opened from home screen',event:true})"></script>
+</body>
+</html>

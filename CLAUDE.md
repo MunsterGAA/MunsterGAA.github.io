@@ -8,11 +8,12 @@ no passwords, no personal details.
 
 ## What this is
 
-Two official Munster GAA web apps on GitHub Pages, each a single HTML file with
-no build step. Both work offline (service worker) and install to a phone's home screen.
+Three official Munster GAA web apps on GitHub Pages, each a single HTML file with
+no build step. All work offline (service worker) and install to a phone's home screen.
 
 - **Score Tracker**: `index.html`, at https://munstergaa.github.io/index.html
 - **Fixtures app**: `fixtures/index.html`, at https://munstergaa.github.io/fixtures/
+- **Schools app** (post-primary schools): `schools/index.html`, at https://munstergaa.github.io/schools/
 
 ## Working with the owner
 
@@ -27,11 +28,13 @@ no build step. Both work offline (service worker) and install to a phone's home 
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v22 → v23 …) and/or `fixtures/sw.js` (fx-v33 → fx-v34 …)
-   for whichever app changed, so phones pick up the new files.
+1. Change `VERSION` in `sw.js` (v23 → v24 …), `fixtures/sw.js` (fx-v34 → fx-v35 …) and/or
+   `schools/sw.js` (sc-v1 → sc-v2 …) for whichever app changed, so phones pick up the new files.
+   The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
+   (and their `fx-`/`sc-` stores) to their own service workers.
 2. Commit on the working branch, fast-forward `main` to it, push `main`.
    GitHub Pages publishes from `main` within a minute or two.
-3. Check the live site: fetch `/sw.js` and `/fixtures/sw.js` and confirm the new `VERSION`.
+3. Check the live site: fetch `/sw.js`, `/fixtures/sw.js` and `/schools/sw.js` and confirm the new `VERSION`.
 
 ## Fixtures app (`fixtures/index.html`)
 
@@ -52,6 +55,36 @@ no build step. Both work offline (service worker) and install to a phone's home 
   Tracker link on that phone only. Keep score opens the tracker with
   `?home&away&match&note&fx&day&day2`.
 - A past game with no result shows "Result to follow" in Results.
+
+## Schools app (`schools/index.html`)
+
+- Games come from munstergaapps.ie (the Munster PPS site, a Club & County WordPress site).
+  It doesn't allow other websites to read it, so phones can't load it directly.
+  `schools/update.mjs` reads its fixtures and results feeds
+  (`/fixtures-results/?ajax=1&feed_type=fixtures|results&page=N`) and the Tables tab of
+  `/fixtures-results/`, and writes `data.json`. Only games whose link has `/school/` are kept
+  (the feeds also carry inter-county and club games).
+- The GitHub job `.github/workflows/schools.yml` runs it every 30 minutes (7am–10pm UTC) and in
+  full at night, and force-pushes the copy as a one-commit `schools-data` branch, so `main` never
+  gets bot commits. The app reads it from raw.githubusercontent.com (which allows other sites),
+  and falls back to `schools/data.json`, a spare copy shipped with the app.
+  GitHub turns off scheduled jobs in a public repository after 60 days with no activity: if the
+  app's "Updated" date goes stale, check the Actions tab and switch the job back on.
+- To run it here: `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node schools/update.mjs schools/data.json`
+  (add `--full` to re-read every result). munstergaapps.ie is allowed in this environment.
+- Competitions are keyed code + age + grade, e.g. `H19A` (Dr. Harty Cup), `F17A` (Frewen Cup),
+  `F19Dev`. `COMPS` in the app holds their names (as munster.gaa.ie spells them where it does);
+  `FIX` merges schools spelled more than one way on munstergaapps.ie. The owner corrects both.
+  `Tarbert` is spelled T-A-R-B-E-R-T (the owner).
+- Choices: Fixtures/Results/Tables, then All/Hurling/Football, age, and grade (once code and age
+  are picked). "My school" shows one school's games, including later rounds it could reach
+  (placeholders such as "A/B?" mean one of those schools).
+- munstergaapps.ie's lists of results miss some games (e.g. 8 of the 24 Harty Cup group games in
+  2026/27) but its tables include them, so tables come from its Tables tab (this season only).
+  Its own order ignores the PPS tie-break, so the app re-orders level schools by the Munster PPS
+  rules (head-to-head points, difference, scores, goals for, fewest goals against; then overall
+  difference, then scores), using the head-to-head games only when all of them are known.
+- A result with no score entered (0-0 v 0-0) shows "No score entered", often a walkover.
 
 ## Score Tracker (`index.html`)
 
@@ -91,7 +124,7 @@ no build step. Both work offline (service worker) and install to a phone's home 
 ## Testing
 
 - No test suite is kept in the repository. Use Playwright with a local web server, and
-  mock munster.gaa.ie, Firebase and gc.zgo.at with page routes (Firebase and GoatCounter
+  mock munster.gaa.ie, Firebase, raw.githubusercontent.com and gc.zgo.at with page routes (Firebase and GoatCounter
   are blocked in cloud sessions; don't ask for access, it isn't needed).
 - Live-score checks need the browser clock set to match day, because scores sent
   before throw-in are ignored.
@@ -105,7 +138,7 @@ no build step. Both work offline (service worker) and install to a phone's home 
   Munster blue (#08538c). The owner doesn't want white behind the crest anywhere.
 - Double-tap zoom is off in both apps (`touch-action: manipulation`), so the five crest taps
   and quick scoring work on iPhones. Pinch zoom still works: keep it that way.
-- Visitor counts: GoatCounter (`munstergaa`), no cookies.
+- Visitor counts: GoatCounter (`munstergaa`), no cookies. Paths `/score-tracker`, `/fixtures` and `/schools`.
 - Fonts: Barlow and Barlow Condensed, SIL Open Font License.
 
 ## Waiting on the owner
@@ -113,3 +146,4 @@ no build step. Both work offline (service worker) and install to a phone's home 
 - Under-20 and Minor fixtures and tables, when published.
 - Championship broadcasters.
 - Confirming the head-to-head tie-break rule.
+- Schools app: school names spelled two ways (list sent to the owner) and competition names.

@@ -1,0 +1,166 @@
+// © 2026 Munster GAA. All rights reserved.
+// Copies the post-primary schools games from munstergaapps.ie into one small file
+// (data.json) for the Schools app. Phones can't read munstergaapps.ie directly, so a
+// GitHub job runs this every 30 minutes (see .github/workflows/schools.yml).
+//
+//   node schools/update.mjs [file] [--full]
+//
+// Without --full it re-reads all fixtures, the group tables and the last three weeks of results,
+// and keeps older results from the last copy. --full re-reads every result (done once a night).
+// The tables come from munstergaapps.ie's own Tables page: its lists of results miss some games
+// that its tables include.
+// Names are tidied of stray characters only: spelling fixes live in schools/index.html.
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const SITE = 'https://munstergaapps.ie';
+const args = process.argv.slice(2);
+const file = args.find(a => !a.startsWith('--')) || fileURLToPath(new URL('data.json', import.meta.url));
+const old = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+const full = args.includes('--full') || !old;
+
+const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+const ent = s => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+  .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#039;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ');
+const text = s => ent(String(s || '').replace(/<[^>]+>/g, ' ')).replace(/[\u0000-\u001f\u007f-\u009f`]/g, '').replace(/\s+/g, ' ').trim();
+const pad = n => String(n).padStart(2, '0');
+
+function isoDate(s) { // "Wednesday 18th Nov 2026" -> "2026-11-18"
+  const m = /(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3})[a-z]*\s+(\d{4})/.exec(s || '');
+  return m && MONTHS[m[2].toLowerCase()] ? `${m[3]}-${pad(MONTHS[m[2].toLowerCase()])}-${pad(m[1])}` : null;
+}
+const score = s => { const m = /^(\d{1,2})-(\d{1,3})$/.exec(s || ''); return m ? [+m[1], +m[2]] : null; };
+
+// Which competition: code (H/F), age (15/17/19) and grade (A-E, or Dev for development)
+const STEMS = { 'corn-ui-mhuiri': 'F19A', 'corn-an-artaigh': 'H19A', 'corn-thomais-mhic-choilm': 'H19B', 'corn-risteard-ui-mhathuana': 'H19C', 'corn-risteard-ui-mhathuna': 'H19C' };
+function compKey(code, slug, name) {
+  const c = code === 'hurling' ? 'H' : 'F';
+  let m = /(?:^|-)u?(15|17|19)-?([a-e])-?([fh])(?:-|$)/.exec(slug) || /\b(15|17|19)\s*([A-E])\s*([FH])\b/i.exec(name);
+  if (m) return c + m[1] + m[2].toUpperCase();
+  m = /u(15|17|19)\b.*\bdev/i.exec(slug.replace(/-/g, ' ')) || /u(15|17|19)\b.*\bdev/i.exec(name);
+  if (m) return c + m[1] + 'Dev';
+  for (const [stem, k] of Object.entries(STEMS)) if (slug.includes(stem)) return k;
+  return null;
+}
+function tidyRound(r) {
+  r = r.replace(/^Cup Division \d+ - /i, '').replace(/\s+/g, ' ').trim();
+  if (/^\d+$/.test(r)) return 'Round ' + r;
+  return r.replace(/^FINAL$/, 'Final').replace(/Prelim(?:inary)?\s+QF\b/i, 'Preliminary Quarter Final').replace(/Prelim\b/i, 'Preliminary').replace(/Quarter[ -]?Finals?\s*(\d?)/i, (_, n) => 'Quarter-final' + (n ? ' ' + n : ''))
+    .replace(/Semi[ -]?Finals?\s*(\d?)/i, (_, n) => 'Semi-final' + (n ? ' ' + n : '')).replace(/Preliminary Quarter-final/, 'Preliminary quarter-final');
+}
+
+function parse(html, results) {
+  const out = []; let date = null;
+  const re = /fix_res_date[^>]*>([^<]*)<|<div class="competition">([\s\S]*?)(?=<div class="competition">|<h3 class="fix_res_date|$)/g;
+  let m;
+  while ((m = re.exec(html))) {
+    if (m[1] !== undefined) { date = isoDate(m[1]); continue; }
+    const b = m[2], get = p => { const x = p.exec(b); return x ? text(x[1]) : ''; };
+    const link = (/competition-name[^>]*>\s*<a href="([^"]*)"/.exec(b) || [])[1] || '';
+    const [, code, level, , slug] = link.split('/').filter(Boolean).concat(['', '', '', '', '']);
+    if (level !== 'school' || !date) continue; // inter-county and club games are in the Fixtures app
+    const title = get(/competition-name[^>]*>([\s\S]*?)<\/div>/);
+    const [base, ...rest] = title.split(' - ');
+    const k = compKey(code, slug, base);
+    if (!k) { console.warn('Unknown competition, left out:', title, link); continue; }
+    const g = { d: date, t: get(/class="time[^"]*"[^>]*>([\s\S]*?)<\/div>/), c: k,
+      r: tidyRound(rest.join(' - ')), h: get(/home_team[^>]*>([\s\S]*?)<\/div>/), a: get(/away_team[^>]*>([\s\S]*?)<\/div>/),
+      v: get(/more_info[^>]*>([\s\S]*?)<\/div>/).replace(/^Venue:\s*/i, '').replace(/^TBC$/i, ''), u: link };
+    const grp = /\bGroup\s*(\d+)/i.exec(base); if (grp) g.g = 'Group ' + grp[1];
+    if (/\bKO\b/.test(base) || /final|semi|quarter|prelim/i.test(g.r)) g.ko = 1;
+    if (!/^\d{1,2}:\d{2}$/.test(g.t)) delete g.t; else g.t = g.t.padStart(5, '0');
+    if (!g.v) delete g.v; if (!g.r) delete g.r;
+    if (results) {
+      const hs = score(get(/home_score[^>]*>([\s\S]*?)<\/div>/)), as = score(get(/away_score[^>]*>([\s\S]*?)<\/div>/));
+      if (hs && as && (hs[0] + hs[1] + as[0] + as[1] > 0)) { g.hs = hs; g.as = as; } else g.ns = 1; // no score entered (often a walkover)
+    }
+    out.push(g);
+  }
+  return out;
+}
+
+async function page(feed, n) {
+  const url = `${SITE}/fixtures-results/?ajax=1&feed_type=${feed}&page=${n}&size=50`;
+  for (let i = 0; ; i++) {
+    try {
+      const r = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'MunsterGAA-Schools-app (+https://munstergaa.github.io/schools/)' }, signal: AbortSignal.timeout(60e3) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      if (!j || !j.ok) throw new Error('bad reply');
+      return j;
+    } catch (e) {
+      if (i >= 2) throw new Error(`${feed} page ${n}: ${e.message}`);
+      await new Promise(res => setTimeout(res, 5000 * (i + 1)));
+    }
+  }
+}
+async function read(feed, stopBefore) {
+  const games = [];
+  for (let n = 0; n < 60; n++) {
+    const j = await page(feed, n), gs = parse(j.html || '', feed === 'results');
+    games.push(...gs);
+    const dates = [...(j.html || '').matchAll(/fix_res_date[^>]*>([^<]*)</g)].map(x => isoDate(x[1])).filter(Boolean).sort();
+    if (!j.hasMore || !dates.length) break;
+    if (stopBefore && dates[0] < stopBefore) break;
+  }
+  return games;
+}
+
+// The group tables on munstergaapps.ie, this season only: one entry per group, each row
+// [school, played, won, drawn, lost, scored, conceded, points] in the order shown there.
+async function readTables(uuids) {
+  const r = await fetch(`${SITE}/fixtures-results/`, { headers: { 'User-Agent': 'MunsterGAA-Schools-app (+https://munstergaa.github.io/schools/)' }, signal: AbortSignal.timeout(60e3) });
+  if (!r.ok) throw new Error('Tables page: HTTP ' + r.status);
+  const html = await r.text(), at = html.indexOf('id="accordion_tables"');
+  if (at < 0) throw new Error('Tables page: no tables found');
+  const part = html.slice(at, html.indexOf('</footer>', at) > 0 ? html.indexOf('</footer>', at) : undefined);
+  const tables = []; let code = '';
+  const re = /<h3 class="grade">([^<]*)<\/h3>|data-comp_id="([^"]*)"|<h4[^>]*>([^<]*)<\/h4>([\s\S]*?)<\/table>/g;
+  let m, uuid = '';
+  while ((m = re.exec(part))) {
+    if (m[1] !== undefined) { code = /hurl/i.test(m[1]) ? 'hurling' : 'football'; continue; }
+    if (m[2] !== undefined) { uuid = m[2]; continue; }
+    const title = text(m[3]);
+    const k = uuids.get(uuid) || compKey(code, title.toLowerCase().replace(/[^a-z0-9]+/g, '-'), title);
+    if (!k) { console.warn('Unknown competition table, left out:', title); continue; }
+    const rows = [];
+    for (const tr of m[4].matchAll(/<tr>([\s\S]*?)<\/tr>/g)) {
+      const td = [...tr[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(x => text(x[1]));
+      // columns: #, school, points, played, won, lost, drawn, scored, conceded, points
+      if (td.length >= 10 && td[1]) rows.push([td[1], +td[3], +td[4], +td[6], +td[5], +td[7], +td[8], +td[9]]);
+    }
+    if (!rows.length) continue;
+    const t = { c: k, rows }, grp = /\bGroup\s*(\d+)/i.exec(title); if (grp) t.g = 'Group ' + grp[1];
+    tables.push(t);
+  }
+  return tables;
+}
+
+const key = g => [g.d, g.c, g.h, g.a].join('|');
+const sortG = (a, b) => (a.d + (a.t || '')).localeCompare(b.d + (b.t || '')) || a.h.localeCompare(b.h);
+const since = new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10);
+
+const fixtures = await read('fixtures');
+const uuidOf = g => (/([0-9a-f]{8}-[0-9a-f-]{27,})\/?$/.exec(g.u || '') || [])[1];
+let results = await read('results', full ? null : since);
+if (!full) { // keep older results from the last copy (the oldest day read may be cut off part-way, so it comes from the last copy too)
+  const from = results.reduce((m, g) => g.d < m ? g.d : m, '9999');
+  results = results.filter(g => g.d > from).concat((old.results || []).filter(g => g.d <= from));
+}
+const dedupe = list => [...new Map(list.map(g => [key(g), g])).values()].sort(sortG);
+// Links to each competition's page on munstergaapps.ie are stored once, and games point to them by number
+const oldLinks = old?.links || [];
+for (const g of results) if (typeof g.u === 'number') g.u = oldLinks[g.u] || '';
+const links = [...new Set([...fixtures, ...results].map(g => g.u).filter(Boolean))].sort();
+const at = new Map(links.map((u, i) => [u, i]));
+for (const g of [...fixtures, ...results]) { if (g.u) g.u = at.get(g.u); else delete g.u; }
+const uuids = new Map([...fixtures, ...results].filter(g => typeof g.u === 'number').map(g => [uuidOf({ u: links[g.u] }), g.c]));
+let tables;
+try { tables = await readTables(uuids); } catch (e) { console.warn(e.message + '. Last tables kept.'); tables = old?.tables || []; }
+const data = { links, tables, fixtures: dedupe(fixtures), results: dedupe(results) };
+if (data.fixtures.length + data.results.length < 50) throw new Error('Too few games read: munstergaapps.ie may have changed. Last copy kept.');
+
+const same = old && JSON.stringify({ links: old.links, tables: old.tables, fixtures: old.fixtures, results: old.results }) === JSON.stringify(data);
+if (same) { console.log('No change.'); process.exit(0); }
+writeFileSync(file, JSON.stringify({ at: new Date().toISOString(), ...data }));
+console.log(`Saved ${data.fixtures.length} fixtures, ${data.results.length} results and ${tables.length} group tables to ${file}.`);

@@ -1,0 +1,43 @@
+# © 2026 Munster GAA. All rights reserved.
+# Copies the post-primary schools games from munstergaapps.ie for the Schools app:
+# every 30 minutes from 7am to 10pm (Irish winter time), and in full each night.
+# The copy is kept on its own branch, "schools-data", so it never gets in the way of
+# changes to the apps. The Schools app reads it from raw.githubusercontent.com.
+name: Schools games
+on:
+  schedule:
+    - cron: '7,37 7-21 * * *'
+    - cron: '23 2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: schools-data
+  cancel-in-progress: false
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Get the last copy
+        run: |
+          mkdir -p out
+          if git fetch --depth=1 origin schools-data; then git show FETCH_HEAD:data.json > out/data.json || rm -f out/data.json; fi
+          cp out/data.json out/before.json 2>/dev/null || true
+      - name: Copy the games
+        run: node schools/update.mjs out/data.json ${{ github.event.schedule == '23 2 * * *' && '--full' || '' }}
+      - name: Save the copy if anything changed
+        run: |
+          cd out
+          if [ -f before.json ] && cmp -s data.json before.json; then echo "Nothing changed."; exit 0; fi
+          rm -f before.json
+          git init -q -b schools-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.json
+          git commit -q -m "Schools games $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" schools-data
