@@ -13,6 +13,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Score Tracker">
 <link rel="manifest" href="manifest.webmanifest">
+<script>/* Samsung Internet puts a white box round a maskable icon on the start-up screen, so it gets the plain icon */
+if(/SamsungBrowser/.test(navigator.userAgent))document.querySelector('link[rel=manifest]').href='manifest-samsung.webmanifest'</script>
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <!-- iPhone start-up screens: the crest on Munster blue, one for each screen size -->

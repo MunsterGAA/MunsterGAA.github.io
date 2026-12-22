@@ -149,6 +149,9 @@ no build step. All work offline (service worker) and install to a phone's home s
   comment at the top of each page and the footer of both apps. Keep it in all of them.
 - Icons and start-up screens (`icons/`, `icons/startup/` for iPhones) are the crest on
   Munster blue (#08538c). The owner doesn't want white behind the crest anywhere.
+- Samsung Internet draws a white box round a maskable icon on its start-up screen, so a line
+  after each app's manifest link gives Samsung Internet `manifest-samsung.webmanifest` instead:
+  the same settings without the maskable icon. Keep each pair in step when one changes.
 - The white header (crest, title, button and gold line) stays at the top while the page scrolls in
   the Fixtures and Schools apps (`position:sticky`), except on a phone turned on its side.
 - Double-tap zoom is off in both apps (`touch-action: manipulation`), so the five crest taps
