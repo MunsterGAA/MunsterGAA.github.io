@@ -90,10 +90,19 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 .fx.lv .t{font-size:22px}.fx.lv .t .sc{font-size:34px;margin-top:2px}
 .fx.lv .lvtxt{font-size:15px}
 .next .count.live{border:0;cursor:pointer;min-height:0}
-.chips{display:flex;gap:5px;margin:-4px -14px 0;padding:0 14px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.chips::-webkit-scrollbar{display:none}
-.chips button{flex:none;min-height:32px;border-radius:999px;padding:0 11px;font-size:14px;background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
+.pickers{background:var(--board);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:8px}
+.seg{display:flex;gap:4px;background:#ffffff0d;border-radius:10px;padding:3px}
+.seg button{flex:1;background:transparent;min-height:40px;font-size:16px;border-radius:8px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:#fff;color:var(--blue)}
+.prow{display:flex;align-items:flex-start;gap:6px}
+.prow>b{flex:none;width:40px;line-height:34px;font:600 11px/34px Barlow,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
+.chips{display:flex;flex-wrap:wrap;gap:5px;flex:1}
+.chips button{flex:none;min-height:34px;min-width:36px;border-radius:999px;padding:0 10px;font-size:14px;background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
 .chips button[aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:none}
+.ctitle{background:var(--panel);border-radius:12px;padding:10px 14px;box-shadow:inset 4px 0 0 var(--lamp)}
+.ctitle b{display:block;font:800 20px/1.1 "Barlow Condensed",sans-serif}
+.ctitle span{font-size:13px;color:var(--muted)}
+@media(max-width:380px){.pickers{padding:6px}.prow{gap:4px}.prow>b{width:36px;font-size:10px;letter-spacing:.03em}.chips{gap:4px}.chips button{padding:0 8px;min-width:31px;font-size:13px}}
 
 .day{margin:6px 0 -4px}
 .fx{background:var(--panel);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;box-shadow:inset 0 0 0 1px #ffffff10}
@@ -179,11 +188,13 @@ footer{font-size:12px;color:var(--dim);text-align:center;line-height:1.6;padding
   <button role="tab" data-tab="tables" aria-selected="false">Tables</button>
  </div>
 
- <div class="chips" id="chips">
-  <button data-sport="all" aria-pressed="true">All</button>
-  <button data-sport="Hurling" aria-pressed="false">Hurling</button>
-  <button data-sport="Football" aria-pressed="false">Football</button>
+ <div class="pickers">
+  <div class="seg" id="chips" role="group" aria-label="Hurling or football">
+   <button data-sport="all" aria-pressed="true">All</button><button data-sport="Hurling" aria-pressed="false">Hurling</button><button data-sport="Football" aria-pressed="false">Football</button>
+  </div>
+  <div class="prow"><b>Comp</b><div class="chips" id="comps" role="group" aria-label="Competition"></div></div>
  </div>
+ <div class="ctitle" id="ctitle" hidden></div>
 
  <div id="list" class="ko"></div>
 
@@ -202,15 +213,28 @@ const API='https://munster.gaa.ie/wp-json/tribe/events/v1/events';
 const SITE='https://munster.gaa.ie/fixtures/';
 
 /* ---------- 2027 fixtures as published on munster.gaa.ie (December 2026) ----------
-   The live feed from munster.gaa.ie updates times, venues and results on top of these. */
+   The live feed from munster.gaa.ie updates times, venues and results on top of these.
+   short: the button for the competition (the owner's abbreviations). In a table, qual teams are marked as going through;
+   note and qual can be set for each group, as in u20f. A team still to be decided is a placeholder, e.g. {grp:'Phase 1',pos:1}. */
+const P1=pos=>({grp:'Phase 1',pos}),P2=pos=>({grp:'Phase 2',pos});
 const COMPS={
- mhl:{name:'Co-Op Superstores Munster Hurling League',sport:'Hurling',page:SITE+'munster-senior-hurling-league/',
+ mhl:{name:'Co-Op Superstores Munster Hurling League',short:'SHL',sport:'Hurling',page:SITE+'munster-senior-hurling-league/',
       groups:{'Group A':['Cork','Tipperary','Waterford'],'Group B':['Clare','Kerry','Limerick']},note:'Group winners meet in the final.',qual:1},
- mcg:{name:'McGrath Cup Football',sport:'Football',page:SITE+'mcgrath-cup-football/',
+ mcg:{name:'McGrath Cup Football',short:'SFL',sport:'Football',page:SITE+'mcgrath-cup-football/',
       groups:{'Group A':['Limerick','Tipperary','Waterford'],'Group B':['Clare','Cork','Kerry']},note:'Group winners meet in the final.',qual:1},
- sfc:{name:'Munster Senior Football Championship',sport:'Football',page:SITE+'senior/'},
- shc:{name:'Munster Senior Hurling Championship',sport:'Hurling',page:SITE+'senior/',
+ shc:{name:'Munster Senior Hurling Championship',short:'MSHC',sport:'Hurling',page:SITE+'senior/',
       groups:{'Round robin':['Clare','Cork','Limerick','Tipperary','Waterford']},note:'The top two meet in the Munster final.',qual:2},
+ sfc:{name:'Munster Senior Football Championship',short:'MSFC',sport:'Football',page:SITE+'senior/'},
+ u20h:{name:'Fulfil Munster GAA Under 20 Hurling Championship',short:'U20H',sport:'Hurling',page:SITE+'under-20/',
+      groups:{'Round robin':['Clare','Cork','Limerick','Tipperary','Waterford']},note:'The top team goes to the final. Second and third meet in the semi-final.',qual:3},
+ u20f:{name:'Dalata Hotel Group GAA Under 20 Munster Football Championship',short:'U20F',sport:'Football',page:SITE+'under-20/',
+      groups:{'Phase 1':['Clare','Limerick','Tipperary','Waterford'],'Phase 2':['Cork','Kerry',P1(1),P1(2)]},
+      note:{'Phase 1':'The top two go into Phase 2 with Cork and Kerry. Third and fourth meet in the B final.','Phase 2':'The top two meet in the Munster final.'},qual:2},
+ mh:{name:'Electric Ireland Munster GAA Hurling Minor Championship',short:'MH',sport:'Hurling',page:SITE+'minor/',
+      groups:{'Round robin':['Clare','Cork','Limerick','Tipperary','Waterford']},note:'The top two meet in the Munster final.',qual:2},
+ mf:{name:'Electric Ireland Munster GAA Football Minor Championship',short:'MF',sport:'Football',page:SITE+'minor/',
+      groups:{'Phase 1':['Clare','Limerick','Tipperary','Waterford'],'Phase 2':['Cork','Kerry',P1(1),P1(2)]},
+      note:{'Phase 1':'The top two go into Phase 2 with Cork and Kerry.','Phase 2':'The top two meet in the Munster final.'},qual:2},
 };
 const F=(id,comp,round,home,away,date,time,venue,ref,extra)=>Object.assign({id,comp,round,home,away,date,time,venue,ref},extra);
 const W={weekend:true};
@@ -245,6 +269,57 @@ const BASE=[
  F('shc-5a','shc','Round 5','Cork','Tipperary','2027-05-23',null,'SuperValu Páirc Uí Chaoimh','',W),
  F('shc-5b','shc','Round 5','Waterford','Clare','2027-05-23',null,'Azzurri Walsh Park, Waterford','',W),
  F('shc-f','shc','Final',{pos:1},{pos:2},'2027-06-05',null,'',''),
+ // Under 20 and Minor, as published on munster.gaa.ie on 22 December 2026 (venues still to be fixed)
+ F('u20h-1a','u20h','Round 1','Limerick','Cork','2027-03-24','19:00','Limerick venue TBC',''),
+ F('u20h-1b','u20h','Round 1','Tipperary','Waterford','2027-03-24','19:00','Tipperary venue TBC',''),
+ F('u20h-2a','u20h','Round 2','Waterford','Limerick','2027-03-31','19:00','Waterford venue TBC',''),
+ F('u20h-2b','u20h','Round 2','Clare','Tipperary','2027-03-31','19:00','Clare venue TBC',''),
+ F('u20h-3a','u20h','Round 3','Clare','Cork','2027-04-07','19:00','Clare venue TBC',''),
+ F('u20h-3b','u20h','Round 3','Tipperary','Limerick','2027-04-14','19:00','Tipperary venue TBC',''),
+ F('u20h-4a','u20h','Round 4','Limerick','Clare','2027-04-21','19:00','Limerick venue TBC',''),
+ F('u20h-4b','u20h','Round 4','Cork','Waterford','2027-04-21','19:00','Cork venue TBC',''),
+ F('u20h-5a','u20h','Round 5','Cork','Tipperary','2027-04-28','19:00','Cork venue TBC',''),
+ F('u20h-5b','u20h','Round 5','Waterford','Clare','2027-04-28','19:00','Waterford venue TBC',''),
+ F('u20h-sf','u20h','Semi-final',{pos:2},{pos:3},'2027-05-04','19:00','',''),
+ F('u20h-f','u20h','Final',{pos:1},{w:'u20h-sf'},'2027-05-12','19:00','',''),
+ F('u20f-1a','u20f','Phase 1 Round 1','Tipperary','Clare','2027-03-13','14:00','Tipperary venue TBC',''),
+ F('u20f-1b','u20f','Phase 1 Round 1','Waterford','Limerick','2027-03-13','14:00','Waterford venue TBC',''),
+ F('u20f-2a','u20f','Phase 1 Round 2','Limerick','Tipperary','2027-03-20','14:00','Limerick venue TBC',''),
+ F('u20f-2b','u20f','Phase 1 Round 2','Clare','Waterford','2027-03-20','14:00','Clare venue TBC',''),
+ F('u20f-3a','u20f','Phase 1 Round 3','Tipperary','Waterford','2027-03-27','14:30','Tipperary venue TBC',''),
+ F('u20f-3b','u20f','Phase 1 Round 3','Clare','Limerick','2027-03-27','14:30','Clare venue TBC',''),
+ F('u20f-bf','u20f','B Final',P1(3),P1(4),'2027-04-08','19:00','',''),
+ F('u20f-p1a','u20f','Phase 2 Round 1',P1(1),'Kerry','2027-04-08','19:00','',''),
+ F('u20f-p1b','u20f','Phase 2 Round 1',P1(2),'Cork','2027-04-08','19:00','',''),
+ F('u20f-p2a','u20f','Phase 2 Round 2','Kerry','Cork','2027-04-15','19:00','Kerry venue TBC',''),
+ F('u20f-p2b','u20f','Phase 2 Round 2',P1(1),P1(2),'2027-04-15','19:00','',''),
+ F('u20f-p3a','u20f','Phase 2 Round 3','Cork',P1(1),'2027-04-22','19:00','Cork venue TBC',''),
+ F('u20f-p3b','u20f','Phase 2 Round 3','Kerry',P1(2),'2027-04-22','19:00','Kerry venue TBC',''),
+ F('u20f-f','u20f','Final',P2(1),P2(2),'2027-04-29','19:00','',''),
+ F('mh-1a','mh','Round 1','Cork','Waterford','2027-04-02','19:00','Cork venue TBC',''),
+ F('mh-1b','mh','Round 1','Limerick','Clare','2027-04-02','19:00','Limerick venue TBC',''),
+ F('mh-2a','mh','Round 2','Clare','Cork','2027-04-09','19:00','Clare venue TBC',''),
+ F('mh-2b','mh','Round 2','Tipperary','Limerick','2027-04-09','19:00','Tipperary venue TBC',''),
+ F('mh-3a','mh','Round 3','Limerick','Cork','2027-04-16','19:00','Limerick venue TBC',''),
+ F('mh-3b','mh','Round 3','Tipperary','Waterford','2027-04-23','19:00','Tipperary venue TBC',''),
+ F('mh-4a','mh','Round 4','Cork','Tipperary','2027-04-30','19:00','Cork venue TBC',''),
+ F('mh-4b','mh','Round 4','Waterford','Clare','2027-04-30','18:45','Waterford venue TBC',''),
+ F('mh-5a','mh','Round 5','Clare','Tipperary','2027-05-07','19:00','Clare venue TBC',''),
+ F('mh-5b','mh','Round 5','Waterford','Limerick','2027-05-07','18:45','Waterford venue TBC',''),
+ F('mh-f','mh','Final',{pos:1},{pos:2},'2027-05-21','19:00','',''),
+ F('mf-1a','mf','Phase 1 Round 1','Limerick','Tipperary','2027-03-20','14:00','Limerick venue TBC',''),
+ F('mf-1b','mf','Phase 1 Round 1','Waterford','Clare','2027-03-21','14:00','Waterford venue TBC',''),
+ F('mf-2a','mf','Phase 1 Round 2','Tipperary','Waterford','2027-03-27','14:00','Tipperary venue TBC',''),
+ F('mf-2b','mf','Phase 1 Round 2','Clare','Limerick','2027-03-27','14:00','Clare venue TBC',''),
+ F('mf-3a','mf','Phase 1 Round 3','Tipperary','Clare','2027-04-03','14:00','Tipperary venue TBC',''),
+ F('mf-3b','mf','Phase 1 Round 3','Limerick','Waterford','2027-04-03','14:00','Limerick venue TBC',''),
+ F('mf-p1a','mf','Phase 2 Round 1',P1(1),'Cork','2027-04-17','14:00','',''),
+ F('mf-p1b','mf','Phase 2 Round 1',P1(2),'Kerry','2027-04-17','14:00','',''),
+ F('mf-p2a','mf','Phase 2 Round 2','Cork','Kerry','2027-04-23','14:00','Cork venue TBC',''),
+ F('mf-p2b','mf','Phase 2 Round 2',P1(1),P1(2),'2027-04-23','14:00','',''),
+ F('mf-p3a','mf','Phase 2 Round 3','Cork',P1(2),'2027-05-01','14:00','Cork venue TBC',''),
+ F('mf-p3b','mf','Phase 2 Round 3','Kerry',P1(1),'2027-05-01','14:00','Kerry venue TBC',''),
+ F('mf-f','mf','Final',P2(1),P2(2),'2027-05-10','19:00','',''),
 ];
 
 /* ---------- broadcasters ----------
@@ -305,6 +380,7 @@ function dublinMs(date,time){
 const today=()=>qs.get('today')||dublinYmd();
 let tab=store.get('tab','fixtures');if(tab==='live')tab='fixtures';let sport=store.get('sport','all');if(sport==='Other')sport='all';
 let county=store.get('county','');
+let comp=store.get('comp','');if(!Object.keys(COMPS).includes(comp))comp='';
 let feed=store.get('feed',null); // {at, events:[...]}
 let FX=[]; // merged fixtures
 
@@ -336,6 +412,10 @@ function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout
 function compOf(title){
  if(/McGrath/i.test(title))return'mcg';
  if(/Munster Hurling League|Munster Senior Hurling League/i.test(title))return'mhl';
+ // Munster Under 20 and Minor championships (not Leinster's or the All-Ireland's, nor a B grade or camogie/ladies)
+ const age=/Under[ -]?20|\bU-?20\b/i.test(title)?'u20':/\bMinor\b/i.test(title)?'m':'';
+ if(age&&/Munster/i.test(title)&&!/Camogie|Ladies|Club|Schools|Colleges|All-Ireland|Leinster|Connacht|Ulster|Shield|\b(?:Under 20|Minor|U20) [B-D]\b|\b[B-D] (?:Hurling|Football)\b/i.test(title))
+  return /Hurling/i.test(title)?age+'h':/Football/i.test(title)?age+'f':''; // u20h, u20f, mh, mf
  if(/Minor|Under|U-?\d|Camogie|Ladies|Club|Junior|Intermediate|Schools|Colleges|Scór|All-Ireland/i.test(title))return'';
  if(/Munster/i.test(title)&&/Hurling (Senior )?Championship/i.test(title))return'shc';
  if(/Munster/i.test(title)&&/Football (Senior )?Championship/i.test(title))return'sfc';
@@ -350,7 +430,7 @@ function parseEvent(e){
  const out={feedId:e.id,title,compTxt,comp:compOf(title),date,time,venue:plain(e.venue),url:/^https:\/\//.test(e.url||'')?e.url:''};
  let m=rest.match(/^(.+?)\s+(\d+)-(\d+)\s+(.+?)\s+(\d+)-(\d+)\b/);
  if(m){out.teams=[m[1],m[4]];out.scores=[[+m[2],+m[3]],[+m[5],+m[6]]];
-  const d=plain(e.excerpt).match(/^(.+?) defeated (.+?) by/);
+  const d=plain(e.excerpt).match(/^(.+?) defeated (.+?) by/)||rest.match(/\((.+?) won\b/); // "(Clare won 4-3 on penalties)"
   if(d)out.winner=d[1].trim();
  }else if((m=rest.match(/^(.+?)\s+v\s+(.+)$/i)))out.teams=[m[1].trim(),m[2].trim()];
  return out;
@@ -373,7 +453,6 @@ async function fetchFeed(){
 /* ---------- merge the published list with the feed ---------- */
 function build(){
  FX=BASE.map(f=>({...f,base:true}));
- const byId=Object.fromEntries(FX.map(f=>[f.id,f]));
  const extra=[];
  for(const raw of (feed?.events||[])){
   const ev=parseEvent(raw);
@@ -383,33 +462,37 @@ function build(){
    const want=ev.teams.map(norm).sort().join('|');
    // a final, semi-final or quarter-final named in the title only matches that round;
    // otherwise the final is left out (two teams can meet in a group and again in the final)
-   const rnd=/Semi/i.test(ev.title)?'Semi-final':/Quarter/i.test(ev.title)?'Quarter-final':/\bFinal\b/i.test(ev.title)?'Final':'';
-   const pool=FX.filter(x=>x.comp===ev.comp&&!x.matched&&(rnd?x.round===rnd:x.round!=='Final'));
-   f=pool.find(x=>[name(x.home),name(x.away)].map(norm).sort().join('|')===want);
-   if(!f){ // a knockout game whose teams were not known when the list was made (the final too, if the title doesn't say so)
+   const rnd=/\bB Final\b/i.test(ev.title)?'B Final':/Semi/i.test(ev.title)?'Semi-final':/Quarter/i.test(ev.title)?'Quarter-final':/\bFinal\b/i.test(ev.title)?'Final':'';
+   const pool=FX.filter(x=>x.comp===ev.comp&&!x.matched&&(rnd?x.round===rnd:x.round!=='Final'&&x.round!=='B Final'));
+   // the nearest in date, where more than one game could be this one (e.g. Phase 2 games with a Phase 1 team still to be decided)
+   const near=list=>list.sort((a,b)=>Math.abs(toDate(a.date)-toDate(ev.date))-Math.abs(toDate(b.date)-toDate(ev.date)))[0];
+   f=near(pool.filter(x=>[name(x.home),name(x.away)].map(norm).sort().join('|')===want));
+   if(!f){ // a game whose teams were not known when the list was made (the final too, if the title doesn't say so)
     const ko=rnd?pool:FX.filter(x=>x.comp===ev.comp&&!x.matched);
-    f=ko.find(x=>(typeof x.home==='object'||typeof x.away==='object')&&
-      ev.teams.every(t=>[x.home,x.away].some(s=>could(s,t))));
+    f=near(ko.filter(x=>(typeof x.home==='object'||typeof x.away==='object')&&
+      ev.teams.every(t=>[x.home,x.away].some(s=>could(s,t,x.comp)))));
    }
   }else if(ev.comp&&/Final/i.test(ev.title)&&!/Semi|Quarter/i.test(ev.title)){
-   f=FX.find(x=>x.comp===ev.comp&&x.round==='Final');
+   const r=/\bB Final\b/i.test(ev.title)?'B Final':'Final';
+   f=FX.find(x=>x.comp===ev.comp&&x.round===r&&!x.matched);
   }
   if(f){
    const was=f.date;
    f.matched=true;f.time=ev.time||(ev.date===was?f.time:null);f.date=ev.date;if(ev.url)f.url=ev.url;
    if(ev.venue)f.venue=ev.venue;
    if(f.weekend&&(ev.time||ev.date!==was))f.weekend=false;
-   if(ev.teams&&typeof f.home==='object'&&typeof f.away==='object'){
+   if(ev.teams&&typeof f.home==='object'&&typeof f.away==='object'&&!ev.teams.some(vague)){
      // both sides were placeholders: take the order from the feed unless it is a result line
      if(!ev.scores){f.home=ev.teams[0];f.away=ev.teams[1]}
    }
    if(ev.teams){
      for(const t of ev.teams){ // fill in a placeholder side with the real team
-      if(typeof f.home==='object'&&norm(t)!==norm(name(f.away))&&could(f.home,t))f.home=t;
-      else if(typeof f.away==='object'&&norm(t)!==norm(name(f.home))&&could(f.away,t))f.away=t;
+      if(vague(t))continue;
+      if(typeof f.home==='object'&&norm(t)!==norm(name(f.away))&&could(f.home,t,f.comp))f.home=t;
+      else if(typeof f.away==='object'&&norm(t)!==norm(name(f.home))&&could(f.away,t,f.comp))f.away=t;
      }
-     if(typeof f.home==='object'&&typeof f.away!=='object')f.home=ev.teams.find(t=>norm(t)!==norm(f.away))||f.home;
-     if(typeof f.away==='object'&&typeof f.home!=='object')f.away=ev.teams.find(t=>norm(t)!==norm(f.home))||f.away;
+     if(typeof f.home==='object'&&typeof f.away!=='object')f.home=ev.teams.find(t=>norm(t)!==norm(f.away)&&!vague(t))||f.home;
+     if(typeof f.away==='object'&&typeof f.home!=='object')f.away=ev.teams.find(t=>norm(t)!==norm(f.home)&&!vague(t))||f.away;
    }
    if(ev.scores){
     const hi=norm(ev.teams[0])===norm(name(f.home))?0:1;
@@ -437,55 +520,65 @@ function build(){
  }
  for(const f of FX){f.sport=f.sport||COMPS[f.comp].sport;f.compName=f.compName||COMPS[f.comp].name;if(!f.url&&f.comp)f.url=COMPS[f.comp].page}
  // resolve placeholders from results
- for(let pass=0;pass<3;pass++)for(const f of FX){f.home=resolve(f.home);f.away=resolve(f.away)}
- function resolve(s){
-  if(typeof s!=='object')return s;
-  if(s.w){const src=byId[s.w];const w=src&&winnerOf(src);return w||s}
-  const comp=s.grp?null:'shc';
-  if(s.grp||s.pos){
-   const owner=FX.find(x=>(x.home===s||x.away===s));const c=owner?.comp||comp;
-   const grp=s.grp||Object.keys(COMPS[c].groups)[0], t=table(c,grp);
-   if(t.complete)return t.rows[(s.pos||1)-1].team;
-  }
-  return s;
- }
+ for(let pass=0;pass<3;pass++)for(const f of FX){f.home=resolve(f.home,f.comp);f.away=resolve(f.away,f.comp)}
 }
+// a placeholder becomes the team once it is known: the winner of a game, or a place in a finished table
+function resolve(s,comp){
+ if(typeof s!=='object')return s;
+ if(s.w){const src=FX.find(x=>x.id===s.w);const w=src&&winnerOf(src);return w||s}
+ const C=COMPS[comp],grp=s.grp||Object.keys(C?.groups||{})[0];
+ if(C?.groups?.[grp]){const t=table(comp,grp),r=t.rows[(s.pos||1)-1];if(t.complete&&r&&!r.ph)return r.team}
+ return s;
+}
+// a name or placeholder munster.gaa.ie may use before a team is known, e.g. "Round Robin 1st placed team"
+const vague=t=>/placed|place team|winner|runner|qualifier|\bTBC\b|to be confirmed|\bgroup [a-d]\b|\bphase \d/i.test(t);
 function winnerOf(f){
  if(!f.score)return null;
  const h=total(f.score.h),a=total(f.score.a);
  if(h>a)return f.home;if(a>h)return f.away;
  return f.winner&&(norm(f.winner)===norm(f.home)?f.home:norm(f.winner)===norm(f.away)?f.away:null);
 }
+const nth=n=>n+(n===1?'st':n===2?'nd':n===3?'rd':'th');
 function name(s){
  if(typeof s!=='object')return s;
+ if(s.grp&&s.pos>1)return s.pos===2?s.grp+' runners-up':nth(s.pos)+' in '+s.grp;
  if(s.grp)return s.grp+' winners';
- if(s.pos)return s.pos===1?'1st in table':'2nd in table';
+ if(s.pos)return nth(s.pos)+' in table';
  if(s.w){const src=FX.find(x=>x.id===s.w)||BASE.find(x=>x.id===s.w);
   const h=name(src.home),a=name(src.away);
-  return(typeof src.home!=='object'&&typeof src.away!=='object')?h+' or '+a:'Winner of '+src.round.toLowerCase()+' '+(src.id.endsWith('1')?'1':'2')}
+  const many=BASE.filter(x=>x.comp===src.comp&&x.round===src.round).length>1;
+  return(typeof src.home!=='object'&&typeof src.away!=='object')?h+' or '+a:'Winner of '+src.round.toLowerCase()+(many?' '+(src.id.endsWith('1')?'1':'2'):'')}
  return'To be confirmed';
 }
-function could(side,team){ // could this placeholder turn out to be this team?
+function could(side,team,comp){ // could this placeholder turn out to be this team?
  if(typeof side!=='object')return norm(side)===norm(team);
- if(side.w){const src=FX.find(x=>x.id===side.w);return!!src&&(could(src.home,team)||could(src.away,team))}
- return true;
+ if(vague(team))return true; // munster.gaa.ie doesn't know yet either
+ if(side.w){const src=FX.find(x=>x.id===side.w);return!!src&&(could(src.home,team,src.comp)||could(src.away,team,src.comp))}
+ // a place in a table: only a team in that group
+ const C=COMPS[comp],list=C?.groups?.[side.grp||Object.keys(C?.groups||{})[0]];
+ return!list||list.some(t=>could(t,team,comp));
 }
 const isTeam=s=>typeof s!=='object';
 
 /* ---------- tables ---------- */
+// the group a game counts in: 'Round 2' is in the round robin, 'Phase 1 Round 2' in Phase 1, 'Group A' in Group A
+const groupOf=f=>/^Round \d/.test(f.round)?'Round robin':/^Phase \d/.test(f.round)?f.round.slice(0,7):f.round;
 function table(comp,grp){
- const teams=COMPS[comp].groups[grp];
- const games=FX.filter(f=>f.comp===comp&&f.round===grp||(comp==='shc'&&f.comp==='shc'&&/^Round/.test(f.round)));
- const row=Object.fromEntries(teams.map(t=>[t,{team:t,p:0,w:0,d:0,l:0,fg:0,fp:0,ag:0,ap:0,pts:0}]));
+ const games=FX.filter(f=>f.comp===comp&&groupOf(f)===grp);
+ // teams still to be decided (Phase 1 winners in Phase 2) are filled in once known
+ const list=COMPS[comp].groups[grp].map(t=>resolve(t,comp));
+ for(const g of games)for(const s of [g.home,g.away]) // a team munster.gaa.ie has named before the app could work it out
+  if(isTeam(s)&&!list.includes(s)){const i=list.findIndex(t=>!isTeam(t)&&could(t,s,comp));if(i>=0)list[i]=s}
+ const row=Object.fromEntries(list.map(t=>isTeam(t)?[t,{team:t,p:0,w:0,d:0,l:0,fg:0,fp:0,ag:0,ap:0,pts:0}]:[name(t),{team:name(t),ph:t.pos||1,p:0,w:0,d:0,l:0,fg:0,fp:0,ag:0,ap:0,pts:0}]));
  for(const g of games){
-  if(!g.score||!row[g.home]||!row[g.away])continue;
+  if(!g.score||!isTeam(g.home)||!isTeam(g.away)||!row[g.home]||!row[g.away])continue;
   const H=row[g.home],A=row[g.away],h=total(g.score.h),a=total(g.score.a);
   H.p++;A.p++;H.fg+=g.score.h[0];H.fp+=g.score.h[1];H.ag+=g.score.a[0];H.ap+=g.score.a[1];
   A.fg+=g.score.a[0];A.fp+=g.score.a[1];A.ag+=g.score.h[0];A.ap+=g.score.h[1];
   if(h>a){H.w++;A.l++;H.pts+=2}else if(a>h){A.w++;H.l++;A.pts+=2}else{H.d++;A.d++;H.pts++;A.pts++}
  }
  const rows=Object.values(row).map(r=>({...r,for:r.fg*3+r.fp,ag3:r.ag*3+r.ap,diff:r.fg*3+r.fp-(r.ag*3+r.ap)}))
-  .sort((x,y)=>y.pts-x.pts||y.diff-x.diff||y.for-x.for||x.team.localeCompare(y.team));
+  .sort((x,y)=>y.pts-x.pts||y.diff-x.diff||y.for-x.for||(x.ph||0)-(y.ph||0)||x.team.localeCompare(y.team)); // teams still to come last, winners first
  // GAA tie-break: when only two teams are level on points, the winner of the game between them goes ahead.
  // Otherwise (three or more level, or that game was a draw or not played yet) score difference, then total scored.
  for(let i=0;i+1<rows.length;i++){
@@ -509,7 +602,7 @@ const sortKey=f=>f.date+' '+(f.weekend?'99':(f.time||'98'));
 const ofCounty=n=>!!county&&(norm(n)===norm(county)||norm(n).endsWith('('+norm(county)+')'));
 const isMine=f=>[name(f.home),name(f.away)].some(ofCounty);
 function visible(){
- return FX.filter(f=>(sport==='all'||f.sport===sport)&&(!county||isMine(f)));
+ return FX.filter(f=>(sport==='all'||f.sport===sport)&&(!comp||f.comp===comp)&&(!county||isMine(f)));
 }
 function teamCell(side,f,cls,L){
  const n=name(side),known=isTeam(side),me=known&&ofCounty(n);
@@ -549,24 +642,24 @@ function drawList(){
 }
 function drawTables(){
  let html='';
- for(const [c,C] of Object.entries(COMPS)){
-  if(sport!=='all'&&C.sport!==sport)continue;
-  if(county&&!FX.some(f=>f.comp===c&&isMine(f)))continue;
-  if(!C.groups){ // knockout
-   const ko=FX.filter(f=>f.comp===c);
-   html+=`<div class="tbl"><h3>${esc(C.name)}</h3>${ko.map(f=>{
+ // the knockout games, as a list: the whole of a knockout competition, and the later rounds of the one chosen
+ const koBox=(title,games)=>`<div class="tbl"><h3>${esc(title)}</h3>${games.map(f=>{
     const s=f.score?` <b>${scoreTxt(f.score.h)}</b> – <b>${scoreTxt(f.score.a)}</b> `:' v ';
     return`<p class="note" style="font-size:14px;color:var(--muted)"><span style="color:var(--dim)">${esc(f.round)}:</span> ${esc(name(f.home))}${s}${esc(name(f.away))}</p>`}).join('')}</div>`;
-   continue;
-  }
+ for(const [c,C] of Object.entries(COMPS)){
+  if(sport!=='all'&&C.sport!==sport||comp&&c!==comp)continue;
+  if(county&&!FX.some(f=>f.comp===c&&isMine(f)))continue;
+  if(!C.groups){html+=koBox(C.name,FX.filter(f=>f.comp===c));continue}
   for(const g of Object.keys(C.groups)){
-   if(county&&!C.groups[g].some(ofCounty))continue;
    const t=table(c,g);
+   if(county&&!t.rows.some(r=>ofCounty(r.team)))continue;
+   const qual=typeof C.qual==='object'?C.qual[g]:C.qual,note=typeof C.note==='object'?C.note[g]:C.note;
    html+=`<div class="tbl"><h3>${esc(C.name)}${g==='Round robin'?'':' · '+esc(g)}</h3>
    <table><thead><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>Diff</th><th>Pts</th></tr></thead><tbody>
-   ${t.rows.map((r,i)=>`<tr class="${i<C.qual&&t.played?'q':''}${county&&r.team===county?' me':''}"><td>${i+1}</td><td>${esc(r.team)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.diff>0?'+':''}${r.diff}</td><td>${r.pts}</td></tr>`).join('')}
-   </tbody></table><p class="note">${esc(C.note)} ${t.played} of ${t.games} games played. Two teams level on points are split by the game between them; otherwise by score difference, then total scored.</p></div>`;
+   ${t.rows.map((r,i)=>`<tr class="${i<qual&&t.played?'q':''}${ofCounty(r.team)?' me':''}"><td>${i+1}</td><td${r.ph?' style="color:var(--dim);font-weight:400"':''}>${esc(r.team)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.diff>0?'+':''}${r.diff}</td><td>${r.pts}</td></tr>`).join('')}
+   </tbody></table><p class="note">${esc(note)} ${t.played} of ${t.games} games played. Two teams level on points are split by the game between them; otherwise by score difference, then total scored.</p></div>`;
   }
+  if(comp===c){const ko=FX.filter(f=>f.comp===c&&!C.groups[groupOf(f)]);if(ko.length)html+=koBox(C.name+' · Knockout',ko)}
  }
  setHTML($('list'),html||'<div class="empty">No tables for this choice.</div>');
 }
@@ -591,6 +684,15 @@ function drawStatus(state){
  txt.innerHTML=state==='busy'?'<small>Checking</small><span>…</span>':state==='err'?'<small>No signal</small>'+(at?'<span>Saved '+esc(when)+'</span>':''):(at?'<small>Updated</small><span>'+esc(when)+'</span>':'');
  txt.title=full;$('refresh').setAttribute('aria-label',full?full+'. Check for updates':'Check for updates');
 }
+const fmtMonthDay=s=>toDate(s).toLocaleDateString('en-IE',{day:'numeric',month:'long'});
+function drawComps(){
+ const keys=Object.keys(COMPS).filter(c=>sport==='all'||COMPS[c].sport===sport);
+ setHTML($('comps'),`<button data-comp="" aria-pressed="${!comp}">All</button>`+keys.map(c=>
+  `<button data-comp="${c}" aria-pressed="${comp===c}" title="${esc(COMPS[c].name)}">${esc(COMPS[c].short)}</button>`).join(''));
+ const C=COMPS[comp];$('ctitle').hidden=!C;
+ if(C){const ds=FX.filter(f=>f.comp===comp).map(f=>f.date).sort();
+  setHTML($('ctitle'),`<b>${esc(C.name)}</b>${ds.length?`<span>${esc(fmtMonthDay(ds[0]))} to ${esc(fmtMonthDay(ds[ds.length-1]))} 2027</span>`:''}`)}
+}
 function draw(){
  $('trackerlink').hidden=!staff;
  const nLive=liveRows().length;
@@ -598,7 +700,7 @@ function draw(){
  $('livetab').hidden=!nLive; $('livetab').setAttribute('aria-label',nLive?nLive+' live game'+(nLive>1?'s':''):'Live');
  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
  document.querySelectorAll('#chips [data-sport]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sport===sport));
- drawNext();drawList();
+ drawComps();drawNext();drawList();
 }
 
 /* ---------- actions ---------- */
@@ -644,7 +746,10 @@ document.addEventListener('click',e=>{
 });
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;if(tab!=='live')store.set('tab',tab);draw()});
 document.addEventListener('click',e=>{if(e.target.closest('[data-golive]')){tab='live';draw();document.querySelector('.tabs').scrollIntoView({block:'start',behavior:'smooth'})}});
-document.querySelectorAll('#chips [data-sport]').forEach(b=>b.onclick=()=>{sport=b.dataset.sport;store.set('sport',sport);draw()});
+document.querySelectorAll('#chips [data-sport]').forEach(b=>b.onclick=()=>{sport=b.dataset.sport;store.set('sport',sport);
+ if(comp&&sport!=='all'&&COMPS[comp].sport!==sport){comp='';store.set('comp',comp)} // a hurling competition is no choice under Football
+ draw()});
+$('comps').onclick=e=>{const b=e.target.closest('[data-comp]');if(!b)return;comp=b.dataset.comp;store.set('comp',comp);draw()};
 $('county').value=county;
 $('county').onchange=e=>{county=e.target.value;store.set('county',county);draw()};
 // Score keeping (Keep score buttons and the Score Tracker link) is off unless switched on for this phone:

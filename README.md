@@ -20,8 +20,9 @@ Fonts: Barlow and Barlow Condensed, SIL Open Font License.
 
 Live at **https://munstergaa.github.io/fixtures/**
 
-2027 Munster fixtures, results and league tables. It starts from the list
-published on munster.gaa.ie (December 2026) and then reads the site's
+2027 Munster fixtures, results and tables: the leagues, the senior
+championships, Under 20 and Minor, with a button for each competition.
+It starts from the list published on munster.gaa.ie (December 2026) and then reads the site's
 events feed each time it opens, so new times, venues and results appear
 without any updates here. Pick your county to see your next match and
 highlight your games. "Keep score" opens the Score Tracker with the teams

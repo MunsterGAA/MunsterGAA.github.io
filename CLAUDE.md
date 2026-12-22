@@ -28,7 +28,7 @@ no build step. All work offline (service worker) and install to a phone's home s
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v23 → v24 …), `fixtures/sw.js` (fx-v37 → fx-v38 …) and/or
+1. Change `VERSION` in `sw.js` (v23 → v24 …), `fixtures/sw.js` (fx-v38 → fx-v39 …) and/or
    `schools/sw.js` (sc-v3 → sc-v4 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
@@ -38,11 +38,21 @@ no build step. All work offline (service worker) and install to a phone's home s
 
 ## Fixtures app (`fixtures/index.html`)
 
-- `BASE`: the published 2027 fixture list. Later rounds use placeholders:
-  `{w:'id'}` winner of a game, `{grp:'Group A'}` group winners, `{pos:1}` place in a table.
+- `BASE`: the published 2027 fixture list: the leagues, the senior championships, and Under 20
+  and Minor (added 22 December 2026 from munster.gaa.ie/fixtures/under-20/ and /minor/, venues
+  still to be fixed). Later rounds use placeholders: `{w:'id'}` winner of a game,
+  `{grp:'Group A'}` group winners, `{pos:1}` place in a table, `{grp:'Phase 1',pos:2}` place in a group.
+  `groupOf()` puts "Round 2" in the round robin and "Phase 1 Round 2" in Phase 1.
+- `COMPS`: each competition's name (as munster.gaa.ie spells it), groups, notes, and `short`, the
+  owner's abbreviation on its button: SHL (Munster Hurling League), SFL (McGrath Cup), MSHC, MSFC,
+  U20H, U20F, MH, MF. Choices: All/Hurling/Football, then a competition; the full name of the
+  chosen one shows underneath, and Tables then lists its knockout games too.
 - Each time it opens it reads the munster.gaa.ie events feed
   (`/wp-json/tribe/events/v1/events`), and `build()` merges new dates, times, venues
   and results into `BASE`. Other games in the feed (club games etc.) are added as extras.
+  Feed titles name no round except Quarter-Final, Semi-Final, B Final and Final, so a game whose
+  teams weren't known when the list was made goes to the nearest-dated game it could be
+  (names like "Round Robin 1st placed team" count as not known yet).
 - `MANUAL`: results typed in by hand, for games munster.gaa.ie never posts a result for.
 - `TV` and `CHANNELS`: broadcaster logos by fixture id (logos in `fixtures/tv/`).
 - Tables: 2 points for a win, 1 for a draw. When exactly two teams are level on points,
@@ -143,7 +153,6 @@ no build step. All work offline (service worker) and install to a phone's home s
 
 ## Waiting on the owner
 
-- Under-20 and Minor fixtures and tables, when published.
 - Championship broadcasters.
 - Confirming the head-to-head tie-break rule.
 - Schools app: school names spelled two ways (list sent to the owner) and competition names.
