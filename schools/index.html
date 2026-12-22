@@ -50,7 +50,8 @@ button:hover,.btn:hover{filter:brightness(1.1)}
 button:focus-visible,.btn:focus-visible,input:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
 svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
-.top{padding-top:env(safe-area-inset-top);background:#fff;color:var(--blue);border-bottom:4px solid var(--lamp);box-shadow:0 2px 12px #0003}
+.top{position:sticky;top:0;z-index:8;padding-top:env(safe-area-inset-top);background:#fff;color:var(--blue);border-bottom:4px solid var(--lamp);box-shadow:0 2px 12px #0003} /* stays at the top while the page scrolls */
+@media(max-height:500px){.top{position:static}} /* a phone on its side: let it scroll away, to leave room for the games */
 .top .wrap{display:flex;align-items:center;gap:12px;min-height:72px;padding-top:6px;padding-bottom:6px}
 .top .ttl{flex:1}
 .top .sub{margin:2px 0 0;font-size:13px;color:#3d6386}

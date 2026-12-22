@@ -1,6 +1,6 @@
 // Keeps the Schools app working with no signal. Change VERSION whenever you upload new files.
 // Its stores are named "sc-…" so they never clash with the other apps'.
-const VERSION = 'sc-v4';
+const VERSION = 'sc-v5';
 const FILES = [
   './', 'manifest.webmanifest', 'data.json', '../fixtures/crest.png',
   '../fonts/barlow-400.woff2', '../fonts/barlow-600.woff2',

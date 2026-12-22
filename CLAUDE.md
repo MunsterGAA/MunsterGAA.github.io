@@ -28,8 +28,8 @@ no build step. All work offline (service worker) and install to a phone's home s
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v23 → v24 …), `fixtures/sw.js` (fx-v40 → fx-v41 …) and/or
-   `schools/sw.js` (sc-v4 → sc-v5 …) for whichever app changed, so phones pick up the new files.
+1. Change `VERSION` in `sw.js` (v23 → v24 …), `fixtures/sw.js` (fx-v41 → fx-v42 …) and/or
+   `schools/sw.js` (sc-v5 → sc-v6 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
 2. Commit on the working branch, fast-forward `main` to it, push `main`.
@@ -149,6 +149,8 @@ no build step. All work offline (service worker) and install to a phone's home s
   comment at the top of each page and the footer of both apps. Keep it in all of them.
 - Icons and start-up screens (`icons/`, `icons/startup/` for iPhones) are the crest on
   Munster blue (#08538c). The owner doesn't want white behind the crest anywhere.
+- The white header (crest, title, button and gold line) stays at the top while the page scrolls in
+  the Fixtures and Schools apps (`position:sticky`), except on a phone turned on its side.
 - Double-tap zoom is off in both apps (`touch-action: manipulation`), so the five crest taps
   and quick scoring work on iPhones. Pinch zoom still works: keep it that way.
 - Visitor counts: GoatCounter (`munstergaa`), no cookies. Paths `/score-tracker`, `/fixtures` and `/schools`.
