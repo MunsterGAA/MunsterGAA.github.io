@@ -160,7 +160,9 @@ try { tables = await readTables(uuids); } catch (e) { console.warn(e.message + '
 const data = { links, tables, fixtures: dedupe(fixtures), results: dedupe(results) };
 if (data.fixtures.length + data.results.length < 50) throw new Error('Too few games read: munstergaapps.ie may have changed. Last copy kept.');
 
+// at: when a game last changed. checked: when munstergaapps.ie was last read (the app shows this).
+const now = new Date().toISOString();
 const same = old && JSON.stringify({ links: old.links, tables: old.tables, fixtures: old.fixtures, results: old.results }) === JSON.stringify(data);
-if (same) { console.log('No change.'); process.exit(0); }
-writeFileSync(file, JSON.stringify({ at: new Date().toISOString(), ...data }));
+writeFileSync(file, JSON.stringify({ at: same && old.at || now, checked: now, ...data }));
+if (same) { console.log('No change to the games. Time of check saved.'); process.exit(0); }
 console.log(`Saved ${data.fixtures.length} fixtures, ${data.results.length} results and ${tables.length} group tables to ${file}.`);

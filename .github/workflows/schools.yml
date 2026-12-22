@@ -3,6 +3,7 @@
 # every 30 minutes from 7am to 10pm (Irish winter time), and in full each night.
 # The copy is kept on its own branch, "schools-data", so it never gets in the way of
 # changes to the apps. The Schools app reads it from raw.githubusercontent.com.
+# Every run saves the time of the check, which the app shows as "Updated".
 name: Schools games
 on:
   schedule:
@@ -30,7 +31,7 @@ jobs:
           cp out/data.json out/before.json 2>/dev/null || true
       - name: Copy the games
         run: node schools/update.mjs out/data.json ${{ github.event.schedule == '23 2 * * *' && '--full' || '' }}
-      - name: Save the copy if anything changed
+      - name: Save the copy
         run: |
           cd out
           if [ -f before.json ] && cmp -s data.json before.json; then echo "Nothing changed."; exit 0; fi

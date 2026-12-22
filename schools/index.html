@@ -488,9 +488,11 @@ function drawTables(){
  if(html&&!one&&!school)html='<p class="hint">Pick Hurling or Football, an age and a grade above to see one competition.</p>'+html;
  setHTML($('list'),html||`<div class="empty">${!data?'Getting the games…':'No group tables for this choice. Some competitions are knockout only.'}</div>`);
 }
+// When munstergaapps.ie was last checked (older copies have only at: when a game last changed)
+const seen=d=>d?.checked||d?.at||'';
 function drawStatus(state){
  const s=$('status'),txt=$('stext');s.classList.toggle('err',state==='err');s.classList.toggle('spin',state==='busy');
- const at=data?.at?new Date(data.at):null;
+ const at=seen(data)?new Date(seen(data)):null;
  const when=at?(ymd(at)===ymd(new Date())?at.toLocaleTimeString('en-IE',{hour:'2-digit',minute:'2-digit'}):fmtShort(ymd(at))):'';
  txt.innerHTML=state==='busy'?'<small>Checking</small><span>…</span>':state==='err'?'<small>No signal</small>'+(at?'<span>Saved '+esc(when)+'</span>':''):(at?'<small>Updated</small><span>'+esc(when)+'</span>':'');
  const full=state==='busy'?'Checking for updates':state==='err'?'No signal. Showing games saved '+when:at?'Updated '+when:'';
@@ -554,7 +556,7 @@ async function update(){
  let got=null;
  for(const u of DATA){const j=await fetchT(u);if(j&&Array.isArray(j.results)&&Array.isArray(j.fixtures)){got=j;break}}
  if(!got){drawStatus('err');return}
- if(!data||!data.at||got.at>=data.at){data=got;store.set('data',data);build();draw()}
+ if(!seen(data)||seen(got)>=seen(data)){data=got;store.set('data',data);build();draw()}
  drawStatus('ok');
 }
 build();draw();drawStatus(data?'ok':'busy');update();

@@ -28,8 +28,8 @@ no build step. All work offline (service worker) and install to a phone's home s
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v23 → v24 …), `fixtures/sw.js` (fx-v41 → fx-v42 …) and/or
-   `schools/sw.js` (sc-v5 → sc-v6 …) for whichever app changed, so phones pick up the new files.
+1. Change `VERSION` in `sw.js` (v24 → v25 …), `fixtures/sw.js` (fx-v42 → fx-v43 …) and/or
+   `schools/sw.js` (sc-v6 → sc-v7 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
 2. Commit on the working branch, fast-forward `main` to it, push `main`.
@@ -98,6 +98,9 @@ no build step. All work offline (service worker) and install to a phone's home s
   rules (head-to-head points, difference, scores, goals for, fewest goals against; then overall
   difference, then scores), using the head-to-head games only when all of them are known.
 - A result with no score entered (0-0 v 0-0) shows "No score entered", often a walkover.
+- "Updated" shows when munstergaapps.ie was last checked (`checked` in `data.json`, saved on every
+  run), like the Fixtures app; `at` is when a game last changed. GitHub runs the job about hourly
+  when it's busy, not every 30 minutes.
 
 ## Score Tracker (`index.html`)
 
