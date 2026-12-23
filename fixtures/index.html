@@ -469,25 +469,24 @@ function build(){
  const extra=[];
  for(const raw of (feed?.events||[])){
   const ev=parseEvent(raw);
-  if(!ev.date)continue;
+  if(!ev.date||!ev.title)continue; // an event with no title can't be placed (and has no name to show)
   let f=null;
+  // a final, semi-final or quarter-final named in the title only matches that round;
+  // otherwise the final is left out (two teams can meet in a group and again in the final)
+  const rnd=/\bB Final\b/i.test(ev.title)?'B Final':/Semi/i.test(ev.title)?'Semi-final':/Quarter/i.test(ev.title)?'Quarter-final':/\bFinal\b/i.test(ev.title)?'Final':'';
+  // the nearest in date, where more than one game could be this one (e.g. Phase 2 games with a Phase 1 team still to be decided)
+  const near=list=>list.sort((a,b)=>Math.abs(toDate(a.date)-toDate(ev.date))-Math.abs(toDate(b.date)-toDate(ev.date)))[0];
   if(ev.comp&&ev.teams){
    const want=ev.teams.map(norm).sort().join('|');
-   // a final, semi-final or quarter-final named in the title only matches that round;
-   // otherwise the final is left out (two teams can meet in a group and again in the final)
-   const rnd=/\bB Final\b/i.test(ev.title)?'B Final':/Semi/i.test(ev.title)?'Semi-final':/Quarter/i.test(ev.title)?'Quarter-final':/\bFinal\b/i.test(ev.title)?'Final':'';
    const pool=FX.filter(x=>x.comp===ev.comp&&!x.matched&&(rnd?x.round===rnd:x.round!=='Final'&&x.round!=='B Final'));
-   // the nearest in date, where more than one game could be this one (e.g. Phase 2 games with a Phase 1 team still to be decided)
-   const near=list=>list.sort((a,b)=>Math.abs(toDate(a.date)-toDate(ev.date))-Math.abs(toDate(b.date)-toDate(ev.date)))[0];
    f=near(pool.filter(x=>[name(x.home),name(x.away)].map(norm).sort().join('|')===want));
    if(!f){ // a game whose teams were not known when the list was made (the final too, if the title doesn't say so)
     const ko=rnd?pool:FX.filter(x=>x.comp===ev.comp&&!x.matched);
     f=near(ko.filter(x=>(typeof x.home==='object'||typeof x.away==='object')&&
       ev.teams.every(t=>[x.home,x.away].some(s=>could(s,t,x.comp)))));
    }
-  }else if(ev.comp&&/Final/i.test(ev.title)&&!/Semi|Quarter/i.test(ev.title)){
-   const r=/\bB Final\b/i.test(ev.title)?'B Final':'Final';
-   f=FX.find(x=>x.comp===ev.comp&&x.round===r&&!x.matched);
+  }else if(ev.comp&&rnd){ // only the round is named, e.g. "– Semi-Final": the nearest unmatched game of that round
+   f=near(FX.filter(x=>x.comp===ev.comp&&x.round===rnd&&!x.matched));
   }
   if(f){
    const was=f.date;
@@ -531,7 +530,7 @@ function build(){
    f.score={h:swap?L.as:L.hs,a:swap?L.hs:L.as};f.winner=null;f.staff=true;
   }
  }
- for(const f of FX){f.sport=f.sport||COMPS[f.comp].sport;f.compName=f.compName||COMPS[f.comp].name;if(!f.url&&f.comp)f.url=COMPS[f.comp].page}
+ for(const f of FX){f.sport=f.sport||COMPS[f.comp]?.sport||'Other';f.compName=f.compName||COMPS[f.comp]?.name||'';if(!f.url&&f.comp)f.url=COMPS[f.comp].page}
  // resolve placeholders from results
  for(let pass=0;pass<3;pass++)for(const f of FX){f.home=resolve(f.home,f.comp);f.away=resolve(f.away,f.comp)}
 }
@@ -544,7 +543,7 @@ function resolve(s,comp){
  return s;
 }
 // a name or placeholder munster.gaa.ie may use before a team is known, e.g. "Round Robin 1st placed team"
-const vague=t=>/placed|place team|winner|runner|qualifier|\bTBC\b|to be confirmed|\bgroup [a-d]\b|\bphase \d/i.test(t);
+const vague=t=>/placed|place team|winner|runner|qualifier|\bTBC\b|to be confirmed|\bgroup [a-d]\b|\bphase \d|\sor\s/i.test(t); // "Clare or Waterford": one of two, not known yet
 function winnerOf(f){
  if(!f.score)return null;
  const h=total(f.score.h),a=total(f.score.a);
@@ -871,10 +870,11 @@ async function pollLive(first){
 
 async function update(){
  drawStatus('busy');
- try{feed=await fetchFeed();store.set('feed',feed);build();draw();drawStatus('ok')}
+ try{const got=await fetchFeed(),old=feed;feed=got;try{build()}catch(e){feed=old;build();throw e}store.set('feed',feed);draw();drawStatus('ok')}
  catch(e){drawStatus('err')}
 }
-build();draw();drawStatus(feed?'ok':'busy');update().then(()=>pollLive(true));
+try{build()}catch(e){feed=null;build()} // a saved copy that can't be read is dropped, so the app still opens
+draw();drawStatus(feed?'ok':'busy');update().then(()=>pollLive(true));
 // move live minutes on every half minute
 setInterval(()=>{if(!document.hidden&&liveRows().length)draw()},30e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!feed||Date.now()-feed.at>15*60e3)update();pollLive(true)}});
