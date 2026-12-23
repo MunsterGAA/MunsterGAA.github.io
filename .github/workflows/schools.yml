@@ -1,6 +1,6 @@
 # © 2026 Munster GAA. All rights reserved.
 # Copies the post-primary schools games from munstergaapps.ie for the Schools app:
-# every 30 minutes from 7am to 10pm (Irish winter time), and in full each night.
+# every 30 minutes from 7am to 10pm (Irish winter time), and in full each night (and when started by hand).
 # The copy is kept on its own branch, "schools-data", so it never gets in the way of
 # changes to the apps. The Schools app reads it from raw.githubusercontent.com.
 # Every run saves the time of the check, which the app shows as "Updated".
@@ -30,7 +30,7 @@ jobs:
           if git fetch --depth=1 origin schools-data; then git show FETCH_HEAD:data.json > out/data.json || rm -f out/data.json; fi
           cp out/data.json out/before.json 2>/dev/null || true
       - name: Copy the games
-        run: node schools/update.mjs out/data.json ${{ github.event.schedule == '23 2 * * *' && '--full' || '' }}
+        run: node schools/update.mjs out/data.json ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '23 2 * * *') && '--full' || '' }}
       - name: Save the copy
         run: |
           cd out

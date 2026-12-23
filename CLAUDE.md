@@ -30,7 +30,7 @@ The Fixtures app opens its saved copy if the network hasn't answered in 4 second
 ## Going live
 
 1. Change `VERSION` in `sw.js` (v25 → v26 …), `fixtures/sw.js` (fx-v49 → fx-v50 …) and/or
-   `schools/sw.js` (sc-v7 → sc-v8 …) for whichever app changed, so phones pick up the new files.
+   `schools/sw.js` (sc-v8 → sc-v9 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
 2. Commit on the working branch, fast-forward `main` to it, push `main`.
@@ -82,7 +82,7 @@ The Fixtures app opens its saved copy if the network hasn't answered in 4 second
   `/fixtures-results/`, and writes `data.json`. Only games whose link has `/school/` are kept
   (the feeds also carry inter-county and club games).
 - The GitHub job `.github/workflows/schools.yml` runs it every 30 minutes (7am–10pm UTC) and in
-  full at night, and force-pushes the copy as a one-commit `schools-data` branch, so `main` never
+  full at night and when started by hand (Actions tab, "Run workflow"), and force-pushes the copy as a one-commit `schools-data` branch, so `main` never
   gets bot commits. The app reads it from raw.githubusercontent.com (which allows other sites),
   and falls back to `schools/data.json`, a spare copy shipped with the app.
   A failed run emails the owner. The job retries each page for about two minutes first, since
@@ -98,11 +98,18 @@ The Fixtures app opens its saved copy if the network hasn't answered in 4 second
 - Choices: Fixtures/Results/Tables, then All/Hurling/Football, age, and grade (once code and age
   are picked). "My school" shows one school's games, including later rounds it could reach
   (placeholders such as "A/B?" mean one of those schools).
-- munstergaapps.ie's lists of results miss some games (e.g. 8 of the 24 Harty Cup group games in
-  2026/27) but its tables include them, so tables come from its Tables tab (this season only).
-  Its own order ignores the PPS tie-break, so the app re-orders level schools by the Munster PPS
-  rules (head-to-head points, difference, scores, goals for, fewest goals against; then overall
-  difference, then scores), using the head-to-head games only when all of them are known.
+- munstergaapps.ie lists all the games of one competition and round on a day in one block, a row
+  each: `parse()` reads every row (until 23 Dec 2026 it read only the first, so games were missing).
+  Two later-round games that both read "Winner of Quarter Final v Winner of Quarter Final" on one
+  day are kept apart (numbered), in the job and in the app.
+- A page with dates but no games stops the job (the site's layout has changed), keeping the last copy.
+- Tables come from its Tables tab (this season only). Its own order ignores the PPS tie-break, so
+  the app re-orders level schools by the Munster PPS rules (head-to-head points, difference, scores,
+  goals for, fewest goals against; then overall difference, then scores), using the head-to-head
+  games only when all of them are known. Schools are ranked by the games among all those level;
+  only schools still level after that are compared again among themselves.
+- With no signal the service worker marks its stored copy of `data.json` (`x-offline`), so the app
+  shows "No signal" over the saved games.
 - A result with no score entered (0-0 v 0-0) shows "No score entered", often a walkover.
 - "Updated" shows when munstergaapps.ie was last checked (`checked` in `data.json`, saved on every
   run), like the Fixtures app; `at` is when a game last changed. GitHub runs the job about hourly

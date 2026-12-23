@@ -303,7 +303,8 @@ const scoreTxt=s=>s[0]+'-'+s[1];
 const seasonOf=d=>{const y=+d.slice(0,4),m=+d.slice(5,7),s=m>=8?y:y-1;return s+'/'+String(s+1).slice(2)};
 const fold=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function fetchT(url,ms=15e3){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
- return fetch(url,{signal:c.signal,cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null).finally(()=>clearTimeout(t))}
+ // a copy marked x-offline came from the phone's store: there is no signal
+ return fetch(url,{signal:c.signal,cache:'no-cache'}).then(r=>r.ok?r.json().then(j=>{if(j&&r.headers.get('x-offline'))Object.defineProperty(j,'off',{value:true});return j}):null).catch(()=>null).finally(()=>clearTimeout(t))}
 function setHTML(el,h){if(el._h!==h){el._h=h;el.innerHTML=h}}
 function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2600)}
 const ICON={
@@ -332,7 +333,11 @@ function build(){
  G=[];if(!data)return;
  const links=data.links||[],seen=new Set();
  for(const [list,res] of [[data.results,true],[data.fixtures,false]])for(const g of list||[]){
-  const id=[g.d,g.c,g.h,g.a].join('|');if(seen.has(id))continue;seen.add(id);
+  let id=[g.d,g.c,g.h,g.a].join('|');
+  if(seen.has(id)){ // a game listed twice is shown once, but two semi-finals can both read "Winner of Quarter Final v Winner of Quarter Final"
+   if(!/^winner of/i.test(g.h)||!/^winner of/i.test(g.a))continue;
+   let n=2;while(seen.has(id+'|'+n))n++;id+='|'+n}
+  seen.add(id);
   G.push({id,date:g.d,time:g.t||'',comp:g.c,round:g.r||'',group:g.g||'',ko:!!g.ko,home:side(g.h),away:side(g.a),venue:g.v||'',
    url:Number.isInteger(g.u)&&links[g.u]?SITE+links[g.u]:'',res,ns:res&&!!g.ns,
    score:res&&Array.isArray(g.hs)&&Array.isArray(g.as)?{h:g.hs,a:g.as}:null,season:seasonOf(g.d)});
@@ -385,19 +390,20 @@ function ordered(rows,k){
    a[0]+=hs>as?2:hs===as?1:0;b[0]+=as>hs?2:hs===as?1:0;a[1]+=hs-as;b[1]+=as-hs;a[2]+=hs;b[2]+=as;
    a[3]+=f.score.h[0];b[3]+=f.score.a[0];a[4]-=f.score.a[0];b[4]-=f.score.h[0]}
   return s};
- const overall=T=>[...T].sort((a,b)=>by.get(b).diff-by.get(a).diff||by.get(b).f-by.get(a).f||by.get(a).at-by.get(b).at)[0];
- function best(T){ // the top school among those level on points
-  if(T.length===1)return T[0];
-  if(new Set(among(T).map(f=>[f.home.n,f.away.n].sort().join('|'))).size<T.length*(T.length-1)/2)return overall(T);
+ const overall=(a,b)=>by.get(b).diff-by.get(a).diff||by.get(b).f-by.get(a).f||by.get(a).at-by.get(b).at;
+ function rank(T){ // schools level on points, in order: by the games between them, then (still level) the same again among those
+  if(T.length<2)return T;
+  if(new Set(among(T).map(f=>[f.home.n,f.away.n].sort().join('|'))).size<T.length*(T.length-1)/2)return [...T].sort(overall);
   const s=h2h(T),cmp=(a,b)=>{for(let i=0;i<5;i++){const d=s.get(b)[i]-s.get(a)[i];if(d)return d}return 0};
-  const sorted=[...T].sort(cmp),top=sorted.filter(t=>!cmp(t,sorted[0]));
-  return top.length<T.length?best(top):overall(T);
+  const sorted=[...T].sort(cmp),out=[];
+  for(let i=0;i<sorted.length;){let j=i+1;while(j<sorted.length&&!cmp(sorted[i],sorted[j]))j++;
+   const lv=sorted.slice(i,j);out.push(...(lv.length===T.length?[...lv].sort(overall):rank(lv)));i=j}
+  return out;
  }
  const out=[],byPts=[...rows].sort((a,b)=>b.pts-a.pts);
  for(let i=0;i<byPts.length;){
   let j=i;while(j<byPts.length&&byPts[j].pts===byPts[i].pts)j++;
-  let level=byPts.slice(i,j).map(r=>r.team);
-  while(level.length){const b=best(level);out.push(by.get(b));level=level.filter(t=>t!==b)}
+  out.push(...rank(byPts.slice(i,j).map(r=>r.team)).map(t=>by.get(t)));
   i=j;
  }
  return out;
@@ -557,7 +563,7 @@ async function update(){
  for(const u of DATA){const j=await fetchT(u);if(j&&Array.isArray(j.results)&&Array.isArray(j.fixtures)){got=j;break}}
  if(!got){drawStatus('err');return}
  if(!seen(data)||seen(got)>=seen(data)){data=got;store.set('data',data);build();draw()}
- drawStatus('ok');
+ drawStatus(got.off?'err':'ok');
 }
 build();draw();drawStatus(data?'ok':'busy');update();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!update.at||Date.now()-update.at>5*60e3)){update.at=Date.now();update()}});

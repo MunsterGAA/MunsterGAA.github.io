@@ -55,7 +55,7 @@ function parse(html, results) {
   let m;
   while ((m = re.exec(html))) {
     if (m[1] !== undefined) { date = isoDate(m[1]); continue; }
-    const b = m[2], get = p => { const x = p.exec(b); return x ? text(x[1]) : ''; };
+    const b = m[2], get = (p, s = b) => { const x = p.exec(s); return x ? text(x[1]) : ''; };
     const link = (/competition-name[^>]*>\s*<a href="([^"]*)"/.exec(b) || [])[1] || '';
     const [, code, level, , slug] = link.split('/').filter(Boolean).concat(['', '', '', '', '']);
     if (level !== 'school' || !date) continue; // inter-county and club games are in the Fixtures app
@@ -63,18 +63,21 @@ function parse(html, results) {
     const [base, ...rest] = title.split(' - ');
     const k = compKey(code, slug, base);
     if (!k) { console.warn('Unknown competition, left out:', title, link); continue; }
-    const g = { d: date, t: get(/class="time[^"]*"[^>]*>([\s\S]*?)<\/div>/), c: k,
-      r: tidyRound(rest.join(' - ')), h: get(/home_team[^>]*>([\s\S]*?)<\/div>/), a: get(/away_team[^>]*>([\s\S]*?)<\/div>/),
-      v: get(/more_info[^>]*>([\s\S]*?)<\/div>/).replace(/^Venue:\s*/i, '').replace(/^TBC$/i, ''), u: link };
-    const grp = /\bGroup\s*(\d+)/i.exec(base); if (grp) g.g = 'Group ' + grp[1];
-    if (/\bKO\b/.test(base) || /final|semi|quarter|prelim/i.test(g.r)) g.ko = 1;
-    if (!/^\d{1,2}:\d{2}$/.test(g.t)) delete g.t; else g.t = g.t.padStart(5, '0');
-    if (!g.v) delete g.v; if (!g.r) delete g.r;
-    if (results) {
-      const hs = score(get(/home_score[^>]*>([\s\S]*?)<\/div>/)), as = score(get(/away_score[^>]*>([\s\S]*?)<\/div>/));
-      if (hs && as && (hs[0] + hs[1] + as[0] + as[1] > 0)) { g.hs = hs; g.as = as; } else g.ns = 1; // no score entered (often a walkover)
+    // one block holds every game of that competition and round on the day, one row each (with its venue after it)
+    for (const row of b.split(/(?=<div class="[^"]*\bcomp_details\b)/).slice(1)) {
+      const g = { d: date, t: get(/class="time[^"]*"[^>]*>([\s\S]*?)<\/div>/, row), c: k,
+        r: tidyRound(rest.join(' - ')), h: get(/home_team[^>]*>([\s\S]*?)<\/div>/, row), a: get(/away_team[^>]*>([\s\S]*?)<\/div>/, row),
+        v: get(/more_info[^>]*>([\s\S]*?)<\/div>/, row).replace(/^Venue:\s*/i, '').replace(/^TBC$/i, ''), u: link };
+      const grp = /\bGroup\s*(\d+)/i.exec(base); if (grp) g.g = 'Group ' + grp[1];
+      if (/\bKO\b/.test(base) || /final|semi|quarter|prelim/i.test(g.r)) g.ko = 1;
+      if (!/^\d{1,2}:\d{2}$/.test(g.t)) delete g.t; else g.t = g.t.padStart(5, '0');
+      if (!g.v) delete g.v; if (!g.r) delete g.r;
+      if (results) {
+        const hs = score(get(/home_score[^>]*>([\s\S]*?)<\/div>/, row)), as = score(get(/away_score[^>]*>([\s\S]*?)<\/div>/, row));
+        if (hs && as && (hs[0] + hs[1] + as[0] + as[1] > 0)) { g.hs = hs; g.as = as; } else g.ns = 1; // no score entered (often a walkover)
+      }
+      out.push(g);
     }
-    out.push(g);
   }
   return out;
 }
@@ -101,6 +104,8 @@ async function read(feed, stopBefore) {
     const j = await page(feed, n), gs = parse(j.html || '', feed === 'results');
     games.push(...gs);
     const dates = [...(j.html || '').matchAll(/fix_res_date[^>]*>([^<]*)</g)].map(x => isoDate(x[1])).filter(Boolean).sort();
+    // dates but no games: the site's layout has changed, so stop rather than save a copy with games missing
+    if (dates.length && !/class="[^"]*\bhome_team/.test(j.html)) throw new Error(`${feed} page ${n}: no games found. munstergaapps.ie may have changed. Last copy kept.`);
     if (!j.hasMore || !dates.length) break;
     if (stopBefore && dates[0] < stopBefore) break;
   }
@@ -148,7 +153,11 @@ if (!full) { // keep older results from the last copy (the oldest day read may b
   const from = results.reduce((m, g) => g.d < m ? g.d : m, '9999');
   results = results.filter(g => g.d > from).concat((old.results || []).filter(g => g.d <= from));
 }
-const dedupe = list => [...new Map(list.map(g => [key(g), g])).values()].sort(sortG);
+// a game listed twice is kept once; but two later-round games on one day can both read "Winner of Quarter Final v
+// Winner of Quarter Final", so those are numbered (the app does the same)
+const open = g => /^winner of/i.test(g.h) && /^winner of/i.test(g.a);
+const dedupe = list => { const n = new Map();
+  return [...new Map(list.map(g => { let k = key(g); if (open(g)) { const i = (n.get(k) || 0) + 1; n.set(k, i); k += '|' + i; } return [k, g]; })).values()].sort(sortG); };
 // Links to each competition's page on munstergaapps.ie are stored once, and games point to them by number
 const oldLinks = old?.links || [];
 for (const g of results) if (typeof g.u === 'number') g.u = oldLinks[g.u] || '';
