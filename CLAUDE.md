@@ -10,7 +10,7 @@ no passwords, no personal details.
 
 Three official Munster GAA web apps on GitHub Pages, each a single HTML file with
 no build step. All work offline (service worker) and install to a phone's home screen.
-The Fixtures app opens its saved copy if the network hasn't answered in 4 seconds (a packed ground).
+Each app opens its saved copy if the network hasn't answered in 4 seconds (a packed ground).
 
 - **Score Tracker**: `index.html`, at https://munstergaa.github.io/index.html
 - **Fixtures app**: `fixtures/index.html`, at https://munstergaa.github.io/fixtures/
@@ -29,7 +29,7 @@ The Fixtures app opens its saved copy if the network hasn't answered in 4 second
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v25 → v26 …), `fixtures/sw.js` (fx-v49 → fx-v50 …) and/or
+1. Change `VERSION` in `sw.js` (v26 → v27 …), `fixtures/sw.js` (fx-v49 → fx-v50 …) and/or
    `schools/sw.js` (sc-v8 → sc-v9 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
@@ -119,6 +119,10 @@ The Fixtures app opens its saved copy if the network hasn't answered in 4 second
 
 - Up to four matches per phone: the one on screen is saved under `gaa-scoreboard-v1`,
   the others under `gaa-scoreboard-others` (localStorage). A strip at the top switches.
+  Two copies of the app can be open on one phone (the installed app and a tab opened by Keep
+  score): each reads the other's saves back (`resync()`), so neither writes over the other's matches.
+- A clock button ignores a tap within 0.7 seconds of the last one, so a double tap can't skip a
+  phase (e.g. Start 2nd half straight to Full time).
 - Clock, goals and points, wides, frees, 65s/45s, penalties, cards, players, match log,
   photo with the score added, and sharing to X and WhatsApp.
 - Photo with the score: a top banner with the match name, and a bottom banner with the crest,
@@ -127,7 +131,8 @@ The Fixtures app opens its saved copy if the network hasn't answered in 4 second
 - Tapping a team's score lists its goals and points so one can be removed (disallowed scores).
 - Go live (only for a match opened with Keep score): staff sign in once per phone. The
   app warns if the match isn't on today, keeps the screen on, and sends the score on
-  every change and every minute while a half is in play.
+  every change and every minute while a half is in play. Sign out is hidden while any match on
+  the phone is live, since signing out stops them all.
 
 ## Live scores (Firebase)
 

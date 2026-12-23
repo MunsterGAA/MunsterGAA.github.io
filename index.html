@@ -37,7 +37,8 @@ if(/SamsungBrowser/.test(navigator.userAgent))document.querySelector('link[rel=m
 @font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(fonts/barlow-600.woff2) format("woff2")}
 @font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-600.woff2) format("woff2")}
 @font-face{font-family:"Barlow Condensed";font-weight:800;font-display:swap;src:url(fonts/barlow-condensed-800.woff2) format("woff2")}
-:root{color-scheme:light dark;--blue:#08538c;--bg1:light-dark(#0a5c9a,#062b4a);--bg2:light-dark(#063f6b,#03182b);--board:#05233d;--panel:#0b365c;--btn:#134a76;--btn2:#0f3f66;--line:#1d4b73;--ink:#fff;--muted:#cfe0f0;--dim:#a9c3dc;--lamp:#f7c83c;--navy:#05233d}
+:root{color-scheme:light dark;--blue:#08538c;--bg1:#0a5c9a;--bg2:#063f6b;--board:#05233d;--panel:#0b365c;--btn:#134a76;--btn2:#0f3f66;--line:#1d4b73;--ink:#fff;--muted:#cfe0f0;--dim:#a9c3dc;--lamp:#f7c83c;--navy:#05233d}
+@supports (color:light-dark(#000,#fff)){:root{--bg1:light-dark(#0a5c9a,#062b4a);--bg2:light-dark(#063f6b,#03182b)}} /* older phones get the light colours */
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;touch-action:manipulation} /* no double-tap zoom on iPhone (pinch zoom still works) */
 [hidden]{display:none!important}
@@ -517,7 +518,21 @@ function load(saved){
 // other matches kept on this phone (scored from one phone at the same time); S is the one on screen
 const OKEY='gaa-scoreboard-others';
 let OTHERS=[];
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(OKEY,JSON.stringify(OTHERS))}catch(e){}}
+let quiet=false; // true while redrawing matches read back from another copy of the app: nothing to save
+function save(){if(quiet)return;try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(OKEY,JSON.stringify(OTHERS))}catch(e){}}
+// Two copies of the app can be open on one phone (the installed app and a browser tab opened by Keep score).
+// When the other one saves, read its matches back, so this copy never writes over them with an older list.
+function resync(){
+  let s,o;try{s=localStorage.getItem(KEY);o=localStorage.getItem(OKEY)}catch(e){return}
+  if(!S||(s===JSON.stringify(S)&&o===JSON.stringify(OTHERS)))return; // nothing new
+  let all;try{all=[JSON.parse(s),...(JSON.parse(o)||[])].filter(m=>m&&m.teams).map(migrate)}catch(e){return}
+  if(!all.length)return;
+  S=all.find(m=>m.id===S.id)||all[0];OTHERS=all.filter(m=>m!==S);
+  quiet=true;try{redrawAll()}finally{quiet=false}
+}
+addEventListener('storage',e=>{if(e.key===KEY||e.key===OKEY||e.key===null){clearTimeout(resync.t);resync.t=setTimeout(resync,100)}});
+addEventListener('pageshow',e=>{if(e.persisted)resync()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)resync()});
 // run fn with another match as S (tally, minuteNow and nm all read S)
 function withS(M,fn){const keep=S;S=M;try{return fn()}finally{S=keep}}
 
@@ -559,7 +574,7 @@ function clockAct(a){
 /* ---------- adjust clock / undo phase ---------- */
 const UNDO_TXT=['','Undo throw-in','Undo half-time','Undo start of 2nd half','Undo full time'];
 const UNDO_NOTE=['','Goes back to before throw-in.','The 1st half clock carries on as if half-time was never pressed.','Goes back to half-time.','The 2nd half clock carries on as if full time was never pressed.'];
-let adjMs=0;
+let adjMs=0,adjAt=0; // adjAt: when the time shown in the dialog was read (or typed)
 function showAdj(){const s=Math.max(0,Math.floor(adjMs/1000));$('cmin').value=String(Math.floor(s/60)).padStart(2,'0');$('csec').value=String(s%60).padStart(2,'0')}
 function readAdj(){const m=parseInt($('cmin').value,10)||0,sec=Math.min(59,parseInt($('csec').value,10)||0);adjMs=(m*60+sec)*1000}
 $('clockbtn').onclick=()=>{
@@ -567,13 +582,15 @@ $('clockbtn').onclick=()=>{
   $('cadj').hidden=!inPlay;$('csave').hidden=!inPlay;
   $('cundo').hidden=!canUndo;
   if(canUndo){$('cundobtn').textContent=UNDO_TXT[c.phase];$('cundonote').textContent=UNDO_NOTE[c.phase]}
-  if(inPlay){adjMs=Math.floor(elapsed()/1000)*1000;showAdj()}
+  if(inPlay){adjMs=Math.floor(elapsed()/1000)*1000;adjAt=Date.now();showAdj()}
   $('ccancel').textContent=inPlay?'Cancel':'Close';
   $('cdlg').showModal();
 };
 $('cdlg').addEventListener('click',e=>{const b=e.target.closest('[data-nudge]');if(!b)return;readAdj();adjMs=Math.max(0,adjMs+(+b.dataset.nudge)*1000);showAdj()});
 $('ccancel').onclick=()=>$('cdlg').close();
-$('csave').onclick=()=>{readAdj();const c=S.clock;c.acc=adjMs;if(c.run)c.since=Date.now();$('cdlg').close();render()};
+$('cmin').addEventListener('input',()=>adjAt=Date.now());$('csec').addEventListener('input',()=>adjAt=Date.now()); // a typed time counts from when it was typed
+// a running clock keeps going while the dialog is open: add that time on
+$('csave').onclick=()=>{readAdj();const c=S.clock,now=Date.now();c.acc=adjMs+(c.run?now-adjAt:0);if(c.run)c.since=now;$('cdlg').close();render()};
 $('cundobtn').onclick=()=>{
   const c=S.clock,h=c.hist.pop();if(!h)return;
   for(let i=S.log.length-1;i>=0;i--)if(S.log[i].k==='m'&&S.log[i].at===h.mark){S.log.splice(i,1);break}
@@ -685,13 +702,16 @@ function render(){
   $('xps').setAttribute('aria-disabled',!hasSc);setX('xps',sc);
   $('pcount').textContent=pTotal?`${pTotal} player${pTotal===1?'':'s'}`:'None yet';
 
-  // share
+  drawShare();
+  drawClock();save();liveSoon();drawStrip();
+}
+// share text and photo; also redrawn as each new minute starts, so they give the minute now
+function drawShare(){
   if(photo)queuePhoto();
   const msg=summary();
   $('summary').textContent=msg;
   $('xlink').href='https://x.com/intent/post?text='+encodeURIComponent(msg);
   $('walink').href='https://wa.me/?text='+encodeURIComponent(msg);
-  drawClock();save();liveSoon();drawStrip();
 }
 
 function add(t,k,src,at,min){
@@ -942,13 +962,14 @@ async function liveDel(fx){
 // keep the screen on while any match on this phone is live: a locked phone sends nothing
 let wake=null,waking=false;
 async function syncWake(){
-  const want=allMatches().some(m=>m.live)&&!document.hidden;
+  const want=allMatches().some(m=>m.live)&&!document.hidden,had=!!wake;
   try{
     if(want&&!wake&&!waking&&navigator.wakeLock){waking=true;wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}
     else if(!want&&wake){const w=wake;wake=null;await w.release()}
   }catch(e){wake=null}
   waking=false;
   if(wake&&!allMatches().some(m=>m.live))syncWake(); // switched off while the request was pending
+  else if(!!wake!==had)drawLive(); // "screen stays on" only once the phone has agreed
 }
 document.addEventListener('visibilitychange',()=>{syncWake();if(!document.hidden)for(const M of allMatches())if(M.live)liveSend(M)});
 function drawLive(){
@@ -957,10 +978,10 @@ function drawLive(){
   const lv=lvOf(S.fx),on=!!S.live,bad=on&&!!lv.err;
   bar.classList.toggle('on',on&&!bad);bar.classList.toggle('bad',bad);
   $('lsw').textContent=on?'Live':'Go live';$('lsw').setAttribute('aria-pressed',on);
-  $('lout').hidden=on||!auth;
+  $('lout').hidden=allMatches().some(m=>m.live)||!auth; // signing out would stop every live match on this phone
   const at=t=>new Date(t).toLocaleTimeString('en-IE',{hour:'2-digit',minute:'2-digit'});
   $('ltitle').textContent=on?(bad?'Live score not sent':'Live in the Fixtures app'):'Live score off';
-  $('lsub').textContent=on?(lv.err==='net'?'No signal. It sends again on the next score or within a minute.':lv.err==='denied'?'This login is not allowed to publish. Sign out and use the staff login.':lv.sent?'Score sent '+at(lv.sent)+(navigator.wakeLock?' · screen stays on':''):'Sending…')
+  $('lsub').textContent=on?(lv.err==='net'?'No signal. It sends again on the next score or within a minute.':lv.err==='denied'?'This login is not allowed to publish. Sign out and use the staff login.':lv.sent?'Score sent '+at(lv.sent)+(wake?' · screen stays on':''):'Sending…')
     :lv.err==='signin'?'Signed out. Tap Go live to sign in again.':auth?'Signed in as '+auth.email:'Tap Go live to show this score in the Fixtures app';
 }
 $('lsw').onclick=()=>{
@@ -1103,14 +1124,15 @@ function start(data){
   OTHERS.forEach((m,i)=>m.id=m.id||2+i);
   redrawAll();
   fromFixtures(readFixture());
-  setInterval(()=>{if(S.clock.run)drawClock()},500);
+  let shownMin;setInterval(()=>{if(!S.clock.run)return;drawClock();const m=minuteNow();if(m!==shownMin){shownMin=m;drawShare()}},500);
 }
 
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.k)add(+b.dataset.i,b.dataset.k);
   else if(b.dataset.sp)setPlay(+b.dataset.i,b.dataset.sp);
-  else if(b.dataset.clk)clockAct(b.dataset.clk);
+  else if(b.dataset.clk){ // a double tap lands on the next button drawn in the same place: one clock change per tap
+    const now=Date.now();if(now-(clockAct.at||0)>700){clockAct.at=now;clockAct(b.dataset.clk)}}
   else if(b.dataset.del){S.log.splice(+b.dataset.del,1);render()}
   else if(b.dataset.who)openPick(S.log[+b.dataset.who]);
   else if(b.dataset.rm!=null&&b.dataset.rmx==null)openRemove(+b.dataset.rm);
