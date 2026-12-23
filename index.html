@@ -265,7 +265,8 @@ footer a{color:var(--lamp)}
  main{padding-top:12px;gap:12px}
  h1{font-size:clamp(21px,6.4vw,26px)}
  .fxlink{flex-direction:column;gap:0;min-height:52px;padding:4px 10px;font-size:13px;line-height:1.1}
- .matchname{font-size:clamp(13px,3.9vw,15px);text-overflow:ellipsis}
+ .matchname{font-size:16px;text-overflow:ellipsis} /* 16px or more: an iPhone doesn't zoom in when it's tapped */
+ .bar select{font-size:16px} /* the half length: 16px so an iPhone doesn't zoom in */
  .top .wrap{min-height:60px}
  .logo{height:52px}
  .board{padding:10px;gap:10px;border-radius:16px}
@@ -305,7 +306,7 @@ footer a{color:var(--lamp)}
 @media(max-width:400px){
  .bar .lg{display:none}.bar .sm{display:inline}
  .bar button,.bar .btn{font-size:12.5px}
- .bar select{font-size:12.5px;padding:0}
+ .bar select{font-size:16px;padding:0}
  .goal,.point{font-size:15px}
  .stat{font-size:13px}
  .stat .lg{display:none}.stat .sm{display:inline}.grid4 .stat{gap:5px}
