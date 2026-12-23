@@ -29,7 +29,7 @@ Each app opens its saved copy if the network hasn't answered in 4 seconds (a pac
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v26 → v27 …), `fixtures/sw.js` (fx-v49 → fx-v50 …) and/or
+1. Change `VERSION` in `sw.js` (v27 → v28 …), `fixtures/sw.js` (fx-v49 → fx-v50 …) and/or
    `schools/sw.js` (sc-v8 → sc-v9 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
@@ -177,6 +177,8 @@ Each app opens its saved copy if the network hasn't answered in 4 seconds (a pac
   the Fixtures and Schools apps (`position:sticky`), except on a phone turned on its side.
 - Double-tap zoom is off in both apps (`touch-action: manipulation`), so the five crest taps
   and quick scoring work on iPhones. Pinch zoom still works: keep it that way.
+- Text boxes and menus are at least 16px on phones (the Score Tracker's match name and half length
+  were smaller): iPhones zoom in on anything smaller when it's tapped.
 - Visitor counts: GoatCounter (`munstergaa`), no cookies. Paths `/score-tracker`, `/fixtures` and `/schools`.
 - Fonts: Barlow and Barlow Condensed, SIL Open Font License.
 
