@@ -141,7 +141,9 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 .next .tv{margin-top:8px}
 .acts{display:flex;gap:6px}
 .acts{margin-top:2px}
-.acts button,.acts .btn{flex:1 1 0;gap:6px;min-height:38px;font-size:13px;line-height:1.1;padding:0 4px;background:#ffffff12;white-space:nowrap} /* icon and word side by side, on one slim line */
+.acts button,.acts .btn{flex:1 1 0;min-width:0;gap:5px;min-height:38px;font-size:12px;line-height:1.1;padding:0 3px;background:#ffffff12;white-space:nowrap} /* icon and word side by side, on one slim line */
+.acts svg.i{width:16px;height:16px}
+.tight .acts .i{display:none} /* a phone set to bigger text: words only, so they stay inside the buttons (fitActs) */
 .acts .keep,.next .keep{background:var(--lamp);color:var(--board)}
 @media(max-width:400px){.acts{flex-wrap:wrap}.acts .keep{flex-basis:100%}} /* staff phones: four buttons with words don't fit on a narrow screen */
 @media(max-width:340px){.acts .i{display:none}} /* the smallest phones: words only, so four buttons fit */
@@ -758,8 +760,16 @@ function draw(){
  $('livetab').hidden=!nLive; $('livetab').setAttribute('aria-label',nLive?nLive+' live game'+(nLive>1?'s':''):'Live');
  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
  document.querySelectorAll('#chips [data-sport]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sport===sport));
- drawComps();drawNext();drawList();
+ drawComps();drawNext();drawList();fitActs();
 }
+// Phones set to show bigger text (a font size setting) can push a word past its button's edge:
+// if any button's word doesn't fit, the icons are dropped so the words have the room.
+function fitActs(){
+ const L=$('list');L.classList.remove('tight');
+ if([...L.querySelectorAll('.acts > *')].some(x=>x.scrollWidth>x.clientWidth+1))L.classList.add('tight');
+}
+addEventListener('resize',()=>{clearTimeout(fitActs.t);fitActs.t=setTimeout(fitActs,150)});
+document.fonts?.ready.then(fitActs);
 
 /* ---------- actions ---------- */
 function shareText(f){
