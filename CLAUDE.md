@@ -60,6 +60,12 @@ Each app opens its saved copy if the network hasn't answered in 4 seconds (a pac
   A title that names only the round ("– Semi-Final") goes to that round's nearest unmatched game.
   An event with no title is skipped, and a saved feed the app can't read is dropped, so it always opens.
 - `MANUAL`: results typed in by hand, for games munster.gaa.ie never posts a result for.
+- Tickets and Directions (upcoming games only). `TICKETS`: Munster competitions and Munster club games go to
+  https://munster.gaa.ie/fixtures/munster-gaa-tickets/, All-Ireland games to https://www.gaa.ie/tickets (the
+  owner's links); ladies football and camogie get none (not sold by the GAA). munster.gaa.ie gives only a
+  ground's name, so `mapsUrl()` opens Google Maps directions by name: `GROUNDS` turns sponsored names into
+  the everyday name and town (Zimmer Biomet Páirc Chíosóg → Cusack Park, Ennis), a bare club or village
+  name gets "GAA", and "venue TBC" gets no link.
 - `TV` and `CHANNELS`: broadcaster logos by fixture id (logos in `fixtures/tv/`). A channel's `url`
   makes its logo a link: StreamSport opens https://munstergaa.streamsport.ie/ (the owner's link).
 - Tables: 2 points for a win, 1 for a draw. When exactly two teams are level on points,

@@ -134,6 +134,8 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 .info{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
 .info .ref{color:var(--dim)}
 .info .tbf{color:var(--lamp);font-weight:700}
+.info a.dir{color:inherit;text-decoration:none;padding:5px 0;margin:-5px 0} /* the ground: tap for directions */
+.info a.dir b{color:var(--lamp);font-weight:600;margin-left:6px;white-space:nowrap}
 .tv{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
 .tv img{height:16px;width:auto;display:block;border-radius:3px}
 .tv a{display:block;padding:6px 0;margin:-6px 0} /* a bigger area to tap round a linked logo */
@@ -143,6 +145,7 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 .acts button,.acts .btn{flex:1 1 0;gap:6px;min-height:38px;font-size:13px;line-height:1.1;padding:0 4px;background:#ffffff12;white-space:nowrap} /* icon and word side by side, on one slim line */
 .acts .keep,.next .keep{background:var(--lamp);color:var(--board)}
 @media(max-width:400px){.acts{flex-wrap:wrap}.acts .keep{flex-basis:100%}} /* staff phones: four buttons with words don't fit on a narrow screen */
+@media(max-width:340px){.acts .i{display:none}} /* the smallest phones: words only, so four buttons fit */
 .next .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
 .next .row .count{margin-top:0}
 .next .row .tv{margin:0} /* the countdown sits on the Live on line */
@@ -335,6 +338,28 @@ const BASE=[
 /* ---------- broadcasters ----------
    Which matches are on TV or streamed, by fixture id from BASE above, e.g. 'mcg-a1':['streamsport'].
    A match can have more than one. Leave a match out to show nothing. */
+/* ---------- tickets and directions ---------- */
+// Munster competitions: the Munster GAA tickets page; All-Ireland games: gaa.ie (the owner's links).
+// Ladies football and camogie tickets aren't sold by the GAA, so those games get no button.
+const TICKETS={munster:'https://munster.gaa.ie/fixtures/munster-gaa-tickets/',gaa:'https://www.gaa.ie/tickets'};
+function ticketsFor(f){
+ if(f.single||f.sport==='Other')return '';
+ if(f.comp)return TICKETS.munster;
+ return /All-Ireland/i.test(f.compName)?TICKETS.gaa:/Munster/i.test(f.compName)?TICKETS.munster:'';
+}
+// munster.gaa.ie gives only the ground's name, so the maps app searches for it. Sponsored names get
+// the everyday name and town, so the right place comes up; a bare club or village name gets "GAA".
+const GROUNDS=[[/Pairc Chiosog|Cusack Park/,'Cusack Park, Ennis'],[/Walsh Park/,'Walsh Park, Waterford'],[/Fraher Field/,'Fraher Field, Dungarvan'],
+ [/Semple Stadium/,'Semple Stadium, Thurles'],[/Gaelic Grounds/,'TUS Gaelic Grounds, Limerick'],[/Pairc Ui Chaoimh/,'Páirc Uí Chaoimh, Cork'],
+ [/Pairc Ui Rinn/,'Páirc Uí Rinn, Cork'],[/Pearse Stadium/,'Pearse Stadium, Galway'],[/O.Connor Park/,"O'Connor Park, Tullamore"],
+ [/Fitzgerald Stadium/,'Fitzgerald Stadium, Killarney'],[/Austin Stack Park/,'Austin Stack Park, Tralee'],[/Croke Park/,'Croke Park, Dublin']];
+function mapsUrl(v){
+ if(!v||/\bTBC\b|to be confirmed/i.test(v))return '';
+ const plainV=v.normalize('NFD').replace(/[\u0300-\u036f]/g,''),g=GROUNDS.find(([re])=>re.test(plainV));
+ let q=g?g[1]:v;
+ if(!g&&!/park|stadium|grounds?|field|complex|club|gaa|p[aá]irc|theatre|centre|hotel|arena/i.test(q))q+=' GAA';
+ return 'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(q+', Ireland');
+}
 const CHANNELS={
  streamsport:{name:'StreamSport',src:'tv/streamsport.png',h:18,url:'https://munstergaa.streamsport.ie/'}, // url: tapping the logo opens it
  gaaplus:{name:'GAA+',src:'tv/gaaplus.png',h:18},
@@ -608,7 +633,8 @@ const ICON={
  cal:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>',
  link:'<svg class="i" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
  pin:'<svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px;vertical-align:-2px"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>',
- score:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14M7 10v4M17 10v4"/></svg>'};
+ score:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14M7 10v4M17 10v4"/></svg>',
+ tix:'<svg class="i" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 0 0 4v0a2 2 0 0 1 0 4v2h18v-2a2 2 0 0 1 0-4 2 2 0 0 0 0-4V6H3Z" transform="translate(0 -1)"/><path d="M14 5v2M14 10v2M14 15v2"/></svg>'};
 const sortKey=f=>f.date+' '+(f.weekend?'99':(f.time||'98'));
 // a team belongs to the chosen county if it is the county team, or a club shown as "Ballygunner (Waterford)"
 const ofCounty=n=>!!county&&(norm(n)===norm(county)||norm(n).endsWith('('+norm(county)+')'));
@@ -632,15 +658,16 @@ function teamCell(side,f,cls,L){
 }
 const pending=f=>!f.score&&!f.single&&f.date<today();
 function card(f,onLive){
- const L=liveFor(f),pend=pending(f);
+ const L=liveFor(f),pend=pending(f),ahead=!f.score&&!pend&&!onLive&&!L,dir=ahead&&mapsUrl(f.venue),tix=ahead&&ticketsFor(f);
  const meta=`<div class="meta"><span class="comp">${esc(f.compName)}</span><span>${esc(f.round)}</span></div>`;
  const level=f.score&&total(f.score.h)===total(f.score.a);
- const where=[pend&&'<span class="tbf">Result to follow</span>',onLive&&L&&`<span class="lvtxt${L.ph===4?' ft':''}">${esc(liveTxt(L))}</span>`,level&&winnerOf(f)&&`<span>Level at the end: ${esc(winnerOf(f))} went through</span>`,f.venue&&`<span>${ICON.pin} ${esc(f.venue)}</span>`,f.ref&&`<span class="ref">Referee: ${esc(f.ref)}</span>`].filter(Boolean).join('');
+ const where=[pend&&'<span class="tbf">Result to follow</span>',onLive&&L&&`<span class="lvtxt${L.ph===4?' ft':''}">${esc(liveTxt(L))}</span>`,level&&winnerOf(f)&&`<span>Level at the end: ${esc(winnerOf(f))} went through</span>`,f.venue&&(dir?`<a class="dir" href="${esc(dir)}" target="_blank" rel="noopener">${ICON.pin} ${esc(f.venue)}<b>Directions</b></a>`:`<span>${ICON.pin} ${esc(f.venue)}</span>`),f.ref&&`<span class="ref">Referee: ${esc(f.ref)}</span>`].filter(Boolean).join('');
  const mid=pend?'<div class="mid ft">–</div>':f.score||L&&L.ph===4?'<div class="mid ft">FT</div>':L?(onLive?'<div class="mid live">LIVE</div>':'<button class="mid live" data-golive aria-label="Live now. See the score on the Live tab">LIVE</button>'):`<div class="mid">${f.weekend?'TBC':esc(f.time?fmtTime(f.time):'v')}</div>`;
  const body=f.single?`<div class="t">${esc(f.home)}</div>`:`<div class="teams">${teamCell(f.home,f,'home',onLive&&L)}${mid}${teamCell(f.away,f,'away',onLive&&L)}</div>`;
  const acts=`<div class="acts">
   <button data-act="share" data-id="${esc(f.id)}">${ICON.share}Share</button>
   ${f.score||onLive||pend?'':`<button data-act="cal" data-id="${esc(f.id)}" aria-label="Add to calendar">${ICON.cal}Calendar</button>`}
+  ${tix?`<a class="btn" href="${esc(tix)}" target="_blank" rel="noopener">${ICON.tix}Tickets</a>`:''}
   ${f.url?`<a class="btn" href="${esc(f.url)}" target="_blank" rel="noopener">${ICON.link}Details</a>`:''}
   ${staff&&!onLive&&!pend&&!f.score&&!f.single&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>`;
  return`<article class="fx${isMine(f)?' mine':''}${onLive?' lv':''}">${meta}${body}${where?`<div class="info">${where}</div>`:''}${tvLine(f)}${acts}</article>`;
