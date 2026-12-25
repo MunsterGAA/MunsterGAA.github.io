@@ -352,7 +352,6 @@ const GROUNDS=[[/Pairc Chiosog|Cusack Park/,'Cusack Park, Ennis'],[/Walsh Park/,
  [/Semple Stadium/,'Semple Stadium, Thurles'],[/Gaelic Grounds/,'TUS Gaelic Grounds, Limerick'],[/Pairc Ui Chaoimh/,'Páirc Uí Chaoimh, Cork'],
  [/Pairc Ui Rinn/,'Páirc Uí Rinn, Cork'],[/Pearse Stadium/,'Pearse Stadium, Galway'],[/O.Connor Park/,"O'Connor Park, Tullamore"],
  [/Fitzgerald Stadium/,'Fitzgerald Stadium, Killarney'],[/Austin Stack Park/,'Austin Stack Park, Tralee'],[/Croke Park/,'Croke Park, Dublin']];
-const SHOW_DIRECTIONS=true; // the ground in gold is the link
 function mapsUrl(v){
  if(!v||/\bTBC\b|to be confirmed/i.test(v))return '';
  const plainV=v.normalize('NFD').replace(/[\u0300-\u036f]/g,''),g=GROUNDS.find(([re])=>re.test(plainV));
@@ -658,7 +657,7 @@ function teamCell(side,f,cls,L){
 }
 const pending=f=>!f.score&&!f.single&&f.date<today();
 function card(f,onLive){
- const L=liveFor(f),pend=pending(f),ahead=!f.score&&!pend&&!onLive&&!L,dir=SHOW_DIRECTIONS&&ahead&&mapsUrl(f.venue),tix=ahead&&ticketsFor(f);
+ const L=liveFor(f),pend=pending(f),ahead=!f.score&&!pend&&!onLive&&!L,dir=ahead&&mapsUrl(f.venue),tix=ahead&&ticketsFor(f);
  const meta=`<div class="meta"><span class="comp">${esc(f.compName)}</span><span>${esc(f.round)}</span></div>`;
  const level=f.score&&total(f.score.h)===total(f.score.a);
  const where=[pend&&'<span class="tbf">Result to follow</span>',onLive&&L&&`<span class="lvtxt${L.ph===4?' ft':''}">${esc(liveTxt(L))}</span>`,level&&winnerOf(f)&&`<span>Level at the end: ${esc(winnerOf(f))} went through</span>`,f.venue&&(dir?`<a class="dir" href="${esc(dir)}" target="_blank" rel="noopener" aria-label="Directions to ${esc(f.venue)}">${ICON.pin} ${esc(f.venue)}</a>`:`<span>${ICON.pin} ${esc(f.venue)}</span>`),f.ref&&`<span class="ref">Referee: ${esc(f.ref)}</span>`].filter(Boolean).join('');

@@ -29,7 +29,7 @@ Each app opens its saved copy if the network hasn't answered in 4 seconds (a pac
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v27 → v28 …), `fixtures/sw.js` (fx-v50 → fx-v51 …) and/or
+1. Change `VERSION` in `sw.js` (v27 → v28 …), `fixtures/sw.js` (fx-v51 → fx-v52 …) and/or
    `schools/sw.js` (sc-v8 → sc-v9 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
@@ -65,8 +65,8 @@ Each app opens its saved copy if the network hasn't answered in 4 seconds (a pac
   owner's links); ladies football and camogie get none (not sold by the GAA). munster.gaa.ie gives only a
   ground's name, so `mapsUrl()` opens Google Maps directions by name: `GROUNDS` turns sponsored names into
   the everyday name and town (Zimmer Biomet Páirc Chíosóg → Cusack Park, Ennis), a bare club or village
-  name gets "GAA", and "venue TBC" gets no link. Directions are switched off (`SHOW_DIRECTIONS`) until the
-  owner approves the look: the ground's name in gold is the link, with no "Directions" word.
+  name gets "GAA", and "venue TBC" gets no link. The ground's name and pin in gold are the link, with no
+  "Directions" word (the owner's choice).
 - `TV` and `CHANNELS`: broadcaster logos by fixture id (logos in `fixtures/tv/`). A channel's `url`
   makes its logo a link: StreamSport opens https://munstergaa.streamsport.ie/ (the owner's link).
 - Tables: 2 points for a win, 1 for a draw. When exactly two teams are level on points,
