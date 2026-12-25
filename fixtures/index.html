@@ -352,7 +352,7 @@ const GROUNDS=[[/Pairc Chiosog|Cusack Park/,'Cusack Park, Ennis'],[/Walsh Park/,
  [/Semple Stadium/,'Semple Stadium, Thurles'],[/Gaelic Grounds/,'TUS Gaelic Grounds, Limerick'],[/Pairc Ui Chaoimh/,'Páirc Uí Chaoimh, Cork'],
  [/Pairc Ui Rinn/,'Páirc Uí Rinn, Cork'],[/Pearse Stadium/,'Pearse Stadium, Galway'],[/O.Connor Park/,"O'Connor Park, Tullamore"],
  [/Fitzgerald Stadium/,'Fitzgerald Stadium, Killarney'],[/Austin Stack Park/,'Austin Stack Park, Tralee'],[/Croke Park/,'Croke Park, Dublin']];
-const SHOW_DIRECTIONS=false; // built, but off until the owner has chosen how it looks
+const SHOW_DIRECTIONS=true; // the ground in gold is the link
 function mapsUrl(v){
  if(!v||/\bTBC\b|to be confirmed/i.test(v))return '';
  const plainV=v.normalize('NFD').replace(/[\u0300-\u036f]/g,''),g=GROUNDS.find(([re])=>re.test(plainV));
