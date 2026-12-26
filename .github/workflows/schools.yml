@@ -4,6 +4,8 @@
 # The copy is kept on its own branch, "schools-data", so it never gets in the way of
 # changes to the apps. The Schools app reads it from raw.githubusercontent.com.
 # Every run saves the time of the check, which the app shows as "Updated".
+# If munstergaapps.ie doesn't answer, the run ends quietly and keeps the last copy; only the third
+# such run in a row fails (GitHub then emails the owner). See schools/update.mjs.
 name: Schools games
 on:
   schedule:

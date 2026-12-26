@@ -94,8 +94,11 @@ Each app opens its saved copy if the network hasn't answered in 4 seconds (a pac
   full at night and when started by hand (Actions tab, "Run workflow"), and force-pushes the copy as a one-commit `schools-data` branch, so `main` never
   gets bot commits. The app reads it from raw.githubusercontent.com (which allows other sites),
   and falls back to `schools/data.json`, a spare copy shipped with the app.
-  A failed run emails the owner. The job retries each page for about two minutes first, since
-  munstergaapps.ie sometimes drops out briefly; one failed run on its own is nothing to worry about.
+  A failed run emails the owner. GitHub's machines sometimes can't reach munstergaapps.ie for a few minutes
+  while it answers everyone else (runs on 22, 25 and 26 Dec 2026 failed that way): the job retries each page for
+  about two minutes, then ends quietly with a warning, keeping the last copy and counting the miss (`missed` in
+  `data.json`). Only the third miss in a row fails the run and emails the owner. A change on the site (no
+  games found) fails at once, and so does any run started by hand.
   GitHub turns off scheduled jobs in a public repository after 60 days with no activity: if the
   app's "Updated" date goes stale, check the Actions tab and switch the job back on.
 - To run it here: `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node schools/update.mjs schools/data.json`

@@ -82,6 +82,11 @@ function parse(html, results) {
   return out;
 }
 
+// munstergaapps.ie not answering at all (no connection, a timeout, a server error), as against a change on the site.
+// GitHub's machines can't always reach it for a few minutes while it answers everyone else, so a run that can't
+// reach it ends quietly, and only the third such run in a row fails (GitHub then emails the owner).
+class Unreachable extends Error {}
+const why = e => e.cause ? `${e.message} (${e.cause.code || e.cause.message})` : e.message;
 async function page(feed, n) {
   const url = `${SITE}/fixtures-results/?ajax=1&feed_type=${feed}&page=${n}&size=50`;
   for (let i = 0; ; i++) {
@@ -93,7 +98,7 @@ async function page(feed, n) {
       return j;
     } catch (e) {
       // munstergaapps.ie sometimes drops out for a minute: wait 10s, 30s, then 60s before giving up
-      if (i >= 3) throw new Error(`${feed} page ${n}: ${e.message}`);
+      if (i >= 3) throw new Unreachable(`${feed} page ${n}: ${why(e)}`);
       await new Promise(res => setTimeout(res, [10e3, 30e3, 60e3][i]));
     }
   }
@@ -146,9 +151,20 @@ const key = g => [g.d, g.c, g.h, g.a].join('|');
 const sortG = (a, b) => (a.d + (a.t || '')).localeCompare(b.d + (b.t || '')) || a.h.localeCompare(b.h);
 const since = new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10);
 
-const fixtures = await read('fixtures');
+let fixtures, results;
+try {
+  fixtures = await read('fixtures');
+  results = await read('results', full ? null : since);
+} catch (e) {
+  // a run started by hand always reports a failure; a scheduled one only after 3 misses in a row
+  if (!(e instanceof Unreachable) || !old || process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') throw e;
+  const missed = (old.missed || 0) + 1;
+  if (missed >= 3) throw new Error(`${e.message}. munstergaapps.ie hasn't answered for ${missed} checks in a row (last good check ${old.checked}). Last copy kept.`);
+  writeFileSync(file, JSON.stringify({ ...old, missed }));
+  console.log(`::warning::munstergaapps.ie didn't answer (${e.message}). Missed check ${missed} of 3: no email unless 3 in a row. Last copy kept.`);
+  process.exit(0);
+}
 const uuidOf = g => (/([0-9a-f]{8}-[0-9a-f-]{27,})\/?$/.exec(g.u || '') || [])[1];
-let results = await read('results', full ? null : since);
 if (!full) { // keep older results from the last copy (the oldest day read may be cut off part-way, so it comes from the last copy too)
   const from = results.reduce((m, g) => g.d < m ? g.d : m, '9999');
   results = results.filter(g => g.d > from).concat((old.results || []).filter(g => g.d <= from));
