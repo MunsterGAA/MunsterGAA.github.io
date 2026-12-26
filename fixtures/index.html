@@ -631,7 +631,6 @@ function table(comp,grp){
 /* ---------- drawing ---------- */
 const ICON={
  share:'<svg class="i" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>',
- cal:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>',
  link:'<svg class="i" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
  pin:'<svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px;vertical-align:-2px"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>',
  score:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14M7 10v4M17 10v4"/></svg>',
@@ -783,24 +782,6 @@ async function share(f){
  if(navigator.share){try{await navigator.share({text,url});return}catch(e){if(e.name==='AbortError')return}}
  open('https://wa.me/?text='+encodeURIComponent(text+'\n'+url),'_blank','noopener');
 }
-function ics(f){
- const pad=s=>s.replace(/-/g,''),stamp=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
- const icsEsc=s=>String(s).replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
- let when;
- if(f.time&&!f.weekend){ // in UTC, so calendars abroad show the right local time
-  const z=ms=>new Date(ms).toISOString().replace(/[-:]/g,'').slice(0,15)+'Z',s=dublinMs(f.date,f.time);
-  when=`DTSTART:${z(s)}\r\nDTEND:${z(s+2*36e5)}`}
- else{const s=f.weekend?addDays(f.date,-1):f.date;when=`DTSTART;VALUE=DATE:${pad(s)}\r\nDTEND;VALUE=DATE:${pad(addDays(f.date,1))}`}
- const body=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Munster GAA Fixtures//EN','BEGIN:VEVENT',
-  'UID:'+f.id+'-2027@munstergaa.github.io','DTSTAMP:'+stamp,when,
-  'SUMMARY:'+icsEsc(name(f.home)+(f.single?'':' v '+name(f.away))),
-  'LOCATION:'+icsEsc(f.venue||''),
-  'DESCRIPTION:'+icsEsc(f.compName+(f.round?' – '+f.round:'')+(f.time&&!f.weekend?'':'\nTime to be confirmed. Check munster.gaa.ie.')),
-  'END:VEVENT','END:VCALENDAR'].join('\r\n');
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type:'text/calendar;charset=utf-8'}));
- a.download=(name(f.home)+'-v-'+name(f.away)).replace(/[^\w-]+/g,'-')+'.ics';document.body.append(a);a.click();
- setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Calendar file downloaded. Open it to add the match.');
-}
 function keepScore(f){
  const when=f.weekend?weekendLabel(f.date):fmtShort(f.date)+(f.time?', '+fmtTime(f.time):'');
  const q=new URLSearchParams({home:name(f.home),away:name(f.away),match:f.compName+(f.round?' – '+f.round:''),note:when+(f.venue?', '+f.venue:''),fx:f.id,day:f.weekend?addDays(f.date,-1):f.date,day2:f.date});
@@ -809,7 +790,7 @@ function keepScore(f){
 document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-act]');if(!b)return;
  const f=FX.find(x=>x.id===b.dataset.id);if(!f)return;
- ({share,cal:ics,keep:keepScore})[b.dataset.act](f);
+ ({share,keep:keepScore})[b.dataset.act](f);
 });
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;if(tab!=='live')store.set('tab',tab);draw()});
 document.addEventListener('click',e=>{if(e.target.closest('[data-golive]')){

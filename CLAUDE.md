@@ -29,8 +29,8 @@ Each app opens its saved copy if the network hasn't answered in 4 seconds (a pac
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v27 → v28 …), `fixtures/sw.js` (fx-v52 → fx-v53 …) and/or
-   `schools/sw.js` (sc-v8 → sc-v9 …) for whichever app changed, so phones pick up the new files.
+1. Change `VERSION` in `sw.js` (v27 → v28 …), `fixtures/sw.js` (fx-v53 → fx-v54 …) and/or
+   `schools/sw.js` (sc-v9 → sc-v10 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
 2. Commit on the working branch, fast-forward `main` to it, push `main`.
@@ -67,7 +67,7 @@ Each app opens its saved copy if the network hasn't answered in 4 seconds (a pac
   the everyday name and town (Zimmer Biomet Páirc Chíosóg → Cusack Park, Ennis), a bare club or village
   name gets "GAA", and "venue TBC" gets no link. The ground's name and pin in gold are the link, with no
   "Directions" word (the owner's choice).
-- The card buttons (Share, Calendar, Tickets, Details) use 12px words. A phone set to bigger text can still push a
+- The card buttons (Share, Tickets, Details) use 12px words. A phone set to bigger text can still push a
   word past its button's edge (the owner's phone did): `fitActs()` then drops the icons so the words fit.
 - `TV` and `CHANNELS`: broadcaster logos by fixture id (logos in `fixtures/tv/`). A channel's `url`
   makes its logo a link: StreamSport opens https://munstergaa.streamsport.ie/ (the owner's link).
@@ -76,7 +76,7 @@ Each app opens its saved copy if the network hasn't answered in 4 seconds (a pac
   total scored. The owner has not yet confirmed this is Munster's rule: check with them
   before the group stages end (reminders are set for January and May 2027).
 - Dates and times are Irish time (`dublinYmd`, `dublinMs`), so fans abroad see the
-  right day. Calendar files use UTC.
+  right day.
 - Staff mode: tapping the crest five times shows the Keep score buttons and the Score
   Tracker link on that phone only. Keep score opens the tracker with
   `?home&away&match&note&fx&day&day2`.
@@ -187,6 +187,8 @@ Each app opens its saved copy if the network hasn't answered in 4 seconds (a pac
   the same settings without the maskable icon. Keep each pair in step when one changes.
 - The white header (crest, title, button and gold line) stays at the top while the page scrolls in
   the Fixtures and Schools apps (`position:sticky`), except on a phone turned on its side.
+- No Calendar button in the Fixtures or Schools apps: the owner removed it (26 Dec 2026), as people don't use it.
+  Fixtures cards have Share, Tickets and Details; Schools cards have Share and Details.
 - Double-tap zoom is off in both apps (`touch-action: manipulation`), so the five crest taps
   and quick scoring work on iPhones. Pinch zoom still works: keep it that way.
 - Text boxes and menus are at least 16px on phones (the Score Tracker's match name and half length
