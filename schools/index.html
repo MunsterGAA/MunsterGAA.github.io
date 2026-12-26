@@ -422,7 +422,6 @@ function card(f){
  const info=[f.ns&&'<span class="tbf">No score entered on munstergaapps.ie (often a walkover)</span>',
   f.venue?`<span>${ICON.pin} ${esc(f.venue)}</span>`:!f.res&&`<span class="dimmed">${ICON.pin} Venue to be confirmed</span>`].filter(Boolean).join('');
  const acts=`<div class="acts"><button data-act="share" data-id="${esc(f.id)}">${ICON.share}Share</button>
-  ${f.res?'':`<button data-act="cal" data-id="${esc(f.id)}" aria-label="Add to calendar">${ICON.cal}Calendar</button>`}
   ${f.url?`<a class="btn" href="${esc(f.url)}" target="_blank" rel="noopener">${ICON.link}Details</a>`:''}</div>`;
  return`<article class="fx${involves(f)?' mine':''}">${meta}<div class="teams">${teamCell(f.home,f,'home')}${mid}${teamCell(f.away,f,'away')}</div>${info?`<div class="info">${info}</div>`:''}${acts}</article>`;
 }
