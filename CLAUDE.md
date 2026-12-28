@@ -30,7 +30,7 @@ answers with an error page (a fault there, or a deploy under way).
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v28 → v29 …), `fixtures/sw.js` (fx-v54 → fx-v55 …) and/or
+1. Change `VERSION` in `sw.js` (v29 → v30 …), `fixtures/sw.js` (fx-v55 → fx-v56 …) and/or
    `schools/sw.js` (sc-v10 → sc-v11 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
@@ -239,8 +239,6 @@ answers with an error page (a fault there, or a deploy under way).
 - Fonts: Barlow and Barlow Condensed, SIL Open Font License.
 
 ## Waiting on the owner
-
-- Extra time in the Score Tracker: preview sent 28 Dec 2026, not live yet.
 
 - Championship broadcasters.
 - Confirming the head-to-head tie-break rule.
