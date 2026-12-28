@@ -162,7 +162,12 @@ answers with an error page (a fault there, or a deploy under way).
   If the phone can't save the login (storage full), the one in memory is kept.
 - A score entered at half-time (catching up) counts in the 1st half. Team colours that aren't colours (a
   damaged save, or a crafted link like ?home=constructor) are put back to the defaults.
-- No extra time yet: in a drawn knockout game, don't press Full time until the end of extra time.
+- Extra time: pressing Full time with the scores level asks "Extra time?", with the length of each half of it
+  (5, 10, 15 or 20 minutes, 10 to start; `etLen`; the length box in the bar sets it during extra time). Phases:
+  5 end of normal time, 6 its 1st half, 7 its half-time, 8 its 2nd half, then 4 full time with `clock.et`.
+  The minute runs on (71', 80+1'); scores in extra time are halves 3 and 4, shown as one "Extra time"
+  breakdown. The photo says ET 1st half … and Full time AET. Phones under 400px wide get short labels
+  (ET 1st half, Full time (AET)). No penalties or free-taking competition after a draw in extra time.
 - A clock button ignores a tap within 0.7 seconds of the last one, so a double tap can't skip a
   phase (e.g. Start 2nd half straight to Full time).
 - Clock, goals and points, wides, frees, 65s/45s, penalties, cards, players, match log,
@@ -184,7 +189,11 @@ answers with an error page (a fault there, or a deploy under way).
   owner in the Firebase console (sign-up is switched off).
 - Record: `h`, `a` team names; `hs`, `as` scores as `[goals, points]`; `ph` phase
   (0 before throw-in, 1 first half, 2 half-time, 3 second half, 4 full time); `min`;
-  `el` ms played in the half; `run` clock running; `len` half length; `t` server time.
+  `el` ms played in the half; `run` clock running; `len` half length; `t` server time. In extra time
+  also `et`, its stage (1 the break before it, 2 its 1st half, 3 its half-time, 4 its 2nd half, 5 full time
+  after it, sent with `ph` 2, 1, 2, 3, 4), and `x`, the length of each half of it: an older copy of the
+  Fixtures app still shows the score, as a normal half. The Fixtures app shows "Extra time · 1st half · 75'",
+  and "After extra time" on the result.
 - The Fixtures app shows LIVE for phases 1 to 4. It drops a record after 60 minutes with
   no update in play, 40 at half-time, or 3 hours after full time. It ignores records sent
   more than 30 minutes before throw-in (practice runs). A full-time record counts as the
@@ -231,7 +240,7 @@ answers with an error page (a fault there, or a deploy under way).
 
 ## Waiting on the owner
 
-- Extra time in the Score Tracker (suggested after the 28 Dec 2026 review).
+- Extra time in the Score Tracker: preview sent 28 Dec 2026, not live yet.
 
 - Championship broadcasters.
 - Confirming the head-to-head tie-break rule.

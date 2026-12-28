@@ -564,7 +564,7 @@ function build(){
   if(M){f.score={h:M.h,a:M.a};f.winner=M.winner||null;continue}
   if(okLive(L)&&L.ph===4&&!beforeThrowIn(f,L)){
    const swap=norm(L.h)===norm(name(f.away))||norm(L.a)===norm(name(f.home));
-   f.score={h:swap?L.as:L.hs,a:swap?L.hs:L.as};f.winner=null;f.staff=true;
+   f.score={h:swap?L.as:L.hs,a:swap?L.hs:L.as};f.winner=null;f.staff=true;f.aet=L.et===5;
   }
  }
  for(const f of FX){f.sport=f.sport||COMPS[f.comp]?.sport||'Other';f.compName=f.compName||COMPS[f.comp]?.name||'';if(!f.url&&f.comp)f.url=COMPS[f.comp].page}
@@ -675,7 +675,7 @@ function card(f,onLive){
  const L=liveFor(f),pend=pending(f),ahead=!f.score&&!pend&&!onLive&&!L&&!f.off,dir=ahead&&mapsUrl(f.venue),tix=ahead&&ticketsFor(f);
  const meta=`<div class="meta"><span class="comp">${esc(f.compName)}</span><span>${esc(f.round)}</span></div>`;
  const level=f.score&&total(f.score.h)===total(f.score.a);
- const where=[f.off&&'<span class="tbf">Match off</span>',pend&&'<span class="tbf">Result to follow</span>',onLive&&L&&`<span class="lvtxt${L.ph===4?' ft':''}">${esc(liveTxt(L))}</span>`,level&&winnerOf(f)&&`<span>Level at the end: ${esc(winnerOf(f))} went through</span>`,f.venue&&(dir?`<a class="dir" href="${esc(dir)}" target="_blank" rel="noopener" aria-label="Directions to ${esc(f.venue)}">${ICON.pin} ${esc(f.venue)}</a>`:`<span>${ICON.pin} ${esc(f.venue)}</span>`),f.ref&&`<span class="ref">Referee: ${esc(f.ref)}</span>`].filter(Boolean).join('');
+ const where=[f.off&&'<span class="tbf">Match off</span>',pend&&'<span class="tbf">Result to follow</span>',onLive&&L&&`<span class="lvtxt${L.ph===4?' ft':''}">${esc(liveTxt(L))}</span>`,level&&winnerOf(f)&&`<span>Level at the end: ${esc(winnerOf(f))} went through</span>`,f.aet&&!onLive&&'<span>After extra time</span>',f.venue&&(dir?`<a class="dir" href="${esc(dir)}" target="_blank" rel="noopener" aria-label="Directions to ${esc(f.venue)}">${ICON.pin} ${esc(f.venue)}</a>`:`<span>${ICON.pin} ${esc(f.venue)}</span>`),f.ref&&`<span class="ref">Referee: ${esc(f.ref)}</span>`].filter(Boolean).join('');
  const mid=f.off?'<div class="mid ft">OFF</div>':pend?'<div class="mid ft">–</div>':f.score||L&&L.ph===4?'<div class="mid ft">FT</div>':L?(onLive?'<div class="mid live">LIVE</div>':'<button class="mid live" data-golive aria-label="Live now. See the score on the Live tab">LIVE</button>'):`<div class="mid">${f.weekend?'TBC':esc(f.time?fmtTime(f.time):'v')}</div>`;
  const body=f.single?`<div class="t">${esc(f.home)}</div>`:`<div class="teams">${teamCell(f.home,f,'home',onLive&&L)}${mid}${teamCell(f.away,f,'away',onLive&&L)}</div>`;
  const acts=`<div class="acts">
@@ -787,7 +787,7 @@ document.fonts?.ready.then(fitActs);
 function shareText(f){
  const L=liveFor(f);
  if(L&&!f.single){const sc=x=>x[0]+'-'+String(x[1]).padStart(2,'0');
-  return f.compName+(f.round?' ('+f.round+')':'')+': '+name(f.home)+' '+sc(L.hs)+', '+name(f.away)+' '+sc(L.as)+'\n'+(L.ph===4?'Full time':'LIVE, '+liveTxt(L))}
+  return f.compName+(f.round?' ('+f.round+')':'')+': '+name(f.home)+' '+sc(L.hs)+', '+name(f.away)+' '+sc(L.as)+'\n'+(L.ph===4?liveTxt(L):'LIVE, '+liveTxt(L))}
  const vs=f.single?f.home:name(f.home)+(f.score?' '+scoreTxt(f.score.h)+' ':' v ')+name(f.away)+(f.score?' '+scoreTxt(f.score.a):'');
  return f.compName+(f.round?' ('+f.round+')':'')+': '+vs+(f.score?'':'\n'+(f.off?'Match off (was ':'')+whenText(f,true)+(f.venue?', '+f.venue:'')+(f.off?')':''));
 }
@@ -852,15 +852,19 @@ function liveFor(f){
 }
 const liveRows=()=>visible().filter(f=>liveFor(f)).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)));
 // the minute runs on from the last update, so it keeps moving between scores
+// extra time (et 2 and 4, from the Score Tracker) carries the minute on: x is the length of each half of it
 function liveMin(L){
  if(!(L.ph===1||L.ph===3))return'';
  if(typeof L.el!=='number'||!L.len)return L.min||'';
- const ms=L.el+(L.run?Math.max(0,Date.now()-(+L.t||Date.now())):0);
- const m=Math.max(1,Math.ceil(ms/6e4)),len=+L.len,off=L.ph===3?len:0;
+ const ms=L.el+(L.run?Math.max(0,Date.now()-(+L.t||Date.now())):0),et=(L.et===2||L.et===4)&&+L.x>0;
+ const m=Math.max(1,Math.ceil(ms/6e4)),len=et?+L.x:+L.len,off=et?2*L.len+(L.et===4?+L.x:0):L.ph===3?len:0;
  if(m-len>15)return''; // clock left running: show no minute rather than a silly one
  return m>len?(len+off)+'+'+(m-len):String(m+off);
 }
-function liveTxt(L){const m=liveMin(L);return L.ph===4?'Full time':L.ph===2?'Half-time':(L.ph===1?'1st half':'2nd half')+(m?' · '+m+"'":'')}
+// et: the stage of extra time (1 the break before it, 2 its 1st half, 3 its half-time, 4 its 2nd half, 5 full time after it)
+function liveTxt(L){const m=liveMin(L),E=L.et,mm=m?' · '+m+"'":'';
+ if(E===5)return 'Full time, after extra time';if(E===1)return 'Extra time next';if(E===3)return 'Extra time · half-time';if(E===2||E===4)return 'Extra time · '+(E===2?'1st':'2nd')+' half'+mm;
+ return L.ph===4?'Full time':L.ph===2?'Half-time':(L.ph===1?'1st half':'2nd half')+mm}
 // Only the games that matter are downloaded, one record each, so the download stays small all season
 // (finished games stay in the database, but nobody's phone fetches them again):
 // - every 20 seconds: games from 30 minutes before throw-in (from midnight if there's no time yet)

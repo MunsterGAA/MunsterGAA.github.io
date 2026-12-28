@@ -72,7 +72,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .matchname{width:100%;background:transparent;border:0;border-bottom:1px dashed transparent;border-radius:0;text-align:center;color:#fff;font:600 17px Barlow,sans-serif;min-height:36px;padding:4px 8px}
 .matchname:placeholder-shown{border-bottom-color:var(--line)}
 .matchname:focus{outline:0;border-bottom:1px solid var(--lamp)}
-.clock{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;background:#021423;border-radius:12px;padding:10px 12px;box-shadow:inset 0 0 0 1px #ffffff0d}
+.clock{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;background:#021423;border-radius:12px;padding:10px 12px;box-shadow:inset 0 0 0 1px #ffffff0d}
 .time{font:800 clamp(42px,9vw,64px)/1 "Barlow Condensed",sans-serif;color:var(--lamp);font-variant-numeric:tabular-nums;text-align:center;text-shadow:0 0 18px #f7c83c40}
 .timebtn{background:transparent;padding:0 6px;gap:8px;min-height:0;justify-self:center;border-radius:10px}
 .timebtn:hover{background:#ffffff0a;filter:none}
@@ -89,7 +89,9 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 #cdlg .row{margin-top:16px}
 .time small{font-size:.42em;color:#ff8a6a;margin-left:6px;text-shadow:none}
 .phase{justify-self:start;display:inline-flex;align-items:center;gap:7px;font:600 14px Barlow;color:var(--muted);background:#ffffff10;border-radius:999px;padding:5px 12px 5px 10px;white-space:nowrap}
-.phase::before{content:"";width:8px;height:8px;border-radius:50%;background:#6d87a0}
+.phase::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:#6d87a0}
+/* the half, in full or (on a narrow phone) short; never under the buttons */
+.phase{min-width:0;max-width:100%}.phase>span{min-width:0;overflow:hidden;text-overflow:ellipsis}.phase .sm{display:none}
 .phase.live::before{background:#3ddc84;box-shadow:0 0 0 0 #3ddc8499;animation:pulse 1.6s infinite}
 @keyframes pulse{70%{box-shadow:0 0 0 7px #3ddc8400}100%{box-shadow:0 0 0 0 #3ddc8400}}
 .clock .ctl{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
@@ -108,7 +110,11 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .mstrip .mi.cur.live small::before{background:#d81e21}
 .mclose{background:transparent;color:var(--dim);font-size:13px;min-height:30px;padding:0 4px;text-decoration:underline;align-self:flex-end;margin-bottom:-6px}
 #mdlg .mopts{display:flex;flex-direction:column;gap:8px}#mdlg .mopts button{width:100%}
-#mdlg small{display:block;color:var(--dim);margin:-4px 0 8px;font-size:13px}
+#mdlg small,#edlg small{display:block;color:var(--dim);margin:-4px 0 8px;font-size:13px}
+#edlg .mopts{display:flex;flex-direction:column;gap:8px}#edlg .mopts button{width:100%}
+#edlg .etlen{display:flex;align-items:center;gap:10px;margin:0 0 16px;font-weight:600}
+#edlg .etlen select{font-size:16px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid #ffffff33;background:#ffffff10;color:#fff}
+#edlg .etlen select option{color:#000}
 /* live to the Fixtures app */
 .livebar{display:flex;align-items:center;gap:10px;background:var(--board);border-radius:14px;padding:10px 12px;margin-top:10px;box-shadow:inset 0 0 0 1px #ffffff0f}
 .livebar[hidden]{display:none}
@@ -292,7 +298,7 @@ footer a{color:var(--lamp)}
  .goal,.point{min-height:46px;font-size:16px;padding:0 4px;white-space:nowrap}
  .stat{font-size:14px;padding:0 4px}
  .card{padding:0 4px;gap:5px}.card .lbl{display:none}
- .clock{grid-template-columns:1fr auto;gap:8px 10px;padding:8px 10px}
+ .clock{grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;padding:8px 10px}
  .clock .timebtn{grid-column:1/-1;grid-row:1}
  .clock .phase{grid-row:2}
  .clock .ctl{grid-row:2}
@@ -305,6 +311,7 @@ footer a{color:var(--lamp)}
 .bar .sm{display:none}
 @media(max-width:400px){
  .bar .lg{display:none}.bar .sm{display:inline}
+ .phase .lg{display:none}.phase .sm{display:inline}
  .bar button,.bar .btn{font-size:12.5px}
  .bar select{font-size:16px;padding:0}
  .goal,.point{font-size:15px}
@@ -442,6 +449,16 @@ footer a{color:var(--lamp)}
  <button id="mcan">Cancel</button>
 </div></dialog>
 
+<dialog id="edlg"><h2>Level at full time</h2>
+<p class="cnote" id="etxt"></p>
+<label class="etlen">Extra time: 2 halves of
+ <select id="etlen" aria-label="Length of each half of extra time"><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="20">20 min</option></select></label>
+<div class="mopts">
+ <button id="eyes" class="go">Extra time</button><small>The clock stops. Press Start extra time when it begins.</small>
+ <button id="eno">Full time</button><small>The match is over.</small>
+ <button id="ecan">Cancel</button>
+</div></dialog>
+
 <dialog id="xdlg"><h2>Close this match?</h2><p id="xtxt"></p>
 <div class="row"><button id="xno">Cancel</button><button id="xyes" class="danger">Close match</button></div></dialog>
 
@@ -492,9 +509,13 @@ function label(e){
   return `${KINDS[e.k]} from a ${s}`;
 }
 const cap=s=>s[0].toUpperCase()+s.slice(1);
-const PHASES=['Before throw-in','1st half','Half-time','2nd half','Full time'];
+// 0 before throw-in, 1 1st half, 2 half-time, 3 2nd half, 4 full time. Extra time: 5 the break after normal time,
+// 6 its 1st half, 7 its half-time, 8 its 2nd half, then 4, full time (clock.et: the match went to extra time)
+const PHASES=['Before throw-in','1st half','Half-time','2nd half','Full time','End of normal time','Extra time, 1st half','Extra time, half-time','Extra time, 2nd half'];
+const inPlayPh=p=>p===1||p===3||p===6||p===8;
+const etLen=()=>S.etLen||10; // minutes in each half of extra time
 const newClock=()=>({phase:0,run:false,acc:0,since:0,hist:[]});
-const def=()=>({v:2,title:'',note:'',logo:'',ask:true,players:[{},{}],len:35,wa:'',teams:[{name:'Team A',color:'#d4232b'},{name:'Team B',color:'#1d5fbf'}],log:[],clock:newClock()});
+const def=()=>({v:2,title:'',note:'',logo:'',ask:true,players:[{},{}],len:35,etLen:10,wa:'',teams:[{name:'Team A',color:'#d4232b'},{name:'Team B',color:'#1d5fbf'}],log:[],clock:newClock()});
 let S;
 
 function migrate(x){
@@ -542,50 +563,85 @@ function withS(M,fn){const keep=S;S=M;try{return fn()}finally{S=keep}}
 
 /* ---------- clock ---------- */
 const elapsed=()=>S.clock.acc+(S.clock.run?Date.now()-S.clock.since:0);
-const curHalf=()=>S.clock.phase>=3?2:1;
+// the half a score counts in (3 and 4: the halves of extra time); one entered at a break (catching up)
+// counts in the half just ended
+const curHalf=()=>{const p=S.clock.phase;return p<=2?1:p===3||p===5?2:p===6||p===7?3:p===8?4:S.clock.et?4:2};
+// this half's length, and the minutes played before it: extra time carries the minute on (71', 80+1' …)
+function halfOf(c=S.clock){const L=S.len,E=etLen();return c.phase===3?[L,L]:c.phase===6?[E,2*L]:c.phase===8?[E,2*L+E]:[L,0]}
 function minuteNow(){
-  const c=S.clock;if(c.phase!==1&&c.phase!==3)return null;
-  const m=Math.max(1,Math.ceil(elapsed()/60000)),L=S.len,off=c.phase===3?L:0;
+  const c=S.clock;if(!inPlayPh(c.phase))return null;
+  const m=Math.max(1,Math.ceil(elapsed()/60000)),[L,off]=halfOf(c);
   return m>L?`${L+off}+${m-L}`:String(m+off);
 }
+const phaseName=c=>c.phase===4&&c.et?'Full time, after extra time':PHASES[c.phase];
+// on a narrow phone
+const phaseShort=c=>c.phase===4&&c.et?'Full time (AET)':['Before throw-in','1st half','Half-time','2nd half','Full time','ET next','ET 1st half','ET half-time','ET 2nd half'][c.phase];
 const mmss=ms=>{const s=Math.floor(ms/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
 function drawClock(){
-  const c=S.clock,ms=elapsed(),L=S.len*60000,inPlay=c.phase===1||c.phase===3;
-  $('time').innerHTML=inPlay&&ms>L?`${mmss(L)}<small>+${mmss(ms-L)}</small>`:mmss(inPlay?ms:c.phase===4||c.phase===2?L:0);
+  const c=S.clock,ms=elapsed(),L=halfOf(c)[0]*60000,inPlay=inPlayPh(c.phase);
+  // at a break: the length of the half just ended
+  const brk=c.phase===7||c.phase===4&&c.et?etLen()*60000:c.phase===2||c.phase===4||c.phase===5?S.len*60000:0;
+  $('time').innerHTML=inPlay&&ms>L?`${mmss(L)}<small>+${mmss(ms-L)}</small>`:mmss(inPlay?ms:brk);
   $('clockbtn').disabled=c.phase===0||(!inPlay&&!(c.hist&&c.hist.length));
-  $('phase').textContent=PHASES[c.phase]+(inPlay&&!c.run?' · paused':'');$('phase').classList.toggle('live',inPlay&&c.run);
+  const pz=inPlay&&!c.run?' · paused':'';$('phase').innerHTML=`<span class="lg">${esc(phaseName(c)+pz)}</span><span class="sm">${esc(phaseShort(c)+pz)}</span>`;$('phase').classList.toggle('live',inPlay&&c.run);
 }
 function drawCtl(){
   const c=S.clock,b=[];
   if(c.phase===0)b.push(['start','Start 1st half','go']);
-  if(c.phase===1||c.phase===3)b.push(['pause',c.run?'Pause':'Resume',''],['end',c.phase===1?'Half-time':'Full time','go']);
-  if(c.phase===2)b.push(['start','Start 2nd half','go']);
+  if(inPlayPh(c.phase))b.push(['pause',c.run?'Pause':'Resume',''],['end',c.phase===1||c.phase===6?'Half-time':'Full time','go']);
+  if(c.phase===2||c.phase===7)b.push(['start','Start 2nd half','go']);
+  if(c.phase===5)b.push(['start','Start extra time','go']);
   $('ctl').innerHTML=b.map(([a,t,cl])=>`<button data-clk="${a}" class="${cl}">${t}</button>`).join('');
+  drawLen();
 }
-function clockAct(a){
+// the length box in the bar: the half length, or during extra time the length of each half of extra time
+// (5 to 20 minutes; the clock above says it's extra time)
+function drawLen(){
+  const et=S.clock.phase>=5,sel=$('len');
+  if(sel.dataset.et!==String(et)){
+    sel.innerHTML=(et?[5,10,15,20]:[20,25,30,35]).map(n=>`<option value="${n}">${n} min</option>`).join('');
+    sel.dataset.et=et;sel.setAttribute('aria-label',et?'Length of each half of extra time':'Half length in minutes');
+  }
+  sel.value=et?etLen():S.len;
+}
+const NEXT={0:1,1:2,2:3,3:4,5:6,6:7,7:8,8:4};
+const MARK={1:'Throw-in',2:'Half-time',3:'2nd half under way',4:'Full time',5:'End of normal time',6:'Extra time under way',7:'Half-time in extra time',8:'2nd half of extra time under way'};
+const level=()=>tally(0).tot===tally(1).tot;
+// choice, at the end of the 2nd half: 'et' extra time, 'ft' full time. Level then, it asks first.
+function clockAct(a,choice){
   const c=S.clock,now=Date.now();
-  if(a!=='pause'){(c.hist??=[]).push({phase:c.phase,run:c.run,acc:c.acc,since:c.since,mark:now});if(c.hist.length>6)c.hist.shift()}
-  if(a==='start'){c.phase++;c.run=true;c.acc=0;c.since=now;S.log.push({k:'m',txt:c.phase===1?'Throw-in':'2nd half under way',at:now,half:curHalf()})}
+  if(a==='end'&&c.phase===3&&!choice&&level()){askET();return}
+  if(a!=='pause'){(c.hist??=[]).push({phase:c.phase,run:c.run,acc:c.acc,since:c.since,et:!!c.et,mark:now});if(c.hist.length>8)c.hist.shift()}
+  if(a==='start'){c.phase=NEXT[c.phase];c.run=true;c.acc=0;c.since=now;S.log.push({k:'m',txt:MARK[c.phase],at:now,half:curHalf()})}
   if(a==='pause'){if(c.run){c.acc+=now-c.since;c.run=false}else{c.run=true;c.since=now}}
   if(a==='end'){
-    const min=minuteNow();
-    c.acc=0;c.run=false;c.phase++;
-    S.log.push({k:'m',txt:c.phase===2?'Half-time':'Full time',min,at:now,half:c.phase===2?1:2});
+    const min=minuteNow(),half=curHalf();
+    c.acc=0;c.run=false;
+    if(choice==='et'){c.phase=5;c.et=true}else c.phase=NEXT[c.phase];
+    S.log.push({k:'m',txt:c.phase===4&&c.et?'Full time, after extra time':MARK[c.phase],min,at:now,half});
   }
   drawCtl();render();
 }
+function askET(){
+  $('etxt').textContent=`${nm(0)} ${tally(0).sc}, ${nm(1)} ${tally(1).sc}. Is there extra time in this game?`;
+  $('etlen').value=etLen();$('edlg').showModal();
+}
+$('eyes').onclick=()=>{S.etLen=+$('etlen').value;$('edlg').close();clockAct('end','et')};
+$('eno').onclick=()=>{$('edlg').close();clockAct('end','ft')};
+$('ecan').onclick=()=>$('edlg').close();
 
 /* ---------- adjust clock / undo phase ---------- */
-const UNDO_TXT=['','Undo throw-in','Undo half-time','Undo start of 2nd half','Undo full time'];
-const UNDO_NOTE=['','Goes back to before throw-in.','The 1st half clock carries on as if half-time was never pressed.','Goes back to half-time.','The 2nd half clock carries on as if full time was never pressed.'];
+const UNDO_TXT=['','Undo throw-in','Undo half-time','Undo start of 2nd half','Undo full time','Undo end of normal time','Undo start of extra time','Undo half-time','Undo start of 2nd half'];
+const UNDO_NOTE=['','Goes back to before throw-in.','The 1st half clock carries on as if half-time was never pressed.','Goes back to half-time.','The 2nd half clock carries on as if full time was never pressed.',
+  'The 2nd half clock carries on as if full time was never pressed.','Goes back to the end of normal time.','The 1st half of extra time carries on as if half-time was never pressed.','Goes back to half-time in extra time.'];
 let adjMs=0,adjAt=0; // adjAt: when the time shown in the dialog was read (or typed)
 function showAdj(){const s=Math.max(0,Math.floor(adjMs/1000));$('cmin').value=String(Math.floor(s/60)).padStart(2,'0');$('csec').value=String(s%60).padStart(2,'0')}
 function readAdj(){const m=parseInt($('cmin').value,10)||0,sec=Math.min(59,parseInt($('csec').value,10)||0);adjMs=(m*60+sec)*1000}
 $('clockbtn').onclick=()=>{
-  const c=S.clock,inPlay=c.phase===1||c.phase===3,canUndo=!!(c.hist&&c.hist.length);
+  const c=S.clock,inPlay=inPlayPh(c.phase),canUndo=!!(c.hist&&c.hist.length);
   $('cadj').hidden=!inPlay;$('csave').hidden=!inPlay;
   $('cundo').hidden=!canUndo;
-  if(canUndo){$('cundobtn').textContent=UNDO_TXT[c.phase];$('cundonote').textContent=UNDO_NOTE[c.phase]}
+  if(canUndo){$('cundobtn').textContent=UNDO_TXT[c.phase];$('cundonote').textContent=c.phase===4&&c.et?'The 2nd half of extra time carries on as if full time was never pressed.':UNDO_NOTE[c.phase]}
   if(inPlay){adjMs=Math.floor(elapsed()/1000)*1000;adjAt=Date.now();showAdj()}
   $('ccancel').textContent=inPlay?'Cancel':'Close';
   $('cdlg').showModal();
@@ -598,14 +654,14 @@ $('csave').onclick=()=>{readAdj();const c=S.clock,now=Date.now();c.acc=adjMs+(c.
 $('cundobtn').onclick=()=>{
   const c=S.clock,h=c.hist.pop();if(!h)return;
   for(let i=S.log.length-1;i>=0;i--)if(S.log[i].k==='m'&&S.log[i].at===h.mark){S.log.splice(i,1);break}
-  Object.assign(c,{phase:h.phase,run:h.run,acc:h.acc,since:h.since});
+  Object.assign(c,{phase:h.phase,run:h.run,acc:h.acc,since:h.since,et:!!h.et});
   $('cdlg').close();drawCtl();render();
 };
 
 /* ---------- tallies ---------- */
 function tally(t,half){
   const s={g:0,p:0,w:0,f:0,y:0,b:0,r:0,sp:{f:[0,0,0,0],'65':[0,0,0,0],pen:[0,0,0,0]}};
-  for(const e of S.log)if(e.t===t&&(!half||e.half===half)){
+  for(const e of S.log)if(e.t===t&&(!half||(half===3?e.half>=3:e.half===half))){ // half 3: all of extra time
     if(e.k in s&&e.k!=='f')s[e.k]+=e.n||1;
     if(e.src){const q=s.sp[e.src];q[0]++;if(e.k==='g'){q[1]++;q[2]++}if(e.k==='p'){q[1]++;q[3]++}}
   }
@@ -645,8 +701,8 @@ function drawTeams(){
 }
 
 function tagText(){
-  const ph=S.clock.phase,min=minuteNow();
-  return ph===4?'Full time':ph===2?'Half-time':min?`${min} min${min==='1'?'':'s'}, ${ph===1?'1st':'2nd'} half`:'';
+  const ph=S.clock.phase,min=minuteNow(),HALF={1:'1st half',3:'2nd half',6:'extra time, 1st half',8:'extra time, 2nd half'};
+  return ph===4?(S.clock.et?'Full time (after extra time)':'Full time'):ph===2?'Half-time':ph===5?'End of normal time':ph===7?'Half-time in extra time':min?`${min} min${min==='1'?'':'s'}, ${HALF[ph]}`:'';
 }
 function summary(){
   const a=tally(0),b=tally(1),tag=tagText();
@@ -672,7 +728,7 @@ function render(){
 
   // breakdown
   const rows=[['Score',s=>`${s.sc} (${s.tot})`],['Goals',s=>s.g],['Points',s=>s.p],['Wides',s=>s.w],['Frees scored',s=>spTxt(s.sp.f)],['65s/45s scored',s=>spTxt(s.sp['65'])],['Penalties scored',s=>spTxt(s.sp.pen)],['Accuracy',s=>s.acc],['Yellow cards',s=>s.y],['Black cards',s=>s.b],['Red cards',s=>s.r]];
-  $('halves').innerHTML=[['1st half',1],['2nd half',2],['Match',0]].map(([h,n])=>{
+  $('halves').innerHTML=[['1st half',1],['2nd half',2],...(S.clock.et||S.log.some(e=>e.half>2)?[['Extra time',3]]:[]),['Match',0]].map(([h,n])=>{
     const a=tally(0,n),b=tally(1,n);
     return `<details data-h="${n}"${openH.has(n)?' open':''}><summary><h3>${h}</h3><span><i>${esc(nm(0))} ${a.sc}</i><i>${esc(nm(1))} ${b.sc}</i></span></summary><table><thead><tr><th></th><th>${esc(nm(0))}</th><th>${esc(nm(1))}</th></tr></thead><tbody>${
       rows.map(([l,f])=>`<tr><td>${l}</td><td>${f(a)}</td><td>${f(b)}</td></tr>`).join('')}</tbody></table></details>`}).join('');
@@ -684,7 +740,7 @@ function render(){
     const t=S.teams[e.t];let score='';
     if(e.k==='g'||e.k==='p'){rs[e.t][e.k==='g'?0:1]+=e.n||1;score=`${rs[0][0]}-${rs[0][1]} : ${rs[1][0]}-${rs[1][1]}`}
     const what=((e.n||1)<0?'Removed ':'')+label(e)+(e.pl?` · ${esc(pname(e.t,e.pl))}`:'');
-    out.push(`<li style="--c:${esc(t.color)}"><time>${e.min?esc(e.min)+"'":(e.half===2?'2H':'')}</time><button class="who" data-who="${idx}" aria-label="Change player for this entry"><span><span class="sw"></span>${esc(nm(e.t))} · ${what}</span></button><b>${score}</b><button class="del" data-del="${idx}" aria-label="Delete this entry">✕</button></li>`);
+    out.push(`<li style="--c:${esc(t.color)}"><time>${e.min?esc(e.min)+"'":(e.half===2?'2H':e.half>2?'ET':'')}</time><button class="who" data-who="${idx}" aria-label="Change player for this entry"><span><span class="sw"></span>${esc(nm(e.t))} · ${what}</span></button><b>${score}</b><button class="del" data-del="${idx}" aria-label="Delete this entry">✕</button></li>`);
   });
   $('log').innerHTML=out.length?out.reverse().join(''):'<li class="empty">Everything you tap shows here, newest at the top. Tap a line to change the player, or ✕ to remove it.</li>';
   const nE=S.log.filter(e=>e.k!=='m').length;
@@ -838,8 +894,8 @@ async function drawPhoto(){
     x.drawImage(crestImg,pad,cy,cw,ch);x.restore();left=pad+cw+u*3}
   // right: the half, and the minute under it
   const p=S.clock.phase,min=minuteNow();
-  const t1=p===4?'Full time':p===2?'Half-time':p===1?'1st half':p===3?'2nd half':'';
-  const t2=(p===1||p===3)&&min?`${min} min${min==='1'?'':'s'}`:'';
+  const t1=['','1st half','Half-time','2nd half','Full time','Extra time next','ET 1st half','ET half-time','ET 2nd half'][p]||'';
+  const t2=inPlayPh(p)&&min?`${min} min${min==='1'?'':'s'}`:p===4&&S.clock.et?'AET':'';
   let right=W-pad;
   if(t1){
     const s1=u*(t2?3.4:4.2),s2=u*5;
@@ -936,10 +992,13 @@ async function signIn(email,password){
 const livePath=fx=>LIVE.db+'/live/'+encodeURIComponent(fx)+'.json?auth=';
 function livePayload(){
   const a=tally(0),b=tally(1);
-  const c=S.clock,inPlay=c.phase===1||c.phase===3;
+  const c=S.clock,inPlay=inPlayPh(c.phase);
+  // extra time goes to the Fixtures app as the half it is like (ph 1 to 4) plus et, its stage: 1 the break before it,
+  // 2 its 1st half, 3 its half-time, 4 its 2nd half, 5 full time after it; x is the length of each half of it
+  const ET={5:[2,1],6:[1,2],7:[2,3],8:[3,4]}[c.phase]||(c.phase===4&&c.et?[4,5]:null);
   // el: time played in this half when sent; run: clock running. Fans' phones carry the minute on from these.
-  return {h:nm(0).slice(0,58),a:nm(1).slice(0,58),hs:[a.g,a.p],as:[b.g,b.p],ph:c.phase,min:minuteNow()||'',
-    el:inPlay?Math.round(elapsed()):0,run:inPlay&&!!c.run,len:S.len,t:{'.sv':'timestamp'}};
+  return {h:nm(0).slice(0,58),a:nm(1).slice(0,58),hs:[a.g,a.p],as:[b.g,b.p],ph:ET?ET[0]:c.phase,min:minuteNow()||'',
+    el:inPlay?Math.round(elapsed()):0,run:inPlay&&!!c.run,len:S.len,...(ET?{et:ET[1],x:etLen()}:{}),t:{'.sv':'timestamp'}};
 }
 async function liveSend(M=S){
   if(!M.live||!M.fx)return;
@@ -1053,7 +1112,7 @@ $('lform').onsubmit=async e=>{
 };
 // keep the minute fresh while a half is in play, and resend when the signal comes back
 // every live match on this phone, not just the one on screen
-setInterval(()=>{for(const M of allMatches())if(M.live&&(M.clock.phase===1||M.clock.phase===3||lvOf(M.fx).err==='net'))liveSend(M);retryDel();drawStrip()},60e3);
+setInterval(()=>{for(const M of allMatches())if(M.live&&(inPlayPh(M.clock.phase)||lvOf(M.fx).err==='net'))liveSend(M);retryDel();drawStrip()},60e3);
 addEventListener('online',()=>{for(const M of allMatches())if(M.live)liveSend(M);retryDel()});
 setTimeout(retryDel,3000);
 addEventListener('storage',e=>{if(e.key===AKEY||e.key===null){freshAuth();drawLive()}});
@@ -1101,7 +1160,7 @@ async function fromFixtures(p){
   if(!started){dropLive(S);setUp(S,p)}
   else{
     const c=await askAdd(p);if(!c)return;
-    if(c==='add'){OTHERS.push(S);S={...def(),len:S.len,ask:S.ask,logo:S.logo,id:Date.now()};setUp(S,p)}
+    if(c==='add'){OTHERS.push(S);S={...def(),len:S.len,etLen:etLen(),ask:S.ask,logo:S.logo,id:Date.now()};setUp(S,p)}
     else{dropLive(S);setUp(S,p)}
   }
   save();redrawAll();if(OTHERS.length)nowScoring();
@@ -1115,7 +1174,7 @@ function openRemove(t){
   const rows=[];
   S.log.forEach((e,i)=>{if(e.t===t&&(e.k==='g'||e.k==='p')&&(e.n||1)>0)rows.push([e,i])});
   $('rhead').textContent='Remove a score · '+nm(t);
-  $('rlist').innerHTML=rows.length?rows.reverse().map(([e,i])=>`<li><span><b>${e.k==='g'?'Goal':'Point'}${e.min?' · '+esc(e.min)+"'":e.half===2?' · 2nd half':''}</b>${(x=>x?`<small>${x}</small>`:'')([e.src?'from a '+SRC[e.src]:'',e.pl?esc(pname(t,e.pl)):''].filter(Boolean).join(' · '))}</span><button data-rmx="${i}">Remove</button></li>`).join('')
+  $('rlist').innerHTML=rows.length?rows.reverse().map(([e,i])=>`<li><span><b>${e.k==='g'?'Goal':'Point'}${e.min?' · '+esc(e.min)+"'":e.half===2?' · 2nd half':e.half>2?' · extra time':''}</b>${(x=>x?`<small>${x}</small>`:'')([e.src?'from a '+SRC[e.src]:'',e.pl?esc(pname(t,e.pl)):''].filter(Boolean).join(' · '))}</span><button data-rmx="${i}">Remove</button></li>`).join('')
     :'<li class="none">No goals or points yet.</li>';
   $('rdlg').showModal();
 }
@@ -1136,17 +1195,17 @@ function nowScoring(){
 }
 function redrawAll(){
   drawTeams();drawCtl();drawLogo();
-  $('title').value=S.title;$('len').value=S.len;$('note').value=S.note;
+  $('title').value=S.title;drawLen();$('note').value=S.note;
   render();drawLive();drawStrip();
 }
 const stripName=n=>n.replace(/\s*\(.*?\)\s*/g,' ').trim();
 function drawStrip(){
   const many=OTHERS.length>0;$('mbox').hidden=!many;if(!many)return;
-  const PH=['Not started','1st half','Half-time','2nd half','Full time'];
+  const PH=['Not started','1st half','Half-time','2nd half','Full time','Extra time next','ET 1st half','ET half-time','ET 2nd half'];
   const cur=S;
   $('mstrip').innerHTML=allMatches().map(M=>withS(M,()=>{
     const a=tally(0),b=tally(1),min=minuteNow();
-    return `<button class="mi${M===cur?' cur':''}${M.live?' live':''}" data-m="${M.id}" aria-pressed="${M===cur}"><span class="mt">${esc(stripName(nm(0)))} v ${esc(stripName(nm(1)))}</span><span class="ms">${a.sc} : ${b.sc}</span><small>${M.live?'Live · ':''}${PH[M.clock.phase]}${min?' · '+min+"'":''}</small></button>`})).join('');
+    return `<button class="mi${M===cur?' cur':''}${M.live?' live':''}" data-m="${M.id}" aria-pressed="${M===cur}"><span class="mt">${esc(stripName(nm(0)))} v ${esc(stripName(nm(1)))}</span><span class="ms">${a.sc} : ${b.sc}</span><small>${M.live?'Live · ':''}${M.clock.phase===4&&M.clock.et?'Full time (AET)':PH[M.clock.phase]}${min?' · '+min+"'":''}</small></button>`})).join('');
 }
 $('mclose').onclick=()=>{
   $('xtxt').textContent=matchName(S)+' is removed from this phone.'+(S.live?S.clock.phase===4?' Its full-time score stays in the Fixtures app as the result.':' Its live score is taken down from the Fixtures app.':'');
@@ -1187,7 +1246,7 @@ document.addEventListener('input',e=>{
   }
   if(el.id==='title'){S.title=el.value;render()}
   if(el.id==='note'){S.note=el.value;render()}
-  if(el.id==='len'){S.len=+el.value;render()}
+  if(el.id==='len'){if(S.clock.phase>=5)S.etLen=+el.value;else S.len=+el.value;render()}
 });
 $('undo').onclick=()=>{for(let i=S.log.length-1;i>=0;i--)if(S.log[i].k!=='m'){S.log.splice(i,1);break}render()};
 $('swap').onclick=()=>{S.teams.reverse();S.players.reverse();S.log.forEach(e=>{if(e.k!=='m')e.t=1-e.t});drawTeams();render()};
