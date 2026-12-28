@@ -292,8 +292,8 @@ function fmtTime(t){if(!t)return'';let[h,m]=t.split(':').map(Number);const ap=h>
 const whenText=(f,short)=>(short?fmtShort(f.date):fmtDay(f.date))+(f.time?', '+fmtTime(f.time):'');
 const total=s=>s[0]*3+s[1];
 const scoreTxt=s=>s[0]+'-'+s[1];
-// a schools season runs from September to April: 2026/27
-const seasonOf=d=>{const y=+d.slice(0,4),m=+d.slice(5,7),s=m>=8?y:y-1;return s+'/'+String(s+1).slice(2)};
+// a school season runs from September to August (games from September to April): 2026/27
+const seasonOf=d=>{const y=+d.slice(0,4),m=+d.slice(5,7),s=m>=9?y:y-1;return s+'/'+String(s+1).slice(2)};
 const fold=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function fetchT(url,ms=15e3){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
  // a copy marked x-offline came from the phone's store: there is no signal
@@ -548,7 +548,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceW
 </script>
 <!-- Visitor counter (GoatCounter): no cookies, nothing personal. Numbers at munstergaa.goatcounter.com -->
 <script>window.goatcounter={path:'/schools',title:'Schools'};</script>
-<script data-goatcounter="https://munstergaa.goatcounter.com/count" async src="https://gc.zgo.at/count.js"
+<script data-goatcounter="https://munstergaa.goatcounter.com/count" async src="/goatcounter.js"
  onload="if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)goatcounter.count({path:'schools-home-screen',title:'Schools opened from home screen',event:true})"></script>
 </body>
 </html>

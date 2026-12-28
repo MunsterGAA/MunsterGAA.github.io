@@ -10,7 +10,8 @@ no passwords, no personal details.
 
 Three official Munster GAA web apps on GitHub Pages, each a single HTML file with
 no build step. All work offline (service worker) and install to a phone's home screen.
-Each app opens its saved copy if the network hasn't answered in 4 seconds (a packed ground).
+Each app opens its saved copy if the network hasn't answered in 4 seconds (a packed ground), or if GitHub
+answers with an error page (a fault there, or a deploy under way).
 
 - **Score Tracker**: `index.html`, at https://munstergaa.github.io/index.html
 - **Fixtures app**: `fixtures/index.html`, at https://munstergaa.github.io/fixtures/
@@ -29,8 +30,8 @@ Each app opens its saved copy if the network hasn't answered in 4 seconds (a pac
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v27 → v28 …), `fixtures/sw.js` (fx-v53 → fx-v54 …) and/or
-   `schools/sw.js` (sc-v9 → sc-v10 …) for whichever app changed, so phones pick up the new files.
+1. Change `VERSION` in `sw.js` (v28 → v29 …), `fixtures/sw.js` (fx-v54 → fx-v55 …) and/or
+   `schools/sw.js` (sc-v10 → sc-v11 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
 2. Commit on the working branch, fast-forward `main` to it, push `main`.
@@ -58,13 +59,20 @@ Each app opens its saved copy if the network hasn't answered in 4 seconds (a pac
   teams weren't known when the list was made goes to the nearest-dated game it could be
   (names like "Round Robin 1st placed team" or "Clare or Waterford" count as not known yet).
   A title that names only the round ("– Semi-Final") goes to that round's nearest unmatched game.
+  For a game with an undecided side, each feed team must fit its own side (two Group A teams can't be
+  "Group A winners v Group B winners": in 2024 a refixed group game took over the league final that way).
+  A called-off game is titled "Match Off – …" (`OFF`): it shows "Match off" (OFF, no Tickets or Directions,
+  not in Next match; sharing says so). Called-off events are placed last, so a refixed game posted as a new event
+  takes the game, and the old "Match Off" event is then dropped; called off twice, the later one counts. A called-off
+  event never fills a game with an undecided side unless its title names the round (a round-robin final, "1st v
+  2nd", fits any two teams). An empty reply from the feed keeps the saved copy.
   An event with no title is skipped, and a saved feed the app can't read is dropped, so it always opens.
 - `MANUAL`: results typed in by hand, for games munster.gaa.ie never posts a result for.
 - Tickets and Directions (upcoming games only). `TICKETS`: Munster competitions and Munster club games go to
   https://munster.gaa.ie/fixtures/munster-gaa-tickets/, All-Ireland games to https://www.gaa.ie/tickets (the
   owner's links); ladies football and camogie get none (not sold by the GAA). munster.gaa.ie gives only a
   ground's name, so `mapsUrl()` opens Google Maps directions by name: `GROUNDS` turns sponsored names into
-  the everyday name and town (Zimmer Biomet Páirc Chíosóg → Cusack Park, Ennis), a bare club or village
+  the everyday name and town (Zimmer Biomet Páirc Chíosóg → Cusack Park, Ennis; but Cusack Park Mullingar stays Mullingar), a bare club or village
   name gets "GAA", and "venue TBC" gets no link. The ground's name and pin in gold are the link, with no
   "Directions" word (the owner's choice).
 - The card buttons (Share, Tickets, Details) use 12px words. A phone set to bigger text can still push a
@@ -80,7 +88,11 @@ Each app opens its saved copy if the network hasn't answered in 4 seconds (a pac
 - Staff mode: tapping the crest five times shows the Keep score buttons and the Score
   Tracker link on that phone only. Keep score opens the tracker with
   `?home&away&match&note&fx&day&day2`.
-- A past game with no result shows "Result to follow" in Results.
+- A game counts as played 3 hours after its throw-in time (unless a live score says it's still on): it leaves
+  Fixtures and Next match, and with no result yet it shows "Result to follow" in Results (no TV line).
+- Live scores are fetched as soon as the app opens (not after the whole feed has loaded), so an old saved
+  score doesn't show as LIVE at the ground. A game the scorer has finished stays on the Live tab as "Full time"
+  for up to 3 hours (it shows in Results too).
 
 ## Schools app (`schools/index.html`)
 
@@ -97,8 +109,14 @@ Each app opens its saved copy if the network hasn't answered in 4 seconds (a pac
   A failed run emails the owner. GitHub's machines sometimes can't reach munstergaapps.ie for a few minutes
   while it answers everyone else (runs on 22, 25 and 26 Dec 2026 failed that way): the job retries each page for
   about two minutes, then ends quietly with a warning, keeping the last copy and counting the miss (`missed` in
-  `data.json`). Only the third miss in a row fails the run and emails the owner. A change on the site (no
-  games found) fails at once, and so does any run started by hand.
+  `data.json`). The third miss in a row fails the run and emails the owner, then every 12th (about twice a day)
+  while it lasts. A miss (`Unreachable`) is no connection, a timeout, 5xx, 429 or 403 (a firewall), or a page
+  that comes back empty while the next one has games. Anything else that isn't the feed (404, a web page in
+  place of the data, `ok:false`) is a change on the site (`Changed`) and fails at once, as does "no games
+  found", and any run started by hand. If the Tables page has changed (no tables, or tables none of which
+  can be read) the games are saved, the last tables kept, and the run fails the first time, then about once a day
+  (every 24th run, `tfail` in `data.json`) while it lasts. The save step runs even after a
+  failed run (so the miss count is kept), and checks the copy is whole first. The job gives up after 7 minutes.
   GitHub turns off scheduled jobs in a public repository after 60 days with no activity: if the
   app's "Updated" date goes stale, check the Actions tab and switch the job back on.
 - To run it here: `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node schools/update.mjs schools/data.json`
@@ -115,6 +133,7 @@ Each app opens its saved copy if the network hasn't answered in 4 seconds (a pac
   Two later-round games that both read "Winner of Quarter Final v Winner of Quarter Final" on one
   day are kept apart (numbered), in the job and in the app.
 - A page with dates but no games stops the job (the site's layout has changed), keeping the last copy.
+- A school season runs September to August (`seasonOf`).
 - Tables come from its Tables tab (this season only). Its own order ignores the PPS tie-break, so
   the app re-orders level schools by the Munster PPS rules (head-to-head points, difference, scores,
   goals for, fewest goals against; then overall difference, then scores), using the head-to-head
@@ -133,6 +152,17 @@ Each app opens its saved copy if the network hasn't answered in 4 seconds (a pac
   the others under `gaa-scoreboard-others` (localStorage). A strip at the top switches.
   Two copies of the app can be open on one phone (the installed app and a tab opened by Keep
   score): each reads the other's saves back (`resync()`), so neither writes over the other's matches.
+- Go live: the login is read from storage each time (`freshAuth()`), so a copy of the app opened before
+  signing in doesn't think it's signed out and turn the live score off. A match opened with Keep score keeps its
+  teams (`fxt`): going live after typing other teams over them (a double-header, after New match) asks first.
+  Keep score for another game asks before replacing a match that has players typed, is live, or was opened for
+  another game. A take-down (switching live off, New match, Close or Replace) that fails for want of signal is
+  kept (`mgl.del`, with the time it was asked for) and tried again every minute and when the signal returns, for up
+  to 3 hours. A retry first reads the record and leaves it if it was sent since (another phone took the game over).
+  If the phone can't save the login (storage full), the one in memory is kept.
+- A score entered at half-time (catching up) counts in the 1st half. Team colours that aren't colours (a
+  damaged save, or a crafted link like ?home=constructor) are put back to the defaults.
+- No extra time yet: in a drawn knockout game, don't press Full time until the end of extra time.
 - A clock button ignores a tap within 0.7 seconds of the last one, so a double tap can't skip a
   phase (e.g. Start 2nd half straight to Full time).
 - Clock, goals and points, wides, frees, 65s/45s, penalties, cards, players, match log,
@@ -170,8 +200,9 @@ Each app opens its saved copy if the network hasn't answered in 4 seconds (a pac
 ## Testing
 
 - No test suite is kept in the repository. Use Playwright with a local web server, and
-  mock munster.gaa.ie, Firebase, raw.githubusercontent.com and gc.zgo.at with page routes (Firebase and GoatCounter
-  are blocked in cloud sessions; don't ask for access, it isn't needed).
+  mock munster.gaa.ie, Firebase, raw.githubusercontent.com and munstergaa.goatcounter.com with page routes (Firebase
+  and GoatCounter are blocked in cloud sessions; don't ask for access, it isn't needed). The Fixtures and Schools
+  apps start their service workers only on https: to test those, use a scratch copy with that check removed.
 - Live-score checks need the browser clock set to match day, because scores sent
   before throw-in are ignored.
 - Quick syntax check: extract the main `<script>` block and run `node --check` on it.
@@ -194,9 +225,13 @@ Each app opens its saved copy if the network hasn't answered in 4 seconds (a pac
 - Text boxes and menus are at least 16px on phones (the Score Tracker's match name and half length
   were smaller): iPhones zoom in on anything smaller when it's tapped.
 - Visitor counts: GoatCounter (`munstergaa`), no cookies. Paths `/score-tracker`, `/fixtures` and `/schools`.
+  The counting script is a copy kept on the site (`goatcounter.js`, GoatCounter's own, ISC licence), not
+  loaded from gc.zgo.at, so no other website's code runs on the pages where the staff login is stored.
 - Fonts: Barlow and Barlow Condensed, SIL Open Font License.
 
 ## Waiting on the owner
+
+- Extra time in the Score Tracker (suggested after the 28 Dec 2026 review).
 
 - Championship broadcasters.
 - Confirming the head-to-head tie-break rule.

@@ -85,20 +85,26 @@ function parse(html, results) {
 // munstergaapps.ie not answering at all (no connection, a timeout, a server error), as against a change on the site.
 // GitHub's machines can't always reach it for a few minutes while it answers everyone else, so a run that can't
 // reach it ends quietly, and only the third such run in a row fails (GitHub then emails the owner).
+// Unreachable: no connection, a timeout, a server error (5xx), "too many requests" (429) or a firewall (403).
+// Changed: any other answer that isn't the feed (404, a web page in place of the data, ok:false), which
+// means munstergaapps.ie has changed: that fails at once.
 class Unreachable extends Error {}
+class Changed extends Error {}
 const why = e => e.cause ? `${e.message} (${e.cause.code || e.cause.message})` : e.message;
+const DEADLINE = Date.now() + 7 * 60e3; // GitHub stops the job at 10 minutes: give up in good time if the site is crawling
 async function page(feed, n) {
   const url = `${SITE}/fixtures-results/?ajax=1&feed_type=${feed}&page=${n}&size=50`;
   for (let i = 0; ; i++) {
     try {
       const r = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'MunsterGAA-Schools-app (+https://munstergaa.github.io/schools/)' }, signal: AbortSignal.timeout(60e3) });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const j = await r.json();
-      if (!j || !j.ok) throw new Error('bad reply');
+      if (!r.ok) { const x = new Error('HTTP ' + r.status); x.changed = r.status < 500 && r.status !== 403 && r.status !== 429; throw x; }
+      let j;
+      try { j = await r.json(); } catch (x) { x.changed = x instanceof SyntaxError; throw x; } // not the data (a cut-off reply is a network fault)
+      if (!j || !j.ok) { const x = new Error('bad reply'); x.changed = true; throw x; }
       return j;
     } catch (e) {
       // munstergaapps.ie sometimes drops out for a minute: wait 10s, 30s, then 60s before giving up
-      if (i >= 3) throw new Unreachable(`${feed} page ${n}: ${why(e)}`);
+      if (i >= 3 || Date.now() > DEADLINE) throw new (e.changed ? Changed : Unreachable)(`${feed} page ${n}: ${why(e)}`);
       await new Promise(res => setTimeout(res, [10e3, 30e3, 60e3][i]));
     }
   }
@@ -111,6 +117,12 @@ async function read(feed, stopBefore) {
     const dates = [...(j.html || '').matchAll(/fix_res_date[^>]*>([^<]*)</g)].map(x => isoDate(x[1])).filter(Boolean).sort();
     // dates but no games: the site's layout has changed, so stop rather than save a copy with games missing
     if (dates.length && !/class="[^"]*\bhome_team/.test(j.html)) throw new Error(`${feed} page ${n}: no games found. munstergaapps.ie may have changed. Last copy kept.`);
+    if (!dates.length && j.hasMore) {
+      // an empty page that says there's more: if the next page has games, this one was a glitch, and stopping
+      // here would lose every older result; a run like that is counted as a miss
+      const k = await page(feed, n + 1);
+      if (/fix_res_date/.test(k.html || '')) throw new Unreachable(`${feed} page ${n}: came back empty`);
+    }
     if (!j.hasMore || !dates.length) break;
     if (stopBefore && dates[0] < stopBefore) break;
   }
@@ -123,7 +135,7 @@ async function readTables(uuids) {
   const r = await fetch(`${SITE}/fixtures-results/`, { headers: { 'User-Agent': 'MunsterGAA-Schools-app (+https://munstergaa.github.io/schools/)' }, signal: AbortSignal.timeout(60e3) });
   if (!r.ok) throw new Error('Tables page: HTTP ' + r.status);
   const html = await r.text(), at = html.indexOf('id="accordion_tables"');
-  if (at < 0) throw new Error('Tables page: no tables found');
+  if (at < 0) throw new Changed('Tables page: no tables found');
   const part = html.slice(at, html.indexOf('</footer>', at) > 0 ? html.indexOf('</footer>', at) : undefined);
   const tables = []; let code = '';
   const re = /<h3 class="grade">([^<]*)<\/h3>|data-comp_id="([^"]*)"|<h4[^>]*>([^<]*)<\/h4>([\s\S]*?)<\/table>/g;
@@ -144,6 +156,8 @@ async function readTables(uuids) {
     const t = { c: k, rows }, grp = /\bGroup\s*(\d+)/i.exec(title); if (grp) t.g = 'Group ' + grp[1];
     tables.push(t);
   }
+  // tables on the page but none could be read (e.g. a column added or taken away): the layout has changed
+  if (!tables.length && /<h4[^>]*>[\s\S]*?<\/table>/.test(part)) throw new Changed('Tables page: tables found but none could be read');
   return tables;
 }
 
@@ -158,10 +172,12 @@ try {
 } catch (e) {
   // a run started by hand always reports a failure; a scheduled one only after 3 misses in a row
   if (!(e instanceof Unreachable) || !old || process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') throw e;
+  // the count is saved every time (the workflow saves the copy even when this run fails), so an outage
+  // emails at the 3rd miss in a row, then only every 12th (about twice a day), not on every run
   const missed = (old.missed || 0) + 1;
-  if (missed >= 3) throw new Error(`${e.message}. munstergaapps.ie hasn't answered for ${missed} checks in a row (last good check ${old.checked}). Last copy kept.`);
   writeFileSync(file, JSON.stringify({ ...old, missed }));
-  console.log(`::warning::munstergaapps.ie didn't answer (${e.message}). Missed check ${missed} of 3: no email unless 3 in a row. Last copy kept.`);
+  if (missed === 3 || missed > 3 && (missed - 3) % 12 === 0) throw new Error(`${e.message}. munstergaapps.ie hasn't answered for ${missed} checks in a row (last good check ${old.checked}). Last copy kept.`);
+  console.log(`::warning::munstergaapps.ie didn't answer (${e.message}). Missed check ${missed} in a row: an email goes at the 3rd, then every 12th. Last copy kept.`);
   process.exit(0);
 }
 const uuidOf = g => (/([0-9a-f]{8}-[0-9a-f-]{27,})\/?$/.exec(g.u || '') || [])[1];
@@ -181,14 +197,23 @@ const links = [...new Set([...fixtures, ...results].map(g => g.u).filter(Boolean
 const at = new Map(links.map((u, i) => [u, i]));
 for (const g of [...fixtures, ...results]) { if (g.u) g.u = at.get(g.u); else delete g.u; }
 const uuids = new Map([...fixtures, ...results].filter(g => typeof g.u === 'number').map(g => [uuidOf({ u: links[g.u] }), g.c]));
-let tables;
-try { tables = await readTables(uuids); } catch (e) { console.warn(e.message + '. Last tables kept.'); tables = old?.tables || []; }
+// the tables page not answering: keep the last tables. Its layout changed: keep them too, save the games,
+// and fail the run (after saving) so the owner hears of it: the first time, then about once a day (every 24th
+// run, counted in tfail) while it lasts, not on every run
+let tables, tablesChanged = '';
+try { tables = await readTables(uuids); } catch (e) { if (e instanceof Changed) tablesChanged = e.message; console.warn(e.message + '. Last tables kept.'); tables = old?.tables || []; }
 const data = { links, tables, fixtures: dedupe(fixtures), results: dedupe(results) };
 if (data.fixtures.length + data.results.length < 50) throw new Error('Too few games read: munstergaapps.ie may have changed. Last copy kept.');
 
 // at: when a game last changed. checked: when munstergaapps.ie was last read (the app shows this).
 const now = new Date().toISOString();
 const same = old && JSON.stringify({ links: old.links, tables: old.tables, fixtures: old.fixtures, results: old.results }) === JSON.stringify(data);
-writeFileSync(file, JSON.stringify({ at: same && old.at || now, checked: now, ...data }));
+const tfail = tablesChanged ? (old?.tfail || 0) + 1 : 0;
+writeFileSync(file, JSON.stringify({ at: same && old.at || now, checked: now, ...(tfail ? { tfail } : {}), ...data }));
+if (tablesChanged) {
+  const msg = `${tablesChanged}: munstergaapps.ie may have changed (${tfail} check${tfail > 1 ? 's' : ''} in a row). Games saved, last tables kept.`;
+  if (tfail % 24 === 1 || process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') { console.error(msg); process.exit(1); }
+  console.log('::warning::' + msg + ' An email goes about once a day while this lasts.');
+}
 if (same) { console.log('No change to the games. Time of check saved.'); process.exit(0); }
 console.log(`Saved ${data.fixtures.length} fixtures, ${data.results.length} results and ${tables.length} group tables to ${file}.`);

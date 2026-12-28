@@ -1,6 +1,6 @@
 // Keeps the Schools app working with no signal. Change VERSION whenever you upload new files.
 // Its stores are named "sc-…" so they never clash with the other apps'.
-const VERSION = 'sc-v9';
+const VERSION = 'sc-v10';
 const FILES = [
   './', 'manifest.webmanifest', 'data.json', '../fixtures/crest.png',
   '../fonts/barlow-400.woff2', '../fonts/barlow-600.woff2',
@@ -27,9 +27,11 @@ self.addEventListener('fetch', e => {
     const stored = () => caches.match(key).then(hit => hit && isData ? new Response(hit.body, { headers: { 'Content-Type': 'application/json', 'x-offline': '1' } }) : hit);
     const net = fetch(req).then(r => { if (keep && r.ok) { const copy = r.clone(); caches.open(VERSION).then(c => c.put(key, copy)); } return r; });
     net.catch(() => {});
+    // an error page from GitHub (a fault there, or a deploy under way): use the stored copy instead, if there is one
+    const good = keep ? net.then(r => r.ok ? r : stored().then(hit => hit || r)) : net;
     // a poor signal can hang for a minute: after 4 seconds, open the stored page if there is one
-    const slow = isData ? net : new Promise(res => setTimeout(res, 4000)).then(() => caches.match(key)).then(hit => hit || net);
-    e.respondWith(Promise.race([net, slow]).catch(stored));
+    const slow = isData ? good : new Promise(res => setTimeout(res, 4000)).then(() => caches.match(key)).then(hit => hit || good);
+    e.respondWith(Promise.race([good, slow]).catch(stored));
     return;
   }
   e.respondWith(caches.match(req).then(hit => hit || fetch(req)));

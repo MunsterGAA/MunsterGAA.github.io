@@ -4,8 +4,10 @@
 # The copy is kept on its own branch, "schools-data", so it never gets in the way of
 # changes to the apps. The Schools app reads it from raw.githubusercontent.com.
 # Every run saves the time of the check, which the app shows as "Updated".
-# If munstergaapps.ie doesn't answer, the run ends quietly and keeps the last copy; only the third
-# such run in a row fails (GitHub then emails the owner). See schools/update.mjs.
+# If munstergaapps.ie doesn't answer, the run ends quietly and keeps the last copy; the third such run
+# in a row fails (GitHub then emails the owner), then every 12th. See schools/update.mjs.
+# The copy is saved even when a run fails, so the count of missed checks (and, if only the tables page
+# has changed, the new games) are kept.
 name: Schools games
 on:
   schedule:
@@ -34,9 +36,12 @@ jobs:
       - name: Copy the games
         run: node schools/update.mjs out/data.json ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '23 2 * * *') && '--full' || '' }}
       - name: Save the copy
+        if: ${{ !cancelled() }}
         run: |
           cd out
+          if [ ! -f data.json ]; then echo "No copy to save."; exit 0; fi
           if [ -f before.json ] && cmp -s data.json before.json; then echo "Nothing changed."; exit 0; fi
+          node -e "JSON.parse(require('fs').readFileSync('data.json','utf8'))" || { echo "The copy is damaged: not saved."; exit 1; }
           rm -f before.json
           git init -q -b schools-data
           git config user.name "github-actions[bot]"

@@ -1,6 +1,6 @@
 // Keeps the Fixtures app working with no signal. Change VERSION whenever you upload new files.
 // Its stores are named "fx-…" so they never clash with the Score Tracker's.
-const VERSION = 'fx-v53';
+const VERSION = 'fx-v54';
 const FILES = [
   './', 'manifest.webmanifest', 'crest.png',
   'tv/streamsport.png', 'tv/gaaplus.png', 'tv/tg4.png', 'tv/rte.png', 'tv/sporttg4-youtube.png',
@@ -24,9 +24,11 @@ self.addEventListener('fetch', e => {
     const path = new URL(req.url).pathname, app = path === '/fixtures/' || path === '/fixtures/index.html';
     const net = fetch(req).then(r => { if (app && r.ok) { const copy = r.clone(); caches.open(VERSION).then(c => c.put('./', copy)); } return r; });
     net.catch(() => {});
+    // an error page from GitHub (a fault there, or a deploy under way): open the stored copy instead, if there is one
+    const good = app ? net.then(r => r.ok ? r : caches.match('./').then(hit => hit || r)) : net;
     // a poor signal (a packed ground) can hang for a minute: after 4 seconds, open the stored copy if there is one
-    const slow = new Promise(res => setTimeout(res, 4000)).then(() => caches.match('./')).then(hit => hit || net);
-    e.respondWith(Promise.race([net, slow]).catch(() => caches.match('./')));
+    const slow = new Promise(res => setTimeout(res, 4000)).then(() => caches.match('./')).then(hit => hit || good);
+    e.respondWith(Promise.race([good, slow]).catch(() => caches.match('./')));
     return;
   }
   e.respondWith(caches.match(req).then(hit => hit || fetch(req)));

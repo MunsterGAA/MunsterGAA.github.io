@@ -15,6 +15,7 @@ Replace the files and change `VERSION` in `sw.js` (v1 → v2 …) so phones
 pick up the new version.
 
 Fonts: Barlow and Barlow Condensed, SIL Open Font License.
+Visitor counter: `goatcounter.js` is a copy of GoatCounter's own script (ISC licence), kept on this site.
 
 ## Fixtures app
 

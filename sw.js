@@ -1,6 +1,6 @@
 // Keeps the app working with no signal: everything is stored on the phone
 // after the first visit. Change VERSION whenever you upload new files.
-const VERSION = 'v27';
+const VERSION = 'v28';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'fonts/barlow-400.woff2', 'fonts/barlow-600.woff2',
@@ -26,9 +26,11 @@ self.addEventListener('fetch', e => {
     const app = path === '/' || path === '/index.html';
     const net = fetch(req).then(r => { if (app && r.ok) { const copy = r.clone(); caches.open(VERSION).then(c => c.put('index.html', copy)); } return r; });
     net.catch(() => {});
+    // an error page from GitHub (a fault there, or a deploy under way): open the stored app instead, if there is one
+    const good = app ? net.then(r => r.ok ? r : caches.match('index.html').then(hit => hit || r)) : net;
     // a poor signal (a packed ground) can hang for a minute: after 4 seconds, open the stored app if there is one
-    const slow = app ? new Promise(res => setTimeout(res, 4000)).then(() => caches.match('index.html')).then(hit => hit || net) : net;
-    e.respondWith(Promise.race([net, slow]).catch(() => caches.match('index.html')));
+    const slow = app ? new Promise(res => setTimeout(res, 4000)).then(() => caches.match('index.html')).then(hit => hit || good) : good;
+    e.respondWith(Promise.race([good, slow]).catch(() => caches.match('index.html')));
     return;
   }
   e.respondWith(caches.match(req).then(hit => hit || fetch(req)));

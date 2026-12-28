@@ -512,9 +512,12 @@ function migrate(x){
   }
   return {...def(),teams:x.teams,log,clock:{...newClock(),phase:half===2?2:0}};
 }
+const isCol=c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c);
+// a colour that isn't a colour (a damaged save) would stop the app drawing: put the default back
+function cleanCols(m){const d=def().teams;(m.teams||[]).forEach((t,i)=>{if(t&&!isCol(t.color))t.color=(d[i]||d[1]).color});return m}
 function load(saved){
-  if(saved&&saved.teams)return migrate(saved);
-  try{return migrate(JSON.parse(localStorage.getItem(KEY)))}catch(e){return def()}
+  if(saved&&saved.teams)return cleanCols(migrate(saved));
+  try{return cleanCols(migrate(JSON.parse(localStorage.getItem(KEY))))}catch(e){return def()}
 }
 // other matches kept on this phone (scored from one phone at the same time); S is the one on screen
 const OKEY='gaa-scoreboard-others';
@@ -526,7 +529,7 @@ function save(){if(quiet)return;try{localStorage.setItem(KEY,JSON.stringify(S));
 function resync(){
   let s,o;try{s=localStorage.getItem(KEY);o=localStorage.getItem(OKEY)}catch(e){return}
   if(!S||(s===JSON.stringify(S)&&o===JSON.stringify(OTHERS)))return; // nothing new
-  let all;try{all=[JSON.parse(s),...(JSON.parse(o)||[])].filter(m=>m&&m.teams).map(migrate)}catch(e){return}
+  let all;try{all=[JSON.parse(s),...(JSON.parse(o)||[])].filter(m=>m&&m.teams).map(m=>cleanCols(migrate(m)))}catch(e){return}
   if(!all.length)return;
   S=all.find(m=>m.id===S.id)||all[0];OTHERS=all.filter(m=>m!==S);
   quiet=true;try{redrawAll()}finally{quiet=false}
@@ -539,7 +542,7 @@ function withS(M,fn){const keep=S;S=M;try{return fn()}finally{S=keep}}
 
 /* ---------- clock ---------- */
 const elapsed=()=>S.clock.acc+(S.clock.run?Date.now()-S.clock.since:0);
-const curHalf=()=>S.clock.phase>=2?2:1;
+const curHalf=()=>S.clock.phase>=3?2:1;
 function minuteNow(){
   const c=S.clock;if(c.phase!==1&&c.phase!==3)return null;
   const m=Math.max(1,Math.ceil(elapsed()/60000)),L=S.len,off=c.phase===3?L:0;
@@ -611,7 +614,7 @@ function tally(t,half){
   const shots=s.g+s.p+s.w;s.acc=shots?Math.round((s.g+s.p)/shots*100)+'%':'–';
   return s;
 }
-const onCol=hex=>{const n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;return(r*299+g*587+b*114)/1000>150?'#111':'#fff'};
+const onCol=hex=>{if(!isCol(hex))return'#fff';const n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;return(r*299+g*587+b*114)/1000>150?'#111':'#fff'};
 const nm=i=>S.teams[i].name.trim()||(i?'Team B':'Team A');
 
 function drawTeams(){
@@ -901,13 +904,19 @@ $('phsave').onclick=()=>{
    switches it on. The score goes to Firebase (project munster-gaa-live); the Fixtures app reads it. */
 const LIVE={key:'AIzaSyDLCK5kIOnYzJXFU-cwAQtM-09hiF3Q1Wo',db:'https://munster-gaa-live-default-rtdb.europe-west1.firebasedatabase.app'};
 const AKEY='mgl.auth';
-let auth=(()=>{try{return JSON.parse(localStorage.getItem(AKEY))}catch(e){return null}})();
-const setAuth=a=>{auth=a;try{a?localStorage.setItem(AKEY,JSON.stringify(a)):localStorage.removeItem(AKEY)}catch(e){}};
+// read afresh each time: another copy of the app (the installed one, or a Keep score tab) may have signed in
+// or refreshed the login since this copy opened. undefined: storage can't be read, so keep what's in memory
+const readAuth=()=>{try{return JSON.parse(localStorage.getItem(AKEY))}catch(e){return undefined}};
+let auth=readAuth()||null;
+// if the phone couldn't save the login (storage full), keep the one in memory rather than read back the old one
+let authUnsaved=false;
+const freshAuth=()=>{const a=authUnsaved?undefined:readAuth();if(a!==undefined)auth=a;return auth};
+const setAuth=a=>{auth=a;try{a?localStorage.setItem(AKEY,JSON.stringify(a)):localStorage.removeItem(AKEY);authUnsaved=false}catch(e){authUnsaved=true}};
 const LV={};
 function tfetch(url,opt,ms=10e3){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(url,{...opt,signal:c.signal}).finally(()=>clearTimeout(t))}
 const lvOf=fx=>LV[fx]||(LV[fx]={busy:false,again:false,timer:0,sent:0,err:''});
 async function token(){
-  if(!auth)throw new Error('signin');
+  if(!freshAuth())throw new Error('signin');
   if(auth.id&&Date.now()<auth.exp-120e3)return auth.id;
   const r=await tfetch('https://securetoken.googleapis.com/v1/token?key='+LIVE.key,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(auth.refresh)});
   const d=await r.json().catch(()=>({}));
@@ -940,10 +949,11 @@ async function liveSend(M=S){
   lv.p=(async()=>{try{
     const body=()=>JSON.stringify(withS(M,livePayload));
     let r=await tfetch(livePath(M.fx)+await token(),{method:'PUT',body:body()});
-    if(r.status===401){if(auth)auth.exp=0;r=await tfetch(livePath(M.fx)+await token(),{method:'PUT',body:body()})}
+    if(r.status===401){if(freshAuth())setAuth({...auth,exp:0});r=await tfetch(livePath(M.fx)+await token(),{method:'PUT',body:body()})}
     if(r.status===401||r.status===403)throw new Error('denied');
     if(!r.ok)throw new Error('net');
     lv.sent=Date.now();lv.err='';
+    if(pendingDel().some(d=>d.fx===M.fx))setPending(pendingDel().filter(d=>d.fx!==M.fx)); // live again: nothing to take down
   }catch(e){
     lv.err=e.message==='signin'?'signin':e.message==='denied'?'denied':'net';
     // signed out: every live match on this phone stops, and each says why
@@ -951,15 +961,29 @@ async function liveSend(M=S){
   }})();
   await lv.p;
   lv.busy=false;drawLive();drawStrip();
-  if(lv.again){lv.again=false;liveSend(M)}
+  if(lv.again){lv.again=false;liveSend(allMatches().find(m=>m.fx===M.fx)||M)}
 }
-function liveSoon(){if(!S.live||!S.fx)return;const lv=lvOf(S.fx),M=S;clearTimeout(lv.timer);lv.timer=setTimeout(()=>liveSend(M),400)}
-async function liveDel(fx){
+function liveSoon(){if(!S.live||!S.fx)return;const lv=lvOf(S.fx),M=S;clearTimeout(lv.timer);lv.timer=setTimeout(()=>liveSend(allMatches().find(m=>m.fx===M.fx)||M),400)}
+// since: when a take-down that failed (no signal) was first asked for, on a retry
+async function liveDel(fx,since){
   const lv=lvOf(fx);clearTimeout(lv.timer);lv.again=false;
   try{await lv.p}catch(e){}
   if(allMatches().some(m=>m.fx===fx&&m.live))return; // switched back on meanwhile
-  try{await tfetch(livePath(fx)+await token(),{method:'DELETE'})}catch(e){}
+  const at=since||Date.now();let ok=false;
+  try{
+    // a retry: if the score has been sent since (another phone took the game over), leave it alone
+    if(since){const g=await tfetch(livePath(fx)+await token());if(g.ok){const rec=await g.json();if(!rec||!(rec.t<=since))ok=true}}
+    if(!ok){let r=await tfetch(livePath(fx)+await token(),{method:'DELETE'});
+      if(r.status===401){if(freshAuth())setAuth({...auth,exp:0});r=await tfetch(livePath(fx)+await token(),{method:'DELETE'})}
+      ok=r.ok}}catch(e){}
+  // no signal: remember it, so the old score doesn't stay up in the Fixtures app; give up after 3 hours
+  // (the longest the Fixtures app shows a score)
+  const p=pendingDel().filter(d=>d.fx!==fx);if(!ok&&Date.now()-at<3*36e5)p.push({fx,at});setPending(p);
 }
+const DKEY='mgl.del';
+function pendingDel(){try{const a=JSON.parse(localStorage.getItem(DKEY));return Array.isArray(a)?a.filter(d=>d&&typeof d.fx==='string'&&typeof d.at==='number'):[]}catch(e){return[]}}
+function setPending(a){try{a.length?localStorage.setItem(DKEY,JSON.stringify(a)):localStorage.removeItem(DKEY)}catch(e){}}
+function retryDel(){if(navigator.onLine===false)return;for(const d of pendingDel())if(!allMatches().some(m=>m.fx===d.fx&&m.live))liveDel(d.fx,d.at)}
 // keep the screen on while any match on this phone is live: a locked phone sends nothing
 let wake=null,waking=false;
 async function syncWake(){
@@ -989,11 +1013,22 @@ $('lsw').onclick=()=>{
   // switching off mid-match takes the score down; after full time it stays as the result
   const lv=lvOf(S.fx);
   if(S.live){S.live=false;lv.err='';save();if(S.clock.phase!==4)liveDel(S.fx);drawLive();drawStrip();return}
-  dayCheck(()=>{
-    if(!auth){$('lerr').hidden=true;$('lpw').value='';$('ldlg').showModal();return}
+  teamCheck(()=>dayCheck(()=>{
+    if(!freshAuth()){$('lerr').hidden=true;$('lpw').value='';$('ldlg').showModal();return}
     S.live=true;lv.err='';lv.sent=0;save();drawLive();drawStrip();liveSend();
-  });
+  }));
 };
+// opened for one game, then the teams were typed over for another (a double-header, after New match):
+// going live would put the other game's score on the first game in the Fixtures app, so ask first
+const tnorm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+function teamCheck(go){
+  const was=S.fxt;
+  if(!Array.isArray(was)||[0,1].map(i=>tnorm(S.teams[i].name)).sort().join('|')===was.map(tnorm).sort().join('|'))return go();
+  $('ghead').textContent='Different teams';
+  $('gtxt').textContent='This match was opened from the Fixtures app for '+was[0]+' v '+was[1]+'. Going live would show '+matchName(S)+' in its place. To show another game live, open it with Keep score in the Fixtures app.';
+  $('gyes').onclick=()=>{$('gdlg').close();go()};$('gno').onclick=()=>$('gdlg').close();
+  $('gdlg').showModal();
+}
 // Go live is for match day: ask first if this match is on another day
 function dayCheck(go){
   // today in Irish time, the same as the fixture dates
@@ -1018,8 +1053,10 @@ $('lform').onsubmit=async e=>{
 };
 // keep the minute fresh while a half is in play, and resend when the signal comes back
 // every live match on this phone, not just the one on screen
-setInterval(()=>{for(const M of allMatches())if(M.live&&(M.clock.phase===1||M.clock.phase===3||lvOf(M.fx).err==='net'))liveSend(M);drawStrip()},60e3);
-addEventListener('online',()=>{for(const M of allMatches())if(M.live)liveSend(M)});
+setInterval(()=>{for(const M of allMatches())if(M.live&&(M.clock.phase===1||M.clock.phase===3||lvOf(M.fx).err==='net'))liveSend(M);retryDel();drawStrip()},60e3);
+addEventListener('online',()=>{for(const M of allMatches())if(M.live)liveSend(M);retryDel()});
+setTimeout(retryDel,3000);
+addEventListener('storage',e=>{if(e.key===AKEY||e.key===null){freshAuth();drawLive()}});
 
 // Opened from the Fixtures app with "Keep score": fill in the match name and teams.
 // Munster counties get their own colours.
@@ -1031,9 +1068,9 @@ function readFixture(){
   return {home,away,match:q.get('match')||'',note:q.has('note')?q.get('note'):null,fx:q.get('fx')||'',day:q.get('day')||'',day2:q.get('day2')||''};
 }
 function setUp(M,p){
-  M.log=[];M.clock=newClock();M.players=[{},{}];M.note='';M.live=false;M.fx=p.fx;
+  M.log=[];M.clock=newClock();M.players=[{},{}];M.note='';M.live=false;M.fx=p.fx;M.fxt=[p.home,p.away];
   M.teams[0].name=p.home;M.teams[1].name=p.away;
-  [p.home,p.away].forEach((n,i)=>{const c=COUNTY_COL[n.trim().toLowerCase()];if(c)M.teams[i].color=c});
+  [p.home,p.away].forEach((n,i)=>{const k=n.trim().toLowerCase();if(Object.prototype.hasOwnProperty.call(COUNTY_COL,k))M.teams[i].color=COUNTY_COL[k]});
   M.title=p.match||M.title;if(p.note!=null)M.note=p.note;
   M.day=p.day||'';M.day2=p.day2||p.day||'';
 }
@@ -1059,7 +1096,8 @@ async function fromFixtures(p){
   // already on this phone: just go to it
   const hit=allMatches().find(m=>p.fx?m.fx===p.fx:m.teams[0].name===p.home&&m.teams[1].name===p.away&&m.title===(p.match||m.title));
   if(hit){if(p.day){hit.day=p.day;hit.day2=p.day2||p.day;save()}switchTo(hit);return}
-  const started=S.log.length||S.clock.phase>0;
+  const typed=S.players.some(x=>Object.values(x||{}).some(v=>String(v).trim()));
+  const started=S.log.length||S.clock.phase>0||S.live||S.fx||typed;
   if(!started){dropLive(S);setUp(S,p)}
   else{
     const c=await askAdd(p);if(!c)return;
@@ -1121,7 +1159,7 @@ $('xyes').onclick=()=>{
 };
 function start(data){
   S=load(data&&data.S);S.id=S.id||1;
-  try{OTHERS=(JSON.parse(localStorage.getItem(OKEY))||[]).map(migrate).filter(m=>m&&m.teams)}catch(e){OTHERS=[]}
+  try{OTHERS=(JSON.parse(localStorage.getItem(OKEY))||[]).map(m=>cleanCols(migrate(m))).filter(m=>m&&m.teams)}catch(e){OTHERS=[]}
   OTHERS.forEach((m,i)=>m.id=m.id||2+i);
   redrawAll();
   fromFixtures(readFixture());
@@ -1231,7 +1269,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('l
 </script>
 <!-- Visitor counter (GoatCounter): no cookies, nothing personal. Numbers at munstergaa.goatcounter.com -->
 <script>window.goatcounter={path:'/score-tracker',title:'Score Tracker'};</script>
-<script data-goatcounter="https://munstergaa.goatcounter.com/count" async src="https://gc.zgo.at/count.js"
+<script data-goatcounter="https://munstergaa.goatcounter.com/count" async src="/goatcounter.js"
  onload="if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)goatcounter.count({path:'score-tracker-home-screen',title:'Score Tracker opened from home screen',event:true})"></script>
 </body>
 </html>
