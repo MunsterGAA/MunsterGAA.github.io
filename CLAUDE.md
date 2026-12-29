@@ -268,7 +268,9 @@ file or page on the site opened in the browser is left to the network.
   after each app's manifest link gives Samsung Internet `manifest-samsung.webmanifest` instead:
   the same settings without the maskable icon. Keep each pair in step when one changes.
 - The Fixtures app's header reads "Munster GAA Fixtures" over "Fixtures, Results, Tables & News" (the owner's
-  wording, 29 Dec 2026; a shorter "Munster GAA" alone was tried and turned down).
+  wording, 29 Dec 2026; a shorter "Munster GAA" alone was tried and turned down). The Schools app's reads
+  "Munster GAA Schools" over "Fixtures, Results & News" (the owner's wording, 29 Dec 2026, in place of "Post Primary
+  Fixtures and Results").
 - The white header (crest, title, button and gold line) stays at the top while the page scrolls in
   the Fixtures and Schools apps (`position:sticky`), except on a phone turned on its side.
 - No Calendar button in the Fixtures or Schools apps: the owner removed it (26 Dec 2026), as people don't use it.
@@ -284,6 +286,7 @@ file or page on the site opened in the browser is left to the network.
 
 ## Waiting on the owner
 
+- Schools app header line "Fixtures, Results & News": preview sent 29 Dec 2026, not live yet.
 - Championship broadcasters.
 - Confirming the head-to-head tie-break rule.
 - Schools app: school names spelled two ways (list sent to the owner) and competition names.

@@ -2,7 +2,7 @@
   "id": "/schools/",
   "name": "Munster GAA Schools",
   "short_name": "Schools",
-  "description": "Munster GAA Post Primary Schools fixtures, results and tables.",
+  "description": "Munster GAA Post Primary Schools fixtures, results, tables and news.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
