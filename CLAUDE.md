@@ -50,7 +50,7 @@ answers with an error page (a fault there, or a deploy under way).
   U20H, U20F, MH, MF. Choices: All/Hurling/Football, then a competition; the full name of the
   chosen one shows underneath, and Tables then lists its knockout games too.
 - "Next 7 days" (gold button after All, `week`): every game in the app, club games included, from
-  today to 6 days ahead; on Results it reads "Last 7 days". Hidden on Tables. Works with My county
+  today to 6 days ahead; on Results it reads "Last 7 days". Hidden on Tables and News. Works with My county
   and Hurling/Football; a quiet week names the next game.
 - Each time it opens it reads the munster.gaa.ie events feed
   (`/wp-json/tribe/events/v1/events`), and `build()` merges new dates, times, venues
@@ -67,6 +67,13 @@ answers with an error page (a fault there, or a deploy under way).
   event never fills a game with an undecided side unless its title names the round (a round-robin final, "1st v
   2nd", fits any two teams). An empty reply from the feed keeps the saved copy.
   An event with no title is skipped, and a saved feed the app can't read is dropped, so it always opens.
+- News tab (after Tables): the latest 20 stories from munster.gaa.ie/news/ (WordPress `/wp-json/wp/v2/posts`,
+  then `/media?include=` for the photos' addresses: about 12 KB in all; `_embed` would be 375 KB). Read when the
+  tab is open, again after 10 minutes or with the refresh button; saved (`news`), so it shows with no signal.
+  Hurling and Football show categories 52 and 51; My county doesn't apply. Titles and summaries are read as plain
+  text; only links and photos on munster.gaa.ie are kept. The newest story is large, the rest are rows; each
+  opens the story on munster.gaa.ie. With Live showing there are five tabs: a small phone set to bigger text
+  gets smaller tab words (`fitActs()`).
 - `MANUAL`: results typed in by hand, for games munster.gaa.ie never posts a result for.
 - Tickets and Directions (upcoming games only). `TICKETS`: Munster competitions and Munster club games go to
   https://munster.gaa.ie/fixtures/munster-gaa-tickets/, All-Ireland games to https://www.gaa.ie/tickets (the
@@ -240,6 +247,7 @@ answers with an error page (a fault there, or a deploy under way).
 
 ## Waiting on the owner
 
+- News tab in the Fixtures app: preview sent 29 Dec 2026, not live yet.
 - Championship broadcasters.
 - Confirming the head-to-head tie-break rule.
 - Schools app: school names spelled two ways (list sent to the owner) and competition names.

@@ -82,9 +82,10 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .next .count{display:inline-block;margin-top:8px;background:var(--lamp);color:var(--board);font:800 17px "Barlow Condensed",sans-serif;padding:3px 10px;border-radius:8px}
 
 .tabs{display:flex;background:var(--board);border-radius:12px;padding:3px;gap:3px;scroll-margin-top:calc(96px + env(safe-area-inset-top))} /* clear of the header when the LIVE button scrolls to it */
-.tabs button{flex:1;background:transparent;min-height:36px;font-size:15px;border-radius:9px}
+.tabs button{flex:1 1 auto;min-width:0;padding:0 4px;background:transparent;min-height:36px;font-size:15px;border-radius:9px} /* five tabs with Live and News: each as wide as its word needs */
 .tabs button[aria-selected=true]{background:var(--lamp);color:var(--board)}
 .tabs button[hidden]{display:none}
+.tabs.tight button{font-size:12.5px} /* a small phone set to bigger text: smaller words, so all five fit (fitActs) */
 #livetab{color:#fff;background:#ff4d4f2e;gap:6px}
 #livetab::before{content:"";width:7px;height:7px;border-radius:50%;background:#ff4d4f;animation:blink 1.4s infinite}
 #livetab[aria-selected=true]{background:#ff4d4f;color:#fff}#livetab[aria-selected=true]::before{background:#fff}
@@ -153,6 +154,21 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 .next .row:empty{display:none}
 .next .lvrow .tv{margin:0;flex-wrap:nowrap}.next .lvrow .count{flex:none;margin-left:auto}
 .empty{color:var(--muted);text-align:center;padding:24px 8px;background:var(--panel);border-radius:14px}
+/* News, from munster.gaa.ie: the newest story large, the rest as rows; each opens the story on munster.gaa.ie */
+.news{display:flex;flex-direction:column;gap:10px}
+.nw{display:flex;gap:12px;align-items:flex-start;background:var(--panel);border-radius:14px;padding:10px;box-shadow:inset 0 0 0 1px #ffffff10;color:var(--ink);text-decoration:none}
+.nw .ph{flex:none;width:118px;aspect-ratio:16/9;border-radius:9px;overflow:hidden;background:var(--board) url(crest.png) center/auto 58% no-repeat}
+.nw .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.nw .tx{min-width:0;display:flex;flex-direction:column;gap:3px}
+.nw .nm{font-size:12px;color:var(--lamp);font-weight:600}
+.nw h3{font:600 16px/1.25 Barlow,sans-serif;color:var(--ink);letter-spacing:0;text-transform:none;margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.nw p{margin:0;font-size:14px;line-height:1.4;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.nw.lead{flex-direction:column;padding:0 0 12px;overflow:hidden}
+.nw.lead .ph{width:100%;border-radius:0}
+.nw.lead .tx{padding:0 14px;gap:5px}
+.nw.lead h3{font:800 24px/1.1 "Barlow Condensed",sans-serif}
+.nnote{font-size:13px;color:var(--muted);text-align:center}
+.nmore{display:block;text-align:center;color:var(--lamp);font-weight:600;padding:8px}
 
 .tbl{background:var(--panel);border-radius:14px;padding:12px;overflow-x:auto}
 .tbl h3{margin-bottom:8px}
@@ -200,13 +216,14 @@ footer{font-size:12px;color:var(--dim);text-align:center;line-height:1.6;padding
   <button role="tab" data-tab="fixtures" aria-selected="true">Fixtures</button>
   <button role="tab" data-tab="results" aria-selected="false">Results</button>
   <button role="tab" data-tab="tables" aria-selected="false">Tables</button>
+  <button role="tab" data-tab="news" aria-selected="false">News</button>
  </div>
 
  <div class="pickers">
   <div class="seg" id="chips" role="group" aria-label="Hurling or football">
    <button data-sport="all" aria-pressed="true">All</button><button data-sport="Hurling" aria-pressed="false">Hurling</button><button data-sport="Football" aria-pressed="false">Football</button>
   </div>
-  <div class="prow"><b>Comp</b><div class="chips" id="comps" role="group" aria-label="Competition"></div></div>
+  <div class="prow" id="prow"><b>Comp</b><div class="chips" id="comps" role="group" aria-label="Competition"></div></div>
  </div>
  <div class="ctitle" id="ctitle" hidden></div>
 
@@ -655,7 +672,7 @@ function inWeek(f){
  const t=today(),first=f.weekend?addDays(f.date,-1):f.date;
  return tab==='results'?f.date>=addDays(t,-6)&&first<=t:f.date>=t&&first<=addDays(t,6);
 }
-const weekOn=()=>week&&tab!=='tables';
+const weekOn=()=>week&&tab!=='tables'&&tab!=='news';
 function visible(){
  return FX.filter(f=>(sport==='all'||f.sport===sport)&&(!comp||f.comp===comp)&&(!county||isMine(f))&&(!weekOn()||inWeek(f)));
 }
@@ -694,6 +711,7 @@ function listRows(){
 function drawList(){
  const el=$('list'),t=today();
  if(tab==='tables')return drawTables();
+ if(tab==='news')return drawNews(el);
  if(tab==='live'){setHTML(el,liveRows().map(f=>card(f,true)).join('')||'<div class="empty">No live games right now.</div>');return}
  const rows=listRows();
  if(!rows.length){
@@ -759,7 +777,7 @@ function drawComps(){
  setHTML($('comps'),`<button data-comp="" aria-pressed="${!comp&&!weekOn()}">All</button>`+
   (tab==='tables'?'':`<button class="wk" data-comp="7d" aria-pressed="${weekOn()}">${wk}</button>`)+keys.map(c=>
   `<button data-comp="${c}" aria-pressed="${comp===c}" title="${esc(COMPS[c].name)}">${esc(COMPS[c].short)}</button>`).join(''));
- const C=COMPS[comp];$('ctitle').hidden=!C&&!weekOn();
+ const C=tab==='news'?null:COMPS[comp];$('ctitle').hidden=!C&&!weekOn();$('prow').hidden=tab==='news';
  if(weekOn()){const t=today(),[a,z]=tab==='results'?[addDays(t,-6),t]:[t,addDays(t,6)],n=tab==='live'?0:listRows().length;
   setHTML($('ctitle'),`<b>${wk}</b><span>${esc(fmtDay(a))} to ${esc(fmtDay(z))}${n?' · '+n+(n===1?' game':' games'):''}</span>`)}
  else if(C){const ds=FX.filter(f=>f.comp===comp).map(f=>f.date).sort();
@@ -773,12 +791,59 @@ function draw(){
  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
  document.querySelectorAll('#chips [data-sport]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sport===sport));
  drawComps();drawNext();drawList();fitActs();
+ if(tab==='news')loadNews();
 }
 // Phones set to show bigger text (a font size setting) can push a word past its button's edge:
 // if any button's word doesn't fit, the icons are dropped so the words have the room.
+/* ---------- News, from munster.gaa.ie ---------- */
+// The latest 20 stories on munster.gaa.ie/news/, read when the News tab is open (again after 10 minutes, or
+// with the refresh button): about 12 KB with the photos' addresses, so it's quick on a poor signal. Saved, so
+// the news shows with no signal. Hurling and Football show those categories; My county doesn't apply.
+const NEWS_API='https://munster.gaa.ie/wp-json/wp/v2/',NEWS_CAT={Hurling:52,Football:51};
+const NEWS_TAG={52:'Hurling',51:'Football',56:'Ladies Football',53:'Camogie',54:'Club',55:'Youth',61:'Handball',5:'Video'};
+const NEWS_ORDER=[52,51,56,53,54,55,61,5];
+let news=store.get('news',{});if(!news||typeof news!=='object')news={};
+const newsErr={},newsBusy={};
+// a story's title and summary come as web page text: read as plain words only (plain(), above)
+const onSite=(u,pre)=>typeof u==='string'&&u.startsWith(pre)&&!/["'<>\s]/.test(u)?u:'';
+const newsKey=()=>sport in NEWS_CAT?sport:'all';
+async function loadNews(force){
+ const k=newsKey(),have=news[k];
+ if(newsBusy[k]||!force&&have&&Date.now()-have.at<10*6e4&&!newsErr[k])return;
+ if(!force&&newsErr[k]&&Date.now()-(newsErr[k]||0)<6e4)return; // no signal: try again a minute later, not on every redraw
+ newsBusy[k]=true;if(tab==='news')drawList();
+ try{
+  const r=await fetchT(NEWS_API+'posts?per_page=20&_fields=id,date,link,title,excerpt,categories,featured_media'+(k==='all'?'':'&categories='+NEWS_CAT[k]),{cache:'no-store'});
+  if(!r.ok||!Array.isArray(r.j))throw new Error('HTTP '+r.status);
+  const ids=[...new Set(r.j.map(p=>p.featured_media).filter(n=>Number.isInteger(n)&&n>0))],pics={};
+  if(ids.length)try{ // a story shows without its photo rather than not at all
+   const m=await fetchT(NEWS_API+'media?include='+ids.join(',')+'&per_page='+ids.length+'&_fields=id,source_url,media_details.sizes.home-latest-news.source_url,media_details.sizes.medium.source_url');
+   if(m.ok&&Array.isArray(m.j))for(const x of m.j){const z=x.media_details?.sizes||{};pics[x.id]=z['home-latest-news']?.source_url||z.medium?.source_url||x.source_url}
+  }catch{}
+  const items=r.j.map(p=>({link:onSite(p.link,'https://munster.gaa.ie/'),title:plain(String(p.title?.rendered??'')),sum:plain(String(p.excerpt?.rendered??'')),
+   date:/^\d{4}-\d\d-\d\d/.test(p.date)?p.date.slice(0,10):'',cats:(Array.isArray(p.categories)?p.categories:[]).filter(c=>NEWS_TAG[c]),
+   img:onSite(pics[p.featured_media],'https://munster.gaa.ie/wp-content/')})).filter(n=>n.link&&n.title);
+  if(!items.length&&have?.items?.length)throw new Error('empty'); // keep the saved copy
+  news[k]={at:Date.now(),items};newsErr[k]=0;store.set('news',news);
+ }catch(e){newsErr[k]=Date.now()}
+ finally{newsBusy[k]=false;if(tab==='news')drawList()}
+}
+function drawNews(el){
+ const k=newsKey();let N=news[k],items=Array.isArray(N?.items)?N.items:[];
+ // Hurling or Football not read yet: the matching stories among those already here, while it loads
+ if(!items.length&&k!=='all'&&Array.isArray(news.all?.items)){N=news.all;items=N.items.filter(n=>(n.cats||[]).includes(NEWS_CAT[k]))}
+ if(!items.length){setHTML(el,`<div class="empty">${newsErr[k]&&!newsBusy[k]?'No signal. The news shows here once the app can reach munster.gaa.ie.':'Loading the latest news…'}</div>`);return}
+ const t=today(),when=d=>d===t?'Today':d===addDays(t,-1)?'Yesterday':toDate(d).toLocaleDateString('en-IE',{day:'numeric',month:'long',...(d.slice(0,4)!==t.slice(0,4)?{year:'numeric'}:{})});
+ const tag=n=>{const c=Object.keys(NEWS_TAG).sort((a,b)=>NEWS_ORDER.indexOf(+a)-NEWS_ORDER.indexOf(+b)).filter(c=>(n.cats||[]).includes(+c)).map(c=>NEWS_TAG[c]);return c.length<=2?c.join(' · '):''}; // a story under every sport gets none
+ const row=(n,i)=>`<a class="nw${i?'':' lead'}" href="${esc(n.link)}" target="_blank" rel="noopener"><div class="ph">${n.img?`<img src="${esc(n.img)}" alt="" loading="${i<4?'eager':'lazy'}">`:''}</div><div class="tx"><div class="nm">${esc([tag(n),n.date&&when(n.date)].filter(Boolean).join(' · '))}</div><h3>${esc(n.title)}</h3>${!i&&n.sum?`<p>${esc(n.sum)}</p>`:''}</div></a>`;
+ const at=new Date(N.at),saved=ymd(at)===ymd(new Date())?at.toLocaleTimeString('en-IE',{hour:'2-digit',minute:'2-digit'}):fmtShort(ymd(at));
+ setHTML(el,`<div class="news">${newsErr[k]?`<div class="nnote">No signal. Showing the news saved ${esc(saved)}.</div>`:''}${items.map(row).join('')}<a class="nmore" href="https://munster.gaa.ie/news/" target="_blank" rel="noopener">More news on munster.gaa.ie</a></div>`);
+}
 function fitActs(){
  const L=$('list');L.classList.remove('tight');
  if([...L.querySelectorAll('.acts > *')].some(x=>x.scrollWidth>x.clientWidth+1))L.classList.add('tight');
+ const T=document.querySelector('.tabs');T.classList.remove('tight'); // the tabs too
+ if([...T.children].some(x=>!x.hidden&&x.scrollWidth>x.clientWidth+1))T.classList.add('tight');
 }
 addEventListener('resize',()=>{clearTimeout(fitActs.t);fitActs.t=setTimeout(fitActs,150)});
 document.fonts?.ready.then(fitActs);
@@ -825,7 +890,7 @@ document.querySelector('.top .logo').addEventListener('click',()=>{
  const now=Date.now();taps=taps.filter(x=>now-x<3000);taps.push(now);
  if(taps.length>=5){taps=[];staff=!staff;store.set('staff',staff);draw();toast(staff?'Score keeping switched on for this phone':'Score keeping switched off')}
 });
-$('refresh').onclick=()=>update();
+$('refresh').onclick=()=>{update();if(tab==='news')loadNews(true)};
 
 /* ---------- live scores ----------
    Kept by Munster GAA staff in the Score Tracker (Go live). Only shown for a match someone is scoring,
