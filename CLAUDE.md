@@ -31,7 +31,7 @@ file or page on the site opened in the browser is left to the network.
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v30 → v31 …), `fixtures/sw.js` (fx-v61 → fx-v62 …) and/or
+1. Change `VERSION` in `sw.js` (v30 → v31 …), `fixtures/sw.js` (fx-v62 → fx-v63 …) and/or
    `schools/sw.js` (sc-v14 → sc-v15 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
