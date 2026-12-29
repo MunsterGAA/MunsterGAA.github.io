@@ -32,7 +32,7 @@ file or page on the site opened in the browser is left to the network.
 ## Going live
 
 1. Change `VERSION` in `sw.js` (v30 → v31 …), `fixtures/sw.js` (fx-v60 → fx-v61 …) and/or
-   `schools/sw.js` (sc-v12 → sc-v13 …) for whichever app changed, so phones pick up the new files.
+   `schools/sw.js` (sc-v13 → sc-v14 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
 2. Commit on the working branch, fast-forward `main` to it, push `main`.
@@ -286,7 +286,6 @@ file or page on the site opened in the browser is left to the network.
 
 ## Waiting on the owner
 
-- Schools app header line "Fixtures, Results & News": preview sent 29 Dec 2026, not live yet.
 - Championship broadcasters.
 - Confirming the head-to-head tie-break rule.
 - Schools app: school names spelled two ways (list sent to the owner) and competition names.
