@@ -143,8 +143,10 @@ file or page on the site opened in the browser is left to the network.
   to come that the last copy has (when that has 10 or more) counts as a miss, and a full read with less than half
   the last copy's results keeps the older ones from it, as a daytime run does. The save step runs even after a
   failed run (so the miss count is kept), and checks the copy is whole first. The job gives up after 7 minutes.
-  GitHub turns off scheduled jobs in a public repository after 60 days with no activity: if the
-  app's "Updated" date goes stale, check the Actions tab and switch the job back on.
+  GitHub turns off scheduled jobs in a public repository after 60 days with no activity, so the job's
+  `keepalive` part switches it on again each night (and when started by hand) through GitHub's API, with no commits
+  (added 29 Dec 2026, the owner's wish). If the app's "Updated" date still goes stale, check the Actions tab and
+  switch the job back on.
 - To run it here: `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node schools/update.mjs schools/data.json`
   (add `--full` to re-read every result). munstergaapps.ie is allowed in this environment.
 - Competitions are keyed code + age + grade, e.g. `H19A` (Dr. Harty Cup), `F17A` (Frewen Cup),

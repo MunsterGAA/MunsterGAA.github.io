@@ -8,6 +8,7 @@
 # in a row fails (GitHub then emails the owner), then every 12th. See schools/update.mjs.
 # The copy is saved even when a run fails, so the count of missed checks (and, if only the tables page
 # has changed, the new games) are kept.
+# Each night it also switches itself on again, so 60 days with no changes to the website can't switch it off.
 name: Schools games
 on:
   schedule:
@@ -49,3 +50,17 @@ jobs:
           git add data.json
           git commit -q -m "Schools games $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" schools-data
+  # GitHub switches off scheduled jobs in a public repository after 60 days with no changes to it (a quiet
+  # summer), and the games would then quietly stop updating. Switching this job on again each night, while it
+  # still runs, restarts that count. It needs no commits.
+  keepalive:
+    if: github.event.schedule == '23 2 * * *' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - name: Keep the scheduled job switched on
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/schools.yml/enable" && echo "Scheduled job kept switched on."
+        env:
+          GH_TOKEN: ${{ github.token }}
