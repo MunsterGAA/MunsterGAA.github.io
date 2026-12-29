@@ -151,6 +151,13 @@ answers with an error page (a fault there, or a deploy under way).
   day are kept apart (numbered), in the job and in the app.
 - A page with dates but no games stops the job (the site's layout has changed), keeping the last copy.
 - A school season runs September to August (`seasonOf`).
+- News tab (after Tables): the latest 20 stories from munstergaapps.ie/news/. Its WordPress news feed
+  (`/wp-json/wp/v2/posts`, `/media`) does let this app read it, unlike its games, so the phone reads it directly, the
+  same way and with the same code as the Fixtures app's News (see there): small photos, read in the background once
+  the games have loaded, saved, and a story opens inside the app (only words, headings, lists, tables, quotes, links
+  and photos from munstergaapps.ie or munster.gaa.ie are kept). All its stories are filed under "News", so no sport
+  is shown. News hides the My school bar, the Next box and the choices. The stand-in crest for a story with no
+  photo is `../fixtures/crest.png`. A fix to one app's News code likely belongs in the other too.
 - Tables come from its Tables tab (this season only). Its own order ignores the PPS tie-break, so
   the app re-orders level schools by the Munster PPS rules (head-to-head points, difference, scores,
   goals for, fewest goals against; then overall difference, then scores), using the head-to-head
@@ -259,6 +266,7 @@ answers with an error page (a fault there, or a deploy under way).
 
 ## Waiting on the owner
 
+- News tab in the Schools app (from munstergaapps.ie): preview sent 29 Dec 2026, not live yet.
 - Championship broadcasters.
 - Confirming the head-to-head tie-break rule.
 - Schools app: school names spelled two ways (list sent to the owner) and competition names.
