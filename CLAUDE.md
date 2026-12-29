@@ -30,7 +30,7 @@ answers with an error page (a fault there, or a deploy under way).
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v29 → v30 …), `fixtures/sw.js` (fx-v55 → fx-v56 …) and/or
+1. Change `VERSION` in `sw.js` (v29 → v30 …), `fixtures/sw.js` (fx-v56 → fx-v57 …) and/or
    `schools/sw.js` (sc-v10 → sc-v11 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
@@ -67,7 +67,7 @@ answers with an error page (a fault there, or a deploy under way).
   event never fills a game with an undecided side unless its title names the round (a round-robin final, "1st v
   2nd", fits any two teams). An empty reply from the feed keeps the saved copy.
   An event with no title is skipped, and a saved feed the app can't read is dropped, so it always opens.
-- News tab (after Tables): the latest 20 stories from munster.gaa.ie/news/ (WordPress `/wp-json/wp/v2/posts`,
+- News tab (after Tables, live since 29 Dec 2026): the latest 20 stories from munster.gaa.ie/news/ (WordPress `/wp-json/wp/v2/posts`,
   then `/media?include=` for the photos' addresses: about 12 KB in all; `_embed` would be 375 KB). Read when the
   tab is open, again after 10 minutes or with the refresh button; saved (`news`), so it shows with no signal.
   Hurling and Football show categories 52 and 51; My county doesn't apply. Titles and summaries are read as plain
@@ -250,7 +250,6 @@ answers with an error page (a fault there, or a deploy under way).
 
 ## Waiting on the owner
 
-- News tab in the Fixtures app: preview sent 29 Dec 2026, not live yet.
 - Championship broadcasters.
 - Confirming the head-to-head tie-break rule.
 - Schools app: school names spelled two ways (list sent to the owner) and competition names.
