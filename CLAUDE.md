@@ -31,7 +31,7 @@ answers with an error page (a fault there, or a deploy under way).
 ## Going live
 
 1. Change `VERSION` in `sw.js` (v29 → v30 …), `fixtures/sw.js` (fx-v59 → fx-v60 …) and/or
-   `schools/sw.js` (sc-v10 → sc-v11 …) for whichever app changed, so phones pick up the new files.
+   `schools/sw.js` (sc-v11 → sc-v12 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
 2. Commit on the working branch, fast-forward `main` to it, push `main`.
@@ -151,7 +151,7 @@ answers with an error page (a fault there, or a deploy under way).
   day are kept apart (numbered), in the job and in the app.
 - A page with dates but no games stops the job (the site's layout has changed), keeping the last copy.
 - A school season runs September to August (`seasonOf`).
-- News tab (after Tables): the latest 20 stories from munstergaapps.ie/news/. Its WordPress news feed
+- News tab (after Tables, live since 29 Dec 2026): the latest 20 stories from munstergaapps.ie/news/. Its WordPress news feed
   (`/wp-json/wp/v2/posts`, `/media`) does let this app read it, unlike its games, so the phone reads it directly, the
   same way and with the same code as the Fixtures app's News (see there): small photos, read in the background once
   the games have loaded, saved, and a story opens inside the app (only words, headings, lists, tables, quotes, links
@@ -266,7 +266,6 @@ answers with an error page (a fault there, or a deploy under way).
 
 ## Waiting on the owner
 
-- News tab in the Schools app (from munstergaapps.ie): preview sent 29 Dec 2026, not live yet.
 - Championship broadcasters.
 - Confirming the head-to-head tie-break rule.
 - Schools app: school names spelled two ways (list sent to the owner) and competition names.
