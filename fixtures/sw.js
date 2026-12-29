@@ -4,6 +4,8 @@ const VERSION = 'fx-v61';
 const FILES = [
   './', 'manifest.webmanifest', 'crest.png',
   'tv/streamsport.png', 'tv/gaaplus.png', 'tv/tg4.png', 'tv/rte.png', 'tv/sporttg4-youtube.png',
+  'sponsors/coop.png', 'sponsors/aib-club.png', 'sponsors/fulfil-u20-hurling.png', 'sponsors/dalata-u20-football.png',
+  'sponsors/electric-ireland-minor-hurling.png', 'sponsors/electric-ireland-minor-football.png',
   '../fonts/barlow-400.woff2', '../fonts/barlow-600.woff2',
   '../fonts/barlow-condensed-600.woff2', '../fonts/barlow-condensed-800.woff2',
   '../icons/icon-192.png', '../icons/apple-touch-icon.png', '../icons/favicon-32.png'

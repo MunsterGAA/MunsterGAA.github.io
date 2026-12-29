@@ -99,6 +99,13 @@ file or page on the site opened in the browser is left to the network.
   "Directions" word (the owner's choice).
 - The card buttons (Share, Tickets, Details) use 12px words. A phone set to bigger text can still push a
   word past its button's edge (the owner's phone did): `fitActs()` then drops the icons so the words fit.
+- `SPONSORS`: sponsors' logos (the owner's files, in `fixtures/sponsors/`), found by the competition's name as
+  munster.gaa.ie writes it: Co-Op Superstores (hurling league), AIB (GAA club championships, not camogie or ladies
+  football, which have their own), Fulfil (Under 20 hurling), Dalata Hotel Group (Under 20 football), Electric Ireland
+  (minor hurling and football). Shown on every game, on the competition's title and in the Next match box (the owner's
+  choice, 30 Dec 2026). The McGrath Cup and the Munster senior championships have none yet: the owner will send them.
+  Out-of-date badges (O'Neills Under 20 hurling, EirGrid Under 20 football) were set aside. The logos are kept for no
+  signal (in `fixtures/sw.js`): add a new one to its list too.
 - `TV` and `CHANNELS`: broadcaster logos by fixture id (logos in `fixtures/tv/`). A channel's `url`
   makes its logo a link: StreamSport opens https://munstergaa.streamsport.ie/ (the owner's link).
 - Tables: 2 points for a win, 1 for a draw. When exactly two teams are level on points,
@@ -293,5 +300,6 @@ file or page on the site opened in the browser is left to the network.
 ## Waiting on the owner
 
 - Championship broadcasters.
+- Sponsors' logos for the McGrath Cup and the Munster senior hurling and football championships, if they get sponsors.
 - Confirming the head-to-head tie-break rule.
 - Schools app: school names spelled two ways (list sent to the owner) and competition names.
