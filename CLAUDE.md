@@ -30,7 +30,7 @@ answers with an error page (a fault there, or a deploy under way).
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v29 → v30 …), `fixtures/sw.js` (fx-v58 → fx-v59 …) and/or
+1. Change `VERSION` in `sw.js` (v29 → v30 …), `fixtures/sw.js` (fx-v59 → fx-v60 …) and/or
    `schools/sw.js` (sc-v10 → sc-v11 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
@@ -259,8 +259,6 @@ answers with an error page (a fault there, or a deploy under way).
 
 ## Waiting on the owner
 
-- News tab without the My county bar, Next match box and All/Hurling/Football buttons: preview sent 29 Dec 2026,
-  not live yet.
 - Championship broadcasters.
 - Confirming the head-to-head tie-break rule.
 - Schools app: school names spelled two ways (list sent to the owner) and competition names.
