@@ -95,7 +95,8 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 .fx.lv .lvtxt{font-size:15px}
 .next .count.live{border:0;cursor:pointer;min-height:0}
 .pickers{background:var(--board);border-radius:14px;padding:6px;display:flex;flex-direction:column;gap:6px}
-.pickers[hidden]{display:none}
+.pickers[hidden],.bar[hidden],.next[hidden]{display:none}
+.bar[hidden]~.tabs{margin-top:12px} /* News: a gap under the header in place of the My county bar */
 .seg{display:flex;gap:4px;background:#ffffff0d;border-radius:10px;padding:3px}
 .seg button{flex:1;background:transparent;min-height:36px;font-size:16px;border-radius:8px;color:var(--muted)}
 .seg button[aria-pressed=true]{background:#fff;color:var(--blue)}
@@ -810,7 +811,8 @@ function drawComps(){
   (tab==='tables'?'':`<button class="wk" data-comp="7d" aria-pressed="${weekOn()}">${wk}</button>`)+keys.map(c=>
   `<button data-comp="${c}" aria-pressed="${comp===c}" title="${esc(COMPS[c].name)}">${esc(COMPS[c].short)}</button>`).join(''));
  const C=tab==='news'?null:COMPS[comp];$('ctitle').hidden=!C&&!weekOn();$('prow').hidden=tab==='news';
- document.querySelector('.pickers').hidden=tab==='news'; // News has no All/Hurling/Football: more stories fit on the screen (the owner, 29 Dec 2026)
+ // News has no All/Hurling/Football, My county bar or Next match box: more stories fit on the screen (the owner, 29 Dec 2026)
+ for(const el of [document.querySelector('.pickers'),document.querySelector('main > .bar'),$('next')])el.hidden=tab==='news';
  if(weekOn()){const t=today(),[a,z]=tab==='results'?[addDays(t,-6),t]:[t,addDays(t,6)],n=tab==='live'?0:listRows().length;
   setHTML($('ctitle'),`<b>${wk}</b><span>${esc(fmtDay(a))} to ${esc(fmtDay(z))}${n?' · '+n+(n===1?' game':' games'):''}</span>`)}
  else if(C){const ds=FX.filter(f=>f.comp===comp).map(f=>f.date).sort();

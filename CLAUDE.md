@@ -70,11 +70,12 @@ answers with an error page (a fault there, or a deploy under way).
 - News tab (after Tables, live since 29 Dec 2026): the latest 20 stories from munster.gaa.ie/news/ (WordPress
   `/wp-json/wp/v2/posts`; `_embed` would be 375 KB). munster.gaa.ie takes about 1.5 seconds to answer each request, so
   the news is read in the background once the fixtures have loaded (and when the app comes back to the screen), at most
-  every 10 minutes, or with the refresh button; saved (`news`), so it shows at once, with no signal too. The stories
+  every 10 minutes (News has no refresh button); saved (`news`), so it shows at once, with no signal too. The stories
   show first, then their photos. Photos: `/media?include=…&_fields=id,source_url,media_details` (the site ignores
   narrower `_fields` for sizes, and once sent only full-size originals, 7.5 MB for 20); rows use `medium` (300 wide),
   the top story and an opened story `medium_large` (768). Photos of saved stories aren't asked for again.
-  News has no All/Hurling/Football choice (hidden, so more stories fit: the owner, 29 Dec 2026); My county doesn't apply. Titles and summaries are read as plain
+  News hides the My county bar (and its Updated time and refresh button), the Next match box and the
+  All/Hurling/Football choice, so more stories fit (the owner, 29 Dec 2026); every story shows. Titles and summaries are read as plain
   text; only links and photos on munster.gaa.ie are kept. The newest story is large, the rest are rows.
   A story opens inside the app (the owner's wish). The full texts of the listed stories are read in one request
   (`/posts?include=…&_fields=id,modified,content`, about 120 KB the first time, then only new or changed ones, by
@@ -258,7 +259,8 @@ answers with an error page (a fault there, or a deploy under way).
 
 ## Waiting on the owner
 
-- News tab without the All/Hurling/Football buttons: preview sent 29 Dec 2026, not live yet.
+- News tab without the My county bar, Next match box and All/Hurling/Football buttons: preview sent 29 Dec 2026,
+  not live yet.
 - Championship broadcasters.
 - Confirming the head-to-head tie-break rule.
 - Schools app: school names spelled two ways (list sent to the owner) and competition names.
