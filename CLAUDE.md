@@ -256,7 +256,6 @@ answers with an error page (a fault there, or a deploy under way).
 
 ## Waiting on the owner
 
-- Fixtures app header reading just "Munster GAA" (no line under it), slimmer: preview sent 29 Dec 2026, not live yet.
 - Championship broadcasters.
 - Confirming the head-to-head tie-break rule.
 - Schools app: school names spelled two ways (list sent to the owner) and competition names.

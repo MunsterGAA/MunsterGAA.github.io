@@ -43,7 +43,7 @@ html{background:var(--bg2)}
 body{margin:0;min-height:100vh;color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;background:linear-gradient(180deg,var(--bg1) 0,var(--bg2) 900px) no-repeat,var(--bg2)}
 .wrap{max-width:760px;margin:0 auto;padding:0 14px}
 main{display:flex;flex-direction:column;gap:10px;padding-top:10px;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
-h1{font:800 30px/1.05 "Barlow Condensed",sans-serif;margin:0}
+h1{font:800 26px/1.05 "Barlow Condensed",sans-serif;margin:0}
 h2{font:800 20px/1.1 "Barlow Condensed",sans-serif;margin:0}
 h3{font:800 17px/1.1 "Barlow Condensed",sans-serif;margin:0;color:var(--lamp);letter-spacing:.02em;text-transform:uppercase}
 a{color:var(--lamp)}
@@ -56,11 +56,12 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
 
 .top{position:sticky;top:0;z-index:8;padding-top:env(safe-area-inset-top);background:#fff;color:var(--blue);border-bottom:4px solid var(--lamp);box-shadow:0 2px 12px #0003} /* stays at the top while the page scrolls */
 @media(max-height:500px){.top{position:static}} /* a phone on its side: let it scroll away, to leave room for the games */
-.top .wrap{display:flex;align-items:center;gap:12px;min-height:58px;padding-top:5px;padding-bottom:5px} /* the title alone, no line under it (the owner, 29 Dec 2026): a slimmer header */
+.top .wrap{display:flex;align-items:center;gap:12px;min-height:72px;padding-top:6px;padding-bottom:6px}
 .top .ttl{flex:1}
-.logo{height:48px;width:auto;flex:none;display:block}
+.top .sub{margin:2px 0 0;font-size:13px;color:#3d6386}
+.logo{height:60px;width:auto;flex:none;display:block}
 .swap{flex:none;background:var(--blue);color:#fff;font:600 13px Barlow,sans-serif;border-radius:999px;min-height:36px;padding:0 12px} /* to the Schools app */
-@media(max-width:400px){.top .wrap{gap:9px}.logo{height:44px}h1{font-size:27px}.swap{padding:0 9px;font-size:12px}}
+@media(max-width:400px){.top .wrap{gap:9px}.logo{height:52px}h1{font-size:23px}.top .sub{font-size:12px}.swap{padding:0 9px;font-size:12px}}
 
 .bar{display:flex;gap:10px;align-items:center;justify-content:space-between}
 .bar label{display:flex;align-items:center;gap:8px;font-weight:600;flex:none;white-space:nowrap}
@@ -80,7 +81,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .next .when{color:var(--muted)}
 .next .count{display:inline-block;margin-top:8px;background:var(--lamp);color:var(--board);font:800 17px "Barlow Condensed",sans-serif;padding:3px 10px;border-radius:8px}
 
-.tabs{display:flex;background:var(--board);border-radius:12px;padding:3px;gap:3px;scroll-margin-top:calc(80px + env(safe-area-inset-top))} /* clear of the header when the LIVE button scrolls to it */
+.tabs{display:flex;background:var(--board);border-radius:12px;padding:3px;gap:3px;scroll-margin-top:calc(96px + env(safe-area-inset-top))} /* clear of the header when the LIVE button scrolls to it */
 .tabs button{flex:1 1 auto;min-width:0;padding:0 4px;background:transparent;min-height:36px;font-size:15px;border-radius:9px} /* five tabs with Live and News: each as wide as its word needs */
 .tabs button[aria-selected=true]{background:var(--lamp);color:var(--board)}
 .tabs button[hidden]{display:none}
@@ -216,7 +217,7 @@ footer{font-size:12px;color:var(--dim);text-align:center;line-height:1.6;padding
 <body>
 <header class="top"><div class="wrap">
  <img class="logo" src="crest.png" alt="Munster GAA crest">
- <div class="ttl"><h1>Munster GAA</h1></div>
+ <div class="ttl"><h1>Munster GAA Fixtures</h1><p class="sub">2027 Fixtures, Results and Tables</p></div>
  <a class="btn swap" href="../schools/" aria-label="Post Primary Schools">P.P.S.</a>
 </div></header>
 
