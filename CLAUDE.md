@@ -273,6 +273,10 @@ file or page on the site opened in the browser is left to the network.
   wording, 29 Dec 2026; a shorter "Munster GAA" alone was tried and turned down). The Schools app's reads
   "Munster GAA Schools" over "Fixtures, Results & News" (the owner's wording, 29 Dec 2026, in place of "Post Primary
   Fixtures and Results").
+- The header button to the other app reads SCHOOLS → in the Fixtures app (it read P.P.S. until 30 Dec 2026) and
+  INTER-COUNTY → in the Schools app: Munster gold with an arrow, so people see it is a way to go somewhere, and in
+  capitals (the owner's choice, 29 Dec 2026). It uses the narrow Barlow Condensed so the title still fits beside it
+  on one line; phones 340px wide or narrower drop the arrow.
 - The white header (crest, title, button and gold line) stays at the top while the page scrolls in
   the Fixtures and Schools apps (`position:sticky`), except on a phone turned on its side.
 - No Calendar button in the Fixtures or Schools apps: the owner removed it (26 Dec 2026), as people don't use it.

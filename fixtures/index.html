@@ -56,12 +56,13 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
 
 .top{position:sticky;top:0;z-index:8;padding-top:env(safe-area-inset-top);background:#fff;color:var(--blue);border-bottom:4px solid var(--lamp);box-shadow:0 2px 12px #0003} /* stays at the top while the page scrolls */
 @media(max-height:500px){.top{position:static}} /* a phone on its side: let it scroll away, to leave room for the games */
-.top .wrap{display:flex;align-items:center;gap:12px;min-height:72px;padding-top:6px;padding-bottom:6px}
+.top .wrap{display:flex;align-items:center;gap:10px;min-height:72px;padding-top:6px;padding-bottom:6px}
 .top .ttl{flex:1}
 .top .sub{margin:2px 0 0;font-size:13px;color:#3d6386}
 .logo{height:60px;width:auto;flex:none;display:block}
-.swap{flex:none;background:var(--blue);color:#fff;font:600 13px Barlow,sans-serif;border-radius:999px;min-height:36px;padding:0 12px} /* to the Schools app */
-@media(max-width:400px){.top .wrap{gap:9px}.logo{height:52px}h1{font-size:23px}.top .sub{font-size:12px}.swap{padding:0 9px;font-size:12px}}
+.swap{flex:none;background:var(--lamp);color:var(--blue);font:600 15px/1 "Barlow Condensed",sans-serif;letter-spacing:.015em;border-radius:999px;min-height:38px;padding:0 8px 0 11px;gap:3px;white-space:nowrap}.swap svg.i{width:13px;height:13px;stroke-width:2.75}.swap:focus-visible{outline-color:var(--blue)} /* to the Schools app: gold, with an arrow, so it reads as a way to go somewhere (the owner, 29 Dec 2026) */
+@media(max-width:400px){.top .wrap{gap:8px}.logo{height:52px}h1{font-size:23px}.top .sub{font-size:12px}.swap{padding:0 7px 0 9px;gap:2px;font-size:13.5px;letter-spacing:0}.swap svg.i{width:12px;height:12px}}
+@media(max-width:340px){.swap svg.i{display:none}.swap{padding:0 8px;font-size:13px}} /* the smallest phones: no arrow, so the title fits */
 
 .bar{display:flex;gap:10px;align-items:center;justify-content:space-between}
 .bar label{display:flex;align-items:center;gap:8px;font-weight:600;flex:none;white-space:nowrap}
@@ -220,7 +221,7 @@ footer{font-size:12px;color:var(--dim);text-align:center;line-height:1.6;padding
 <header class="top"><div class="wrap">
  <img class="logo" src="crest.png" alt="Munster GAA crest">
  <div class="ttl"><h1>Munster GAA Fixtures</h1><p class="sub">Fixtures, Results, Tables &amp; News</p></div>
- <a class="btn swap" href="../schools/" aria-label="Post Primary Schools">P.P.S.</a>
+ <a class="btn swap" href="../schools/" aria-label="Schools: the Munster GAA Post Primary Schools app">SCHOOLS<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
 </div></header>
 
 <main class="wrap">
