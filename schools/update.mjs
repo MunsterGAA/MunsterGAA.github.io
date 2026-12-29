@@ -133,7 +133,7 @@ async function read(feed, stopBefore) {
 // [school, played, won, drawn, lost, scored, conceded, points] in the order shown there.
 async function readTables(uuids) {
   const r = await fetch(`${SITE}/fixtures-results/`, { headers: { 'User-Agent': 'MunsterGAA-Schools-app (+https://munstergaa.github.io/schools/)' }, signal: AbortSignal.timeout(60e3) });
-  if (!r.ok) throw new Error('Tables page: HTTP ' + r.status);
+  if (!r.ok) throw new (r.status < 500 && r.status !== 403 && r.status !== 429 ? Changed : Error)('Tables page: HTTP ' + r.status); // gone (404): changed; down or a firewall: not answering
   const html = await r.text(), at = html.indexOf('id="accordion_tables"');
   if (at < 0) throw new Changed('Tables page: no tables found');
   const part = html.slice(at, html.indexOf('</footer>', at) > 0 ? html.indexOf('</footer>', at) : undefined);
@@ -163,11 +163,15 @@ async function readTables(uuids) {
 
 const key = g => [g.d, g.c, g.h, g.a].join('|');
 const sortG = (a, b) => (a.d + (a.t || '')).localeCompare(b.d + (b.t || '')) || a.h.localeCompare(b.h);
-const since = new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10);
+const since = new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10), day = new Date().toISOString().slice(0, 10);
 
 let fixtures, results;
 try {
   fixtures = await read('fixtures');
+  // an empty or much shorter list while the last copy has games to come: the site sent a page with nothing on it
+  // (its reply to a page past the end), so it counts as a miss and the last copy is kept, not saved with the games gone
+  const ahead = list => list.filter(g => g.d > day).length, was = ahead(old?.fixtures || []);
+  if (was >= 10 && ahead(fixtures) < was / 2) throw new Unreachable(`fixtures: only ${ahead(fixtures)} games to come, against ${was} in the last copy`);
   results = await read('results', full ? null : since);
 } catch (e) {
   // a run started by hand always reports a failure; a scheduled one only after 3 misses in a row
@@ -181,7 +185,11 @@ try {
   process.exit(0);
 }
 const uuidOf = g => (/([0-9a-f]{8}-[0-9a-f-]{27,})\/?$/.exec(g.u || '') || [])[1];
-if (!full) { // keep older results from the last copy (the oldest day read may be cut off part-way, so it comes from the last copy too)
+// a full read that came back with less than half the results of the last copy (the site sent an empty page part-way):
+// keep the older results from the last copy, as on a daytime run, rather than lose them until the next night
+const short = full && old?.results?.length >= 50 && results.length < old.results.length / 2;
+if (short) console.log(`::warning::Only ${results.length} results read, against ${old.results.length} in the last copy: older results kept from it.`);
+if (!full || short) { // keep older results from the last copy (the oldest day read may be cut off part-way, so it comes from the last copy too)
   const from = results.reduce((m, g) => g.d < m ? g.d : m, '9999');
   results = results.filter(g => g.d > from).concat((old.results || []).filter(g => g.d <= from));
 }
@@ -200,20 +208,29 @@ const uuids = new Map([...fixtures, ...results].filter(g => typeof g.u === 'numb
 // the tables page not answering: keep the last tables. Its layout changed: keep them too, save the games,
 // and fail the run (after saving) so the owner hears of it: the first time, then about once a day (every 24th
 // run, counted in tfail) while it lasts, not on every run
-let tables, tablesChanged = '';
-try { tables = await readTables(uuids); } catch (e) { if (e instanceof Changed) tablesChanged = e.message; console.warn(e.message + '. Last tables kept.'); tables = old?.tables || []; }
+// The page not answering (counted in tmiss) fails the run after about a day of it, then about once a day.
+let tables, tablesChanged = '', tablesMissed = '';
+try { tables = await readTables(uuids); } catch (e) {
+  if (e instanceof Changed) tablesChanged = e.message; else tablesMissed = e.message.startsWith('Tables page') ? e.message : 'Tables page: ' + why(e);
+  console.warn((tablesChanged || tablesMissed) + '. Last tables kept.'); tables = old?.tables || [];
+}
 const data = { links, tables, fixtures: dedupe(fixtures), results: dedupe(results) };
 if (data.fixtures.length + data.results.length < 50) throw new Error('Too few games read: munstergaapps.ie may have changed. Last copy kept.');
 
 // at: when a game last changed. checked: when munstergaapps.ie was last read (the app shows this).
 const now = new Date().toISOString();
 const same = old && JSON.stringify({ links: old.links, tables: old.tables, fixtures: old.fixtures, results: old.results }) === JSON.stringify(data);
-const tfail = tablesChanged ? (old?.tfail || 0) + 1 : 0;
-writeFileSync(file, JSON.stringify({ at: same && old.at || now, checked: now, ...(tfail ? { tfail } : {}), ...data }));
+const tfail = tablesChanged ? (old?.tfail || 0) + 1 : tablesMissed ? old?.tfail || 0 : 0; // a page that didn't answer says nothing of its layout
+const tmiss = tablesMissed ? (old?.tmiss || 0) + 1 : 0;
+writeFileSync(file, JSON.stringify({ at: same && old.at || now, checked: now, ...(tfail ? { tfail } : {}), ...(tmiss ? { tmiss } : {}), ...data }));
 if (tablesChanged) {
   const msg = `${tablesChanged}: munstergaapps.ie may have changed (${tfail} check${tfail > 1 ? 's' : ''} in a row). Games saved, last tables kept.`;
   if (tfail % 24 === 1 || process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') { console.error(msg); process.exit(1); }
   console.log('::warning::' + msg + ' An email goes about once a day while this lasts.');
+} else if (tablesMissed) {
+  const msg = `${tablesMissed}: the Tables page of munstergaapps.ie hasn't answered for ${tmiss} check${tmiss > 1 ? 's' : ''} in a row. Games saved, last tables kept.`;
+  if (tmiss % 24 === 0 || process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') { console.error(msg); process.exit(1); }
+  console.log('::warning::' + msg + ' An email goes after about a day of this, then about once a day.');
 }
 if (same) { console.log('No change to the games. Time of check saved.'); process.exit(0); }
 console.log(`Saved ${data.fixtures.length} fixtures, ${data.results.length} results and ${tables.length} group tables to ${file}.`);

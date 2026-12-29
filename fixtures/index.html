@@ -168,7 +168,7 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 .nw.lead{flex-direction:column;padding:0 0 12px;overflow:hidden}
 .nw.lead .ph{width:100%;border-radius:0}
 .nw.lead .tx{padding:0 14px;gap:5px}
-.nw.lead h3{font:800 24px/1.1 "Barlow Condensed",sans-serif}
+.nw.lead h3{font:800 24px/1.1 "Barlow Condensed",sans-serif;display:block} /* the top story's headline in full */
 .nnote{font-size:13px;color:var(--muted);text-align:center}
 .nmore{display:block;text-align:center;color:var(--lamp);font-weight:600;padding:8px}
 /* a story opened in the app: over the whole screen, with Back and Share at the top */
@@ -573,8 +573,10 @@ function build(){
   }else if(ev.comp&&rnd){ // only the round is named, e.g. "– Semi-Final": the nearest unmatched game of that round
    f=near(FX.filter(x=>x.comp===ev.comp&&x.round===rnd&&!x.matched));
   }
-  if(ev.off&&!f&&(refixed.has(pair(ev))||placed.has(pair(ev))))continue; // refixed (the new event has the game), or called off again later
-  if(f)placed.add(pair(ev));
+  // an event naming no teams counts by its round (or its title), so one with no game to fill isn't taken for another called off again
+  const key=ev.teams?pair(ev):ev.comp&&rnd?ev.comp+'|'+rnd:'title|'+ev.title;
+  if(ev.off&&!f&&(refixed.has(key)||placed.has(key)))continue; // refixed (the new event has the game), or called off again later
+  if(f)placed.add(key);
   if(f){
    const was=f.date;
    f.matched=true;if(ev.off)f.off=true;f.time=ev.time||(ev.date===was?f.time:null);f.date=ev.date;if(ev.url)f.url=ev.url;
@@ -839,14 +841,14 @@ const NEWS_TAG={52:'Hurling',51:'Football',56:'Ladies Football',53:'Camogie',54:
 const NEWS_ORDER=[52,51,56,53,54,55,61,5];
 let news=store.get('news',{});if(!news||typeof news!=='object')news={};
 delete news.Hurling;delete news.Football; // saved while News had a Hurling/Football choice
-for(const v of Object.values(news))if(v&&Array.isArray(v.items)&&v.items.some(n=>!('fm' in n)))v.at=0; // saved before the small photos (29 Dec 2026): read again at once
+for(const v of Object.values(news))if(v&&Array.isArray(v.items)&&v.items.some(n=>!('fm' in n)))v.stale=1; // saved before the small photos (29 Dec 2026): read again at once (keeping the time it was saved)
 const newsErr={},newsBusy={};
 // a story's title and summary come as web page text: read as plain words only (plain(), above)
 const onSite=(u,pre)=>typeof u==='string'&&u.startsWith(pre)&&!/["'<>\s]/.test(u)?u:'';
 const newsKey=()=>'all'; // every story: News has no Hurling/Football choice
 async function loadNews(force){
  const k=newsKey(),have=news[k];
- if(newsBusy[k]||!force&&have&&Date.now()-have.at<10*6e4&&!newsErr[k])return;
+ if(newsBusy[k]||!force&&have&&!have.stale&&Date.now()-have.at<10*6e4&&!newsErr[k])return;
  if(!force&&newsErr[k]&&Date.now()-(newsErr[k]||0)<6e4)return; // no signal: try again a minute later, not on every redraw
  newsBusy[k]=true;if(tab==='news')drawList();
  try{
@@ -860,7 +862,7 @@ async function loadNews(force){
    date:/^\d{4}-\d\d-\d\d/.test(p.date)?p.date.slice(0,10):'',cats:(Array.isArray(p.categories)?p.categories:[]).filter(c=>NEWS_TAG[c]),
    img:onSite(pics[p.featured_media]?.s,'https://munster.gaa.ie/wp-content/'),big:onSite(pics[p.featured_media]?.b,'https://munster.gaa.ie/wp-content/')})).filter(n=>n.link&&n.title);
   let items=build();
-  if(!items.length&&have?.items?.length)throw new Error('empty'); // keep the saved copy
+  if(!items.length)throw new Error('empty'); // keep the saved copy, if any, and try again shortly
   const save=()=>{news[k]={at:Date.now(),items};newsErr[k]=0;store.set('news',news);if(tab==='news')drawList()};
   save(); // the stories at once; any new photos a moment later
   const ids=[...new Set(items.map(n=>n.fm).filter(n=>n>0&&!pics[n]))];
@@ -871,9 +873,10 @@ async function loadNews(force){
    items=build();save();
   }catch{}
   loadBodies(items);
- }catch(e){newsErr[k]=Date.now()}
+ }catch(e){newsErr[k]=Date.now();clearTimeout(loadNews.t);loadNews.t=setTimeout(()=>{if(tab==='news'&&!document.hidden)loadNews()},61e3)} // on News: try again in a minute
  finally{newsBusy[k]=false;if(tab==='news')drawList()}
 }
+addEventListener('online',()=>{if(newsErr[newsKey()])loadNews(true)}); // the signal is back
 let newsShown=[];
 const newsWhen=d=>{const t=today();return d===t?'Today':d===addDays(t,-1)?'Yesterday':toDate(d).toLocaleDateString('en-IE',{day:'numeric',month:'long',...(d.slice(0,4)!==t.slice(0,4)?{year:'numeric'}:{})})};
 const newsTag=n=>{const c=Object.keys(NEWS_TAG).sort((a,b)=>NEWS_ORDER.indexOf(+a)-NEWS_ORDER.indexOf(+b)).filter(c=>(n.cats||[]).includes(+c)).map(c=>NEWS_TAG[c]);return c.length<=2?c.join(' · '):''}; // a story under every sport gets none
@@ -888,9 +891,13 @@ let story=null,bodiesBusy=false;
 // saved texts by story number: h the text, m when munster.gaa.ie last changed the story (an older save: unknown)
 const bodies=new Map(Object.entries((x=>x&&typeof x==='object'?x:{})(store.get('newsBody',{}))).map(([k,v])=>[k,typeof v==='string'?{h:v,m:''}:v&&typeof v.h==='string'?{h:v.h,m:String(v.m??'')}:null]).filter(([,v])=>v));
 function saveBodies(){ // keep the texts of the stories in the saved lists only
- const ids=new Set(Object.values(news).flatMap(v=>(v?.items||[]).map(n=>String(n.id))));
- for(const k of [...bodies.keys()])if(!ids.has(k))bodies.delete(k);
- store.set('newsBody',Object.fromEntries(bodies));
+ const ids=[...new Set(Object.values(news).flatMap(v=>(v?.items||[]).map(n=>String(n.id))))];
+ for(const k of [...bodies.keys()])if(!ids.includes(k))bodies.delete(k);
+ // at most about 1 MB in all, newest first, so the news never fills the phone's space for this website (the Score
+ // Tracker's matches and login share it); a story over 150,000 letters (a photo pasted in) is read when opened
+ let room=1e6;const keep={};
+ for(const k of ids){const b=bodies.get(k);if(b&&b.h.length<=15e4&&b.h.length<=room){room-=b.h.length;keep[k]=b}}
+ store.set('newsBody',keep);
 }
 async function loadBodies(items){
  if(bodiesBusy)return;
@@ -967,7 +974,7 @@ $('list').addEventListener('click',e=>{
 });
 function drawNews(el){
  const k=newsKey(),N=news[k],items=Array.isArray(N?.items)?N.items:[];
- if(!items.length){setHTML(el,`<div class="empty">${newsErr[k]&&!newsBusy[k]?'No signal. The news shows here once the app can reach munster.gaa.ie.':'Loading the latest news…'}</div>`);return}
+ if(!items.length){setHTML(el,`<div class="empty">${newsErr[k]&&!newsBusy[k]?(navigator.onLine===false?'No signal. ':'The news can\'t be reached just now. ')+'It shows here once the app can reach munster.gaa.ie.':'Loading the latest news…'}</div>`);return}
  newsShown=items;
  const row=(n,i)=>`<a class="nw${i?'':' lead'}" href="${esc(n.link)}" data-news="${i}" target="_blank" rel="noopener"><div class="ph">${n.img?`<img src="${esc(i?n.img:n.big||n.img)}" alt="" loading="${i<4?'eager':'lazy'}">`:''}</div><div class="tx"><div class="nm">${esc(newsMeta(n))}</div><h3>${esc(n.title)}</h3>${!i&&n.sum?`<p>${esc(n.sum)}</p>`:''}</div></a>`;
  const at=new Date(N.at),saved=ymd(at)===ymd(new Date())?at.toLocaleTimeString('en-IE',{hour:'2-digit',minute:'2-digit'}):fmtShort(ymd(at));
@@ -1005,7 +1012,7 @@ document.addEventListener('click',e=>{
  const f=FX.find(x=>x.id===b.dataset.id);if(!f)return;
  ({share,keep:keepScore})[b.dataset.act](f);
 });
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;if(tab!=='live')store.set('tab',tab);draw()});
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;if(tab!=='live')store.set('tab',tab);draw();if(tab==='news'&&newsErr[newsKey()])loadNews(true)}); // a tap on News tries again at once after no signal
 document.addEventListener('click',e=>{if(e.target.closest('[data-golive]')){
  // the Next match box ignores Hurling/Football, competition and 7 days: if they hide every live game, clear them so the Live tab opens
  if(!liveRows().length){sport='all';comp='';week=false;store.set('sport',sport);store.set('comp',comp);store.set('week',week)}

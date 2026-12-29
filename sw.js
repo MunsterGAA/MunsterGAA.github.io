@@ -1,6 +1,6 @@
 // Keeps the app working with no signal: everything is stored on the phone
 // after the first visit. Change VERSION whenever you upload new files.
-const VERSION = 'v29';
+const VERSION = 'v30';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'fonts/barlow-400.woff2', 'fonts/barlow-600.woff2',
@@ -30,7 +30,7 @@ self.addEventListener('fetch', e => {
     const good = app ? net.then(r => r.ok ? r : caches.match('index.html').then(hit => hit || r)) : net;
     // a poor signal (a packed ground) can hang for a minute: after 4 seconds, open the stored app if there is one
     const slow = app ? new Promise(res => setTimeout(res, 4000)).then(() => caches.match('index.html')).then(hit => hit || good) : good;
-    e.respondWith(Promise.race([good, slow]).catch(() => caches.match('index.html')));
+    e.respondWith(Promise.race([good, slow]).catch(err => app ? caches.match('index.html') : Promise.reject(err))); // no signal: the stored app, for the app only
     return;
   }
   e.respondWith(caches.match(req).then(hit => hit || fetch(req)));

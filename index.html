@@ -92,6 +92,8 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .phase::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:#6d87a0}
 /* the half, in full or (on a narrow phone) short; never under the buttons */
 .phase{min-width:0;max-width:100%}.phase>span{min-width:0;overflow:hidden;text-overflow:ellipsis}.phase .sm{display:none}
+/* paused: on a second line, so neither it nor the half is cut off on a narrow phone */
+.phase.pzd{display:inline-grid;grid-template-columns:8px minmax(0,auto);column-gap:6px;line-height:1.15;padding:3px 9px 3px 8px;font-size:13px}.phase.pzd::before{grid-row:1/3;align-self:center}.phase.pzd>span{grid-column:2}.phase>.pz{font-size:12px;color:#ff8a6a}
 .phase.live::before{background:#3ddc84;box-shadow:0 0 0 0 #3ddc8499;animation:pulse 1.6s infinite}
 @keyframes pulse{70%{box-shadow:0 0 0 7px #3ddc8400}100%{box-shadow:0 0 0 0 #3ddc8400}}
 .clock .ctl{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
@@ -544,7 +546,12 @@ function load(saved){
 const OKEY='gaa-scoreboard-others';
 let OTHERS=[];
 let quiet=false; // true while redrawing matches read back from another copy of the app: nothing to save
-function save(){if(quiet)return;try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(OKEY,JSON.stringify(OTHERS))}catch(e){}}
+function save(){if(quiet)return;const put=()=>{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(OKEY,JSON.stringify(OTHERS))};
+  try{put();save.warned=0}catch(e){
+    // the phone's space for this website is full: make room by dropping the news the Fixtures and Schools apps keep
+    // (they read it again), and say so if the match still can't be saved
+    try{for(const k of ['mgf.newsBody','mgs.newsBody','mgf.news','mgs.news'])localStorage.removeItem(k);put();save.warned=0}
+    catch(e){if(!save.warned){save.warned=1;flash("This phone is out of space: the score isn't being saved")}}}}
 // Two copies of the app can be open on one phone (the installed app and a browser tab opened by Keep score).
 // When the other one saves, read its matches back, so this copy never writes over them with an older list.
 function resync(){
@@ -583,7 +590,7 @@ function drawClock(){
   const brk=c.phase===7||c.phase===4&&c.et?etLen()*60000:c.phase===2||c.phase===4||c.phase===5?S.len*60000:0;
   $('time').innerHTML=inPlay&&ms>L?`${mmss(L)}<small>+${mmss(ms-L)}</small>`:mmss(inPlay?ms:brk);
   $('clockbtn').disabled=c.phase===0||(!inPlay&&!(c.hist&&c.hist.length));
-  const pz=inPlay&&!c.run?' · paused':'';$('phase').innerHTML=`<span class="lg">${esc(phaseName(c)+pz)}</span><span class="sm">${esc(phaseShort(c)+pz)}</span>`;$('phase').classList.toggle('live',inPlay&&c.run);
+  const pz=inPlay&&!c.run?'<span class="pz">Paused</span>':'';$('phase').innerHTML=`<span class="lg">${esc(phaseName(c))}</span><span class="sm">${esc(phaseShort(c))}</span>${pz}`;$('phase').classList.toggle('pzd',!!pz);$('phase').classList.toggle('live',inPlay&&c.run); // "Paused" under the half, never cut off
 }
 function drawCtl(){
   const c=S.clock,b=[];
@@ -990,6 +997,8 @@ async function signIn(email,password){
   setAuth({email:d.email||email,id:d.idToken,refresh:d.refreshToken,exp:Date.now()+(+d.expiresIn||3600)*1000});
 }
 const livePath=fx=>LIVE.db+'/live/'+encodeURIComponent(fx)+'.json?auth=';
+// this phone, in each record it sends (w), so a retry can tell its own record from another phone's without comparing clocks
+const PHONE=(()=>{try{let v=localStorage.getItem('mgl.id');if(!/^[a-z0-9]{8,24}$/.test(v||'')){v=(Math.random().toString(36).slice(2,10)+Date.now().toString(36)).slice(0,24);localStorage.setItem('mgl.id',v)}return v}catch(e){return Math.random().toString(36).slice(2,12)}})();
 function livePayload(){
   const a=tally(0),b=tally(1);
   const c=S.clock,inPlay=inPlayPh(c.phase);
@@ -998,7 +1007,7 @@ function livePayload(){
   const ET={5:[2,1],6:[1,2],7:[2,3],8:[3,4]}[c.phase]||(c.phase===4&&c.et?[4,5]:null);
   // el: time played in this half when sent; run: clock running. Fans' phones carry the minute on from these.
   return {h:nm(0).slice(0,58),a:nm(1).slice(0,58),hs:[a.g,a.p],as:[b.g,b.p],ph:ET?ET[0]:c.phase,min:minuteNow()||'',
-    el:inPlay?Math.round(elapsed()):0,run:inPlay&&!!c.run,len:S.len,...(ET?{et:ET[1],x:etLen()}:{}),t:{'.sv':'timestamp'}};
+    el:inPlay?Math.round(elapsed()):0,run:inPlay&&!!c.run,len:S.len,...(ET?{et:ET[1],x:etLen()}:{}),w:PHONE,t:{'.sv':'timestamp'}};
 }
 async function liveSend(M=S){
   if(!M.live||!M.fx)return;
@@ -1006,13 +1015,14 @@ async function liveSend(M=S){
   if(lv.busy){lv.again=true;return}
   lv.busy=true;
   lv.p=(async()=>{try{
-    const body=()=>JSON.stringify(withS(M,livePayload));
-    let r=await tfetch(livePath(M.fx)+await token(),{method:'PUT',body:body()});
-    if(r.status===401){if(freshAuth())setAuth({...auth,exp:0});r=await tfetch(livePath(M.fx)+await token(),{method:'PUT',body:body()})}
+    const body=JSON.stringify(withS(M,livePayload)); // the score as it is now: New match pressed during a login refresh mustn't send the emptied match
+    let r=await tfetch(livePath(M.fx)+await token(),{method:'PUT',body});
+    if(r.status===401){if(freshAuth())setAuth({...auth,exp:0});r=await tfetch(livePath(M.fx)+await token(),{method:'PUT',body})}
     if(r.status===401||r.status===403)throw new Error('denied');
     if(!r.ok)throw new Error('net');
     lv.sent=Date.now();lv.err='';
     if(pendingDel().some(d=>d.fx===M.fx))setPending(pendingDel().filter(d=>d.fx!==M.fx)); // live again: nothing to take down
+    if(pendingFin().some(d=>d.fx===M.fx))setFin(pendingFin().filter(d=>d.fx!==M.fx)); // nor a full-time score to send
   }catch(e){
     lv.err=e.message==='signin'?'signin':e.message==='denied'?'denied':'net';
     // signed out: every live match on this phone stops, and each says why
@@ -1031,7 +1041,7 @@ async function liveDel(fx,since){
   const at=since||Date.now();let ok=false;
   try{
     // a retry: if the score has been sent since (another phone took the game over), leave it alone
-    if(since){const g=await tfetch(livePath(fx)+await token());if(g.ok){const rec=await g.json();if(!rec||!(rec.t<=since))ok=true}}
+    if(since){const g=await tfetch(livePath(fx)+await token());if(g.ok){const rec=await g.json();if(!rec||(rec.w?rec.w!==PHONE:!(rec.t<=since)))ok=true}} // (a record from an older copy of the app: by time)
     if(!ok){let r=await tfetch(livePath(fx)+await token(),{method:'DELETE'});
       if(r.status===401){if(freshAuth())setAuth({...auth,exp:0});r=await tfetch(livePath(fx)+await token(),{method:'DELETE'})}
       ok=r.ok}}catch(e){}
@@ -1042,7 +1052,36 @@ async function liveDel(fx,since){
 const DKEY='mgl.del';
 function pendingDel(){try{const a=JSON.parse(localStorage.getItem(DKEY));return Array.isArray(a)?a.filter(d=>d&&typeof d.fx==='string'&&typeof d.at==='number'):[]}catch(e){return[]}}
 function setPending(a){try{a.length?localStorage.setItem(DKEY,JSON.stringify(a)):localStorage.removeItem(DKEY)}catch(e){}}
-function retryDel(){if(navigator.onLine===false)return;for(const d of pendingDel())if(!allMatches().some(m=>m.fx===d.fx&&m.live))liveDel(d.fx,d.at)}
+function retryDel(){if(navigator.onLine===false)return;for(const d of pendingDel())if(!allMatches().some(m=>m.fx===d.fx&&m.live))liveDel(d.fx,d.at);
+  for(const d of pendingFin())if(!allMatches().some(m=>m.fx===d.fx&&m.live))liveFin(d.fx,true)}
+// Live switched off (or New match, Close, Replace). Before full time the score is taken down. At full time it stays up as
+// the result, so it is sent once more as it stands: the last send may not have got through (no signal at the final
+// whistle, or a send still on its way). If it can't be sent it is kept (mgl.fin) and tried again every minute and when
+// the signal returns, for up to 3 hours.
+function endLive(M){
+  if(!M.live||!M.fx){M.live=false;return}
+  M.live=false;
+  if(M.clock.phase!==4){setFin(pendingFin().filter(d=>d.fx!==M.fx));liveDel(M.fx);return}
+  setPending(pendingDel().filter(d=>d.fx!==M.fx));
+  setFin([...pendingFin().filter(d=>d.fx!==M.fx),{fx:M.fx,at:Date.now(),rec:withS(M,livePayload)}]);liveFin(M.fx);
+}
+const FKEY='mgl.fin';
+function pendingFin(){try{const a=JSON.parse(localStorage.getItem(FKEY));return Array.isArray(a)?a.filter(d=>d&&typeof d.fx==='string'&&typeof d.at==='number'&&d.rec&&typeof d.rec==='object'):[]}catch(e){return[]}}
+function setFin(a){try{a.length?localStorage.setItem(FKEY,JSON.stringify(a)):localStorage.removeItem(FKEY)}catch(e){}}
+async function liveFin(fx,retry){
+  const lv=lvOf(fx);clearTimeout(lv.timer);lv.again=false;
+  try{await lv.p}catch(e){}
+  if(allMatches().some(m=>m.fx===fx&&m.live))return; // switched back on meanwhile: it sends itself
+  const d=pendingFin().find(x=>x.fx===fx);if(!d)return;
+  let ok=false;
+  try{
+    // a retry: if another phone has sent this game since (it took the game over), leave it alone
+    if(retry){const g=await tfetch(livePath(fx)+await token());if(g.ok){const rec=await g.json();if(rec&&(rec.w?rec.w!==PHONE:!(rec.t<=d.at)))ok=true}}
+    if(!ok){const body=JSON.stringify(d.rec);let r=await tfetch(livePath(fx)+await token(),{method:'PUT',body});
+      if(r.status===401){if(freshAuth())setAuth({...auth,exp:0});r=await tfetch(livePath(fx)+await token(),{method:'PUT',body})}
+      ok=r.ok}}catch(e){}
+  const p=pendingFin().filter(x=>x.fx!==fx);if(!ok&&Date.now()-d.at<3*36e5)p.push(d);setFin(p);
+}
 // keep the screen on while any match on this phone is live: a locked phone sends nothing
 let wake=null,waking=false;
 async function syncWake(){
@@ -1071,7 +1110,7 @@ function drawLive(){
 $('lsw').onclick=()=>{
   // switching off mid-match takes the score down; after full time it stays as the result
   const lv=lvOf(S.fx);
-  if(S.live){S.live=false;lv.err='';save();if(S.clock.phase!==4)liveDel(S.fx);drawLive();drawStrip();return}
+  if(S.live){endLive(S);lv.err='';save();drawLive();drawStrip();return}
   teamCheck(()=>dayCheck(()=>{
     if(!freshAuth()){$('lerr').hidden=true;$('lpw').value='';$('ldlg').showModal();return}
     S.live=true;lv.err='';lv.sent=0;save();drawLive();drawStrip();liveSend();
@@ -1136,7 +1175,7 @@ function setUp(M,p){
 const allMatches=()=>[S,...OTHERS].sort((a,b)=>(a.id||0)-(b.id||0));
 const matchName=M=>withS(M,()=>nm(0)+' v '+nm(1));
 // stop a live score when a match is dropped mid-game (after full time it stays as the result)
-const dropLive=M=>{if(M.live&&M.fx&&M.clock.phase!==4)liveDel(M.fx);M.live=false};
+const dropLive=M=>endLive(M);
 function askAdd(p){
   return new Promise(ok=>{
     const full=OTHERS.length>=3;
@@ -1252,7 +1291,7 @@ $('undo').onclick=()=>{for(let i=S.log.length-1;i>=0;i--)if(S.log[i].k!=='m'){S.
 $('swap').onclick=()=>{S.teams.reverse();S.players.reverse();S.log.forEach(e=>{if(e.k!=='m')e.t=1-e.t});drawTeams();render()};
 $('reset').onclick=()=>$('dlg').showModal();
 $('no').onclick=()=>$('dlg').close();
-$('yes').onclick=()=>{if(S.live){S.live=false;if(S.clock.phase!==4)liveDel(S.fx);drawLive()}S.log=[];S.clock=newClock();$('dlg').close();drawCtl();render()};
+$('yes').onclick=()=>{if(S.live){endLive(S);drawLive()}S.log=[];S.clock=newClock();$('dlg').close();drawCtl();render()};
 /* ---------- copy player stats / match log ---------- */
 function headLines(what){
   const a=tally(0),b=tally(1),tag=tagText(),l=[];

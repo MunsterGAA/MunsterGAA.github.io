@@ -11,7 +11,8 @@ no passwords, no personal details.
 Three official Munster GAA web apps on GitHub Pages, each a single HTML file with
 no build step. All work offline (service worker) and install to a phone's home screen.
 Each app opens its saved copy if the network hasn't answered in 4 seconds (a packed ground), or if GitHub
-answers with an error page (a fault there, or a deploy under way).
+answers with an error page (a fault there, or a deploy under way). Only the app's own page gets this: any other
+file or page on the site opened in the browser is left to the network.
 
 - **Score Tracker**: `index.html`, at https://munstergaa.github.io/index.html
 - **Fixtures app**: `fixtures/index.html`, at https://munstergaa.github.io/fixtures/
@@ -30,8 +31,8 @@ answers with an error page (a fault there, or a deploy under way).
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v29 → v30 …), `fixtures/sw.js` (fx-v59 → fx-v60 …) and/or
-   `schools/sw.js` (sc-v11 → sc-v12 …) for whichever app changed, so phones pick up the new files.
+1. Change `VERSION` in `sw.js` (v30 → v31 …), `fixtures/sw.js` (fx-v60 → fx-v61 …) and/or
+   `schools/sw.js` (sc-v12 → sc-v13 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
 2. Commit on the working branch, fast-forward `main` to it, push `main`.
@@ -63,14 +64,16 @@ answers with an error page (a fault there, or a deploy under way).
   "Group A winners v Group B winners": in 2024 a refixed group game took over the league final that way).
   A called-off game is titled "Match Off – …" (`OFF`): it shows "Match off" (OFF, no Tickets or Directions,
   not in Next match; sharing says so). Called-off events are placed last, so a refixed game posted as a new event
-  takes the game, and the old "Match Off" event is then dropped; called off twice, the later one counts. A called-off
+  takes the game, and the old "Match Off" event is then dropped; called off twice, the later one counts (an event naming no teams goes by its round, or else its title). A called-off
   event never fills a game with an undecided side unless its title names the round (a round-robin final, "1st v
   2nd", fits any two teams). An empty reply from the feed keeps the saved copy.
   An event with no title is skipped, and a saved feed the app can't read is dropped, so it always opens.
 - News tab (after Tables, live since 29 Dec 2026): the latest 20 stories from munster.gaa.ie/news/ (WordPress
   `/wp-json/wp/v2/posts`; `_embed` would be 375 KB). munster.gaa.ie takes about 1.5 seconds to answer each request, so
   the news is read in the background once the fixtures have loaded (and when the app comes back to the screen), at most
-  every 10 minutes (News has no refresh button); saved (`news`), so it shows at once, with no signal too. The stories
+  every 10 minutes (News has no refresh button); saved (`news`), so it shows at once, with no signal too. After a
+  failed read it tries again a minute later while News is showing, at once when the signal returns, and when News is
+  tapped (the page says "No signal" only when the phone is offline, else "can't be reached just now"). The stories
   show first, then their photos. Photos: `/media?include=…&_fields=id,source_url,media_details` (the site ignores
   narrower `_fields` for sizes, and once sent only full-size originals, 7.5 MB for 20); rows use `medium` (300 wide),
   the top story and an opened story `medium_large` (768). Photos of saved stories aren't asked for again.
@@ -79,7 +82,9 @@ answers with an error page (a fault there, or a deploy under way).
   text; only links and photos on munster.gaa.ie are kept. The newest story is large, the rest are rows.
   A story opens inside the app (the owner's wish). The full texts of the listed stories are read in one request
   (`/posts?include=…&_fields=id,modified,content`, about 120 KB the first time, then only new or changed ones, by
-  `modified`) and saved (`newsBody`, only for stories in the saved lists), so a story opens at once.
+  `modified`) and saved (`newsBody`, only for stories in the saved lists, newest first, at most about 1 MB in all and
+  none over 150,000 letters, so the news never fills the space the Score Tracker's matches share), so a story opens
+  at once. The top story's headline shows in full; the rows' are cut at 3 lines.
   `cleanStory()` keeps only words, headings, lists, tables, quotes, links and munster.gaa.ie photos (no scripts,
   embedded pages or forms; a YouTube video becomes a link). Back (the phone's or the app's) closes it; Share sends
   the munster.gaa.ie link. With Live showing there are five tabs: a small phone set to bigger text gets smaller tab
@@ -131,8 +136,12 @@ answers with an error page (a fault there, or a deploy under way).
   that comes back empty while the next one has games. Anything else that isn't the feed (404, a web page in
   place of the data, `ok:false`) is a change on the site (`Changed`) and fails at once, as does "no games
   found", and any run started by hand. If the Tables page has changed (no tables, or tables none of which
-  can be read) the games are saved, the last tables kept, and the run fails the first time, then about once a day
-  (every 24th run, `tfail` in `data.json`) while it lasts. The save step runs even after a
+  can be read, or it has gone: 404) the games are saved, the last tables kept, and the run fails the first time, then
+  about once a day (every 24th run, `tfail` in `data.json`) while it lasts. If the Tables page doesn't answer (5xx,
+  403, a timeout) the last tables are kept and the run fails at the 24th such run in a row (`tmiss`), then every 24th.
+  munstergaapps.ie answers a page past the end with an empty list: so a fixtures list with less than half the games
+  to come that the last copy has (when that has 10 or more) counts as a miss, and a full read with less than half
+  the last copy's results keeps the older ones from it, as a daytime run does. The save step runs even after a
   failed run (so the miss count is kept), and checks the copy is whole first. The job gives up after 7 minutes.
   GitHub turns off scheduled jobs in a public repository after 60 days with no activity: if the
   app's "Updated" date goes stale, check the Actions tab and switch the job back on.
@@ -163,6 +172,9 @@ answers with an error page (a fault there, or a deploy under way).
   goals for, fewest goals against; then overall difference, then scores), using the head-to-head
   games only when all of them are known. Schools are ranked by the games among all those level;
   only schools still level after that are compared again among themselves.
+- A game in `data.json` with no date, competition or teams is left out, a score must be two whole numbers, and a
+  Details link must be a path on munstergaapps.ie; a saved copy the app can't read is dropped (and a new one that
+  can't be read isn't saved), so the app always opens.
 - With no signal the service worker marks its stored copy of `data.json` (`x-offline`), so the app
   shows "No signal" over the saved games.
 - A result with no score entered (0-0 v 0-0) shows "No score entered", often a walkover.
@@ -182,8 +194,13 @@ answers with an error page (a fault there, or a deploy under way).
   Keep score for another game asks before replacing a match that has players typed, is live, or was opened for
   another game. A take-down (switching live off, New match, Close or Replace) that fails for want of signal is
   kept (`mgl.del`, with the time it was asked for) and tried again every minute and when the signal returns, for up
-  to 3 hours. A retry first reads the record and leaves it if it was sent since (another phone took the game over).
-  If the phone can't save the login (storage full), the one in memory is kept.
+  to 3 hours. A retry first reads the record and leaves it if another phone has sent it since (by `w`, the phone that
+  sent it; by time for a record from an older copy of the app). At full time the score stays up as the result: taking
+  Live off then sends it once more as it stands (`endLive`), and if that fails (no signal at the final whistle) it is
+  kept (`mgl.fin`) and tried again the same way. Each send is built before the login refresh, so New match pressed
+  meanwhile can't send the emptied match. If the phone can't save the login (storage full), the one in memory is kept.
+  If it can't save a match (storage full), it drops the news the Fixtures and Schools apps keep and tries again, and
+  says "This phone is out of space" if it still can't. With the clock paused, "Paused" shows under the half.
 - A score entered at half-time (catching up) counts in the 1st half. Team colours that aren't colours (a
   damaged save, or a crafted link like ?home=constructor) are put back to the defaults.
 - Extra time: pressing Full time with the scores level asks "Extra time?", with the length of each half of it
@@ -213,7 +230,8 @@ answers with an error page (a fault there, or a deploy under way).
   owner in the Firebase console (sign-up is switched off).
 - Record: `h`, `a` team names; `hs`, `as` scores as `[goals, points]`; `ph` phase
   (0 before throw-in, 1 first half, 2 half-time, 3 second half, 4 full time); `min`;
-  `el` ms played in the half; `run` clock running; `len` half length; `t` server time. In extra time
+  `el` ms played in the half; `run` clock running; `len` half length; `w` the phone that sent it (`mgl.id`);
+  `t` server time. In extra time
   also `et`, its stage (1 the break before it, 2 its 1st half, 3 its half-time, 4 its 2nd half, 5 full time
   after it, sent with `ph` 2, 1, 2, 3, 4), and `x`, the length of each half of it: an older copy of the
   Fixtures app still shows the score, as a normal half. The Fixtures app shows "Extra time · 1st half · 75'",
