@@ -71,8 +71,11 @@ answers with an error page (a fault there, or a deploy under way).
   then `/media?include=` for the photos' addresses: about 12 KB in all; `_embed` would be 375 KB). Read when the
   tab is open, again after 10 minutes or with the refresh button; saved (`news`), so it shows with no signal.
   Hurling and Football show categories 52 and 51; My county doesn't apply. Titles and summaries are read as plain
-  text; only links and photos on munster.gaa.ie are kept. The newest story is large, the rest are rows; each
-  opens the story on munster.gaa.ie. With Live showing there are five tabs: a small phone set to bigger text
+  text; only links and photos on munster.gaa.ie are kept. The newest story is large, the rest are rows.
+  A story opens inside the app (the owner's wish): its full text is read when tapped (`/posts/{id}?_fields=content`)
+  and cleaned by `cleanStory()`, which keeps only words, headings, lists, tables, quotes, links and munster.gaa.ie
+  photos (no scripts, embedded pages or forms; a YouTube video becomes a link). The last 10 read are saved
+  (`newsBody`). Back (the phone's or the app's) closes it; Share sends the munster.gaa.ie link. With Live showing there are five tabs: a small phone set to bigger text
   gets smaller tab words (`fitActs()`).
 - `MANUAL`: results typed in by hand, for games munster.gaa.ie never posts a result for.
 - Tickets and Directions (upcoming games only). `TICKETS`: Munster competitions and Munster club games go to

@@ -169,6 +169,33 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 .nw.lead h3{font:800 24px/1.1 "Barlow Condensed",sans-serif}
 .nnote{font-size:13px;color:var(--muted);text-align:center}
 .nmore{display:block;text-align:center;color:var(--lamp);font-weight:600;padding:8px}
+/* a story opened in the app: over the whole screen, with Back and Share at the top */
+.reader{position:fixed;inset:0;z-index:30;overflow-y:auto;overscroll-behavior:contain;background:linear-gradient(180deg,var(--bg1) 0,var(--bg2) 700px) no-repeat,var(--bg2)}
+.reader[hidden]{display:none}
+body.reading{overflow:hidden}
+.rbar{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:#fff;border-bottom:4px solid var(--lamp);box-shadow:0 2px 12px #0003}
+.rbar button{min-height:44px;font-size:16px;font-weight:700;gap:6px}
+.rbar .rback{background:transparent;color:var(--blue);padding:0 8px}
+.rbar .rshare{background:var(--blue);color:#fff;padding:0 16px}
+.rbar svg.i{width:20px;height:20px}
+.rwrap{max-width:720px;margin:0 auto;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+.rimg{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--board)}
+.rmeta{padding:14px 16px 0;font-size:13px;font-weight:600;color:var(--lamp)}
+.rwrap h2{padding:6px 16px 0;font:800 28px/1.08 "Barlow Condensed",sans-serif}
+.rtext{padding:2px 16px 6px;font-size:16.5px;line-height:1.6;color:#e8f1fa;overflow-wrap:anywhere}
+.rtext p{margin:12px 0}
+.rtext h2,.rtext h3,.rtext h4,.rtext h5{font:800 20px/1.15 "Barlow Condensed",sans-serif;color:var(--lamp);margin:22px 0 6px;padding:0;text-transform:none;letter-spacing:0}
+.rtext a{color:var(--lamp)}
+.rtext img{display:block;max-width:100%;height:auto;border-radius:10px;margin:14px 0}
+.rtext blockquote{margin:14px 0;padding:2px 0 2px 14px;border-left:3px solid var(--lamp);color:var(--muted)}
+.rtext hr{border:0;border-top:1px solid var(--line);margin:18px 0}
+.rtext ul,.rtext ol{padding-left:22px}
+.rtbl{overflow-x:auto;margin:14px 0}
+.rtext table{border-collapse:collapse;font-size:14px;line-height:1.35;min-width:100%}
+.rtext th,.rtext td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:normal}
+.rtext th{background:var(--board)}
+.rtext tr:nth-child(even) td{background:#ffffff08}
+.rnote{color:var(--muted);font-size:14px}
 
 .tbl{background:var(--panel);border-radius:14px;padding:12px;overflow-x:auto}
 .tbl h3{margin-bottom:8px}
@@ -229,6 +256,10 @@ footer{font-size:12px;color:var(--dim);text-align:center;line-height:1.6;padding
 
  <div id="list" class="ko"></div>
 
+ <div class="reader" id="reader" hidden role="dialog" aria-modal="true" aria-labelledby="rtitle">
+  <div class="rbar"><button class="rback" id="rback"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>News</button><button class="rshare" id="rshare">Share</button></div>
+  <div class="rwrap" id="rwrap"></div>
+ </div>
  <footer>
   <a href="https://munster.gaa.ie" target="_blank" rel="noopener">munster.gaa.ie</a><span id="trackerlink" hidden> · <a href="../index.html">Score Tracker</a></span>
   <br>© 2026 Munster GAA. All rights reserved.
@@ -820,7 +851,7 @@ async function loadNews(force){
    const m=await fetchT(NEWS_API+'media?include='+ids.join(',')+'&per_page='+ids.length+'&_fields=id,source_url,media_details.sizes.home-latest-news.source_url,media_details.sizes.medium.source_url');
    if(m.ok&&Array.isArray(m.j))for(const x of m.j){const z=x.media_details?.sizes||{};pics[x.id]=z['home-latest-news']?.source_url||z.medium?.source_url||x.source_url}
   }catch{}
-  const items=r.j.map(p=>({link:onSite(p.link,'https://munster.gaa.ie/'),title:plain(String(p.title?.rendered??'')),sum:plain(String(p.excerpt?.rendered??'')),
+  const items=r.j.map(p=>({id:Number.isInteger(p.id)?p.id:0,link:onSite(p.link,'https://munster.gaa.ie/'),title:plain(String(p.title?.rendered??'')),sum:plain(String(p.excerpt?.rendered??'')),
    date:/^\d{4}-\d\d-\d\d/.test(p.date)?p.date.slice(0,10):'',cats:(Array.isArray(p.categories)?p.categories:[]).filter(c=>NEWS_TAG[c]),
    img:onSite(pics[p.featured_media],'https://munster.gaa.ie/wp-content/')})).filter(n=>n.link&&n.title);
   if(!items.length&&have?.items?.length)throw new Error('empty'); // keep the saved copy
@@ -828,14 +859,85 @@ async function loadNews(force){
  }catch(e){newsErr[k]=Date.now()}
  finally{newsBusy[k]=false;if(tab==='news')drawList()}
 }
+let newsShown=[];
+const newsWhen=d=>{const t=today();return d===t?'Today':d===addDays(t,-1)?'Yesterday':toDate(d).toLocaleDateString('en-IE',{day:'numeric',month:'long',...(d.slice(0,4)!==t.slice(0,4)?{year:'numeric'}:{})})};
+const newsTag=n=>{const c=Object.keys(NEWS_TAG).sort((a,b)=>NEWS_ORDER.indexOf(+a)-NEWS_ORDER.indexOf(+b)).filter(c=>(n.cats||[]).includes(+c)).map(c=>NEWS_TAG[c]);return c.length<=2?c.join(' · '):''}; // a story under every sport gets none
+const newsMeta=n=>[newsTag(n),n.date&&newsWhen(n.date)].filter(Boolean).join(' · ');
+/* A story opens in the app: its full text is read from munster.gaa.ie when it's tapped (1 to 20 KB) and laid out in
+   the app's own style. Only plain parts are kept (words, headings, lists, tables, quotes, munster.gaa.ie photos,
+   links, which open in the browser): no scripts, forms or embedded pages. A YouTube video becomes a link. The last
+   10 read are saved, so they open with no signal. The phone's Back button closes the story. */
+let story=null;
+const bodies=new Map(Object.entries((x=>x&&typeof x==='object'?x:{})(store.get('newsBody',{}))).filter(([,h])=>typeof h==='string'));
+const KEEP=new Set('P BR STRONG B EM I U H2 H3 H4 H5 UL OL LI BLOCKQUOTE HR TABLE THEAD TBODY TFOOT TR TH TD FIGURE FIGCAPTION IMG A SUB SUP'.split(' '));
+const DROP=new Set('SCRIPT STYLE IFRAME OBJECT EMBED FORM INPUT BUTTON SELECT TEXTAREA SVG MATH NOSCRIPT TEMPLATE VIDEO AUDIO CANVAS LINK META TITLE'.split(' '));
+const ytLink=u=>{const m=/^https:\/\/(?:www\.)?youtube(?:-nocookie)?\.com\/embed\/([\w-]{6,20})/.exec(u||'');return m?'https://www.youtube.com/watch?v='+m[1]:''};
+function cleanStory(html){
+ const src=new DOMParser().parseFromString(String(html),'text/html').body,out=document.createDocumentFragment();
+ const walk=(from,to)=>{for(const x of from.childNodes){
+  if(x.nodeType===3){to.append(x.data);continue}
+  if(x.nodeType!==1)continue;
+  const t=x.tagName.toUpperCase(); // drawings (svg) give their tag names in small letters
+  if(t==='IFRAME'){const v=ytLink(x.getAttribute('src'));if(v){const p=document.createElement('p'),a=document.createElement('a');a.href=v;a.target='_blank';a.rel='noopener';a.textContent='Watch the video on YouTube';p.append(a);to.append(p)}continue}
+  if(DROP.has(t))continue;
+  if(!KEEP.has(t)){walk(x,to);continue} // a box or a styled bit of text: keep what's inside it
+  if(t==='IMG'){const u=onSite((x.getAttribute('src')||'').replace(/^http:\/\//,'https://'),'https://munster.gaa.ie/wp-content/');
+   if(u){const i=document.createElement('img');i.src=u;i.alt=x.getAttribute('alt')||'';i.loading='lazy';to.append(i)}continue}
+  const el=document.createElement(t);
+  if(t==='A'){const u=x.getAttribute('href')||'';if(/^https?:\/\/[^"'<>\s]+$/i.test(u)){el.href=u;el.target='_blank';el.rel='noopener'}}
+  if(t==='TD'||t==='TH')for(const k of['colspan','rowspan']){const v=+x.getAttribute(k);if(v>1&&v<50)el.setAttribute(k,v)}
+  walk(x,el);
+  if(t==='TABLE'){const w=document.createElement('div');w.className='rtbl';w.append(el);to.append(w)}else to.append(el);
+ }};
+ walk(src,out);return out;
+}
+function openStory(n,from){
+ story={n,from,err:false};
+ $('reader').hidden=false;document.body.classList.add('reading');history.pushState({story:n.id},'');
+ drawStory();$('reader').scrollTop=0;$('rback').focus({preventScroll:true});
+ if(!bodies.has(String(n.id)))loadStory(n);
+}
+async function loadStory(n){
+ const id=String(n.id);let ok=false;
+ try{const r=await fetchT(NEWS_API+'posts/'+encodeURIComponent(id)+'?_fields=id,content',{cache:'no-store'});
+  const h=r.ok?r.j?.content?.rendered:null;
+  if(typeof h==='string'){bodies.delete(id);bodies.set(id,h);store.set('newsBody',Object.fromEntries([...bodies].slice(-10)));ok=true}
+ }catch{}
+ if(story&&String(story.n.id)===id){story.err=!ok;drawStory()}
+}
+function drawStory(){
+ const {n}=story,h=bodies.get(String(n.id)),W=$('rwrap');
+ W.innerHTML=`${n.img?`<img class="rimg" src="${esc(n.img)}" alt="">`:''}<div class="rmeta">${esc(newsMeta(n))}</div><h2 id="rtitle">${esc(n.title)}</h2><div class="rtext" id="rtext"></div>`;
+ const T=$('rtext');
+ if(h!=null)T.append(cleanStory(h));
+ else T.innerHTML=`${n.sum?`<p>${esc(n.sum)}</p>`:''}<p class="rnote">${story.err?'No signal. The full story shows here once the app can reach munster.gaa.ie.':'Loading the full story…'}</p>`;
+ const a=document.createElement('a');a.className='nmore';a.href=n.link;a.target='_blank';a.rel='noopener';a.textContent='Read on munster.gaa.ie';W.append(a);
+}
+function closeStory(fromBack){
+ if(!story)return;const f=story.from;story=null;
+ $('reader').hidden=true;document.body.classList.remove('reading');
+ if(!fromBack)history.back();
+ f?.focus?.({preventScroll:true});
+}
+addEventListener('popstate',()=>{if(story)closeStory(true)});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&story)closeStory()});
+$('rback').onclick=()=>closeStory();
+$('rshare').innerHTML=ICON.share+'Share';
+$('rshare').onclick=async()=>{const n=story?.n;if(!n)return;
+ if(navigator.share){try{await navigator.share({title:n.title,url:n.link});return}catch(e){if(e.name==='AbortError')return}}
+ open('https://wa.me/?text='+encodeURIComponent(n.title+'\n'+n.link),'_blank','noopener')};
+$('list').addEventListener('click',e=>{
+ const a=e.target.closest('a[data-news]'),n=a&&newsShown[+a.dataset.news];
+ if(!n||!n.id||e.ctrlKey||e.metaKey||e.shiftKey)return; // a story saved before it had its number opens on munster.gaa.ie
+ e.preventDefault();openStory(n,a);
+});
 function drawNews(el){
  const k=newsKey();let N=news[k],items=Array.isArray(N?.items)?N.items:[];
  // Hurling or Football not read yet: the matching stories among those already here, while it loads
  if(!items.length&&k!=='all'&&Array.isArray(news.all?.items)){N=news.all;items=N.items.filter(n=>(n.cats||[]).includes(NEWS_CAT[k]))}
  if(!items.length){setHTML(el,`<div class="empty">${newsErr[k]&&!newsBusy[k]?'No signal. The news shows here once the app can reach munster.gaa.ie.':'Loading the latest news…'}</div>`);return}
- const t=today(),when=d=>d===t?'Today':d===addDays(t,-1)?'Yesterday':toDate(d).toLocaleDateString('en-IE',{day:'numeric',month:'long',...(d.slice(0,4)!==t.slice(0,4)?{year:'numeric'}:{})});
- const tag=n=>{const c=Object.keys(NEWS_TAG).sort((a,b)=>NEWS_ORDER.indexOf(+a)-NEWS_ORDER.indexOf(+b)).filter(c=>(n.cats||[]).includes(+c)).map(c=>NEWS_TAG[c]);return c.length<=2?c.join(' · '):''}; // a story under every sport gets none
- const row=(n,i)=>`<a class="nw${i?'':' lead'}" href="${esc(n.link)}" target="_blank" rel="noopener"><div class="ph">${n.img?`<img src="${esc(n.img)}" alt="" loading="${i<4?'eager':'lazy'}">`:''}</div><div class="tx"><div class="nm">${esc([tag(n),n.date&&when(n.date)].filter(Boolean).join(' · '))}</div><h3>${esc(n.title)}</h3>${!i&&n.sum?`<p>${esc(n.sum)}</p>`:''}</div></a>`;
+ newsShown=items;
+ const row=(n,i)=>`<a class="nw${i?'':' lead'}" href="${esc(n.link)}" data-news="${i}" target="_blank" rel="noopener"><div class="ph">${n.img?`<img src="${esc(n.img)}" alt="" loading="${i<4?'eager':'lazy'}">`:''}</div><div class="tx"><div class="nm">${esc(newsMeta(n))}</div><h3>${esc(n.title)}</h3>${!i&&n.sum?`<p>${esc(n.sum)}</p>`:''}</div></a>`;
  const at=new Date(N.at),saved=ymd(at)===ymd(new Date())?at.toLocaleTimeString('en-IE',{hour:'2-digit',minute:'2-digit'}):fmtShort(ymd(at));
  setHTML(el,`<div class="news">${newsErr[k]?`<div class="nnote">No signal. Showing the news saved ${esc(saved)}.</div>`:''}${items.map(row).join('')}<a class="nmore" href="https://munster.gaa.ie/news/" target="_blank" rel="noopener">More news on munster.gaa.ie</a></div>`);
 }
