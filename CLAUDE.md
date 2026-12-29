@@ -30,7 +30,7 @@ answers with an error page (a fault there, or a deploy under way).
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v29 → v30 …), `fixtures/sw.js` (fx-v56 → fx-v57 …) and/or
+1. Change `VERSION` in `sw.js` (v29 → v30 …), `fixtures/sw.js` (fx-v57 → fx-v58 …) and/or
    `schools/sw.js` (sc-v10 → sc-v11 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
@@ -67,16 +67,22 @@ answers with an error page (a fault there, or a deploy under way).
   event never fills a game with an undecided side unless its title names the round (a round-robin final, "1st v
   2nd", fits any two teams). An empty reply from the feed keeps the saved copy.
   An event with no title is skipped, and a saved feed the app can't read is dropped, so it always opens.
-- News tab (after Tables, live since 29 Dec 2026): the latest 20 stories from munster.gaa.ie/news/ (WordPress `/wp-json/wp/v2/posts`,
-  then `/media?include=` for the photos' addresses: about 12 KB in all; `_embed` would be 375 KB). Read when the
-  tab is open, again after 10 minutes or with the refresh button; saved (`news`), so it shows with no signal.
+- News tab (after Tables, live since 29 Dec 2026): the latest 20 stories from munster.gaa.ie/news/ (WordPress
+  `/wp-json/wp/v2/posts`; `_embed` would be 375 KB). munster.gaa.ie takes about 1.5 seconds to answer each request, so
+  the news is read in the background once the fixtures have loaded (and when the app comes back to the screen), at most
+  every 10 minutes, or with the refresh button; saved (`news`), so it shows at once, with no signal too. The stories
+  show first, then their photos. Photos: `/media?include=…&_fields=id,source_url,media_details` (the site ignores
+  narrower `_fields` for sizes, and once sent only full-size originals, 7.5 MB for 20); rows use `medium` (300 wide),
+  the top story and an opened story `medium_large` (768). Photos of saved stories aren't asked for again.
   Hurling and Football show categories 52 and 51; My county doesn't apply. Titles and summaries are read as plain
   text; only links and photos on munster.gaa.ie are kept. The newest story is large, the rest are rows.
-  A story opens inside the app (the owner's wish): its full text is read when tapped (`/posts/{id}?_fields=content`)
-  and cleaned by `cleanStory()`, which keeps only words, headings, lists, tables, quotes, links and munster.gaa.ie
-  photos (no scripts, embedded pages or forms; a YouTube video becomes a link). The last 10 read are saved
-  (`newsBody`). Back (the phone's or the app's) closes it; Share sends the munster.gaa.ie link. With Live showing there are five tabs: a small phone set to bigger text
-  gets smaller tab words (`fitActs()`).
+  A story opens inside the app (the owner's wish). The full texts of the listed stories are read in one request
+  (`/posts?include=…&_fields=id,modified,content`, about 120 KB the first time, then only new or changed ones, by
+  `modified`) and saved (`newsBody`, only for stories in the saved lists), so a story opens at once.
+  `cleanStory()` keeps only words, headings, lists, tables, quotes, links and munster.gaa.ie photos (no scripts,
+  embedded pages or forms; a YouTube video becomes a link). Back (the phone's or the app's) closes it; Share sends
+  the munster.gaa.ie link. With Live showing there are five tabs: a small phone set to bigger text gets smaller tab
+  words (`fitActs()`).
 - `MANUAL`: results typed in by hand, for games munster.gaa.ie never posts a result for.
 - Tickets and Directions (upcoming games only). `TICKETS`: Munster competitions and Munster club games go to
   https://munster.gaa.ie/fixtures/munster-gaa-tickets/, All-Ireland games to https://www.gaa.ie/tickets (the

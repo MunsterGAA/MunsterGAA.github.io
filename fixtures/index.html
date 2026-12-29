@@ -834,6 +834,7 @@ const NEWS_API='https://munster.gaa.ie/wp-json/wp/v2/',NEWS_CAT={Hurling:52,Foot
 const NEWS_TAG={52:'Hurling',51:'Football',56:'Ladies Football',53:'Camogie',54:'Club',55:'Youth',61:'Handball',5:'Video'};
 const NEWS_ORDER=[52,51,56,53,54,55,61,5];
 let news=store.get('news',{});if(!news||typeof news!=='object')news={};
+for(const v of Object.values(news))if(v&&Array.isArray(v.items)&&v.items.some(n=>!('fm' in n)))v.at=0; // saved before the small photos (29 Dec 2026): read again at once
 const newsErr={},newsBusy={};
 // a story's title and summary come as web page text: read as plain words only (plain(), above)
 const onSite=(u,pre)=>typeof u==='string'&&u.startsWith(pre)&&!/["'<>\s]/.test(u)?u:'';
@@ -844,18 +845,27 @@ async function loadNews(force){
  if(!force&&newsErr[k]&&Date.now()-(newsErr[k]||0)<6e4)return; // no signal: try again a minute later, not on every redraw
  newsBusy[k]=true;if(tab==='news')drawList();
  try{
-  const r=await fetchT(NEWS_API+'posts?per_page=20&_fields=id,date,link,title,excerpt,categories,featured_media'+(k==='all'?'':'&categories='+NEWS_CAT[k]),{cache:'no-store'});
+  const r=await fetchT(NEWS_API+'posts?per_page=20&_fields=id,date,modified,link,title,excerpt,categories,featured_media'+(k==='all'?'':'&categories='+NEWS_CAT[k]),{cache:'no-store'});
   if(!r.ok||!Array.isArray(r.j))throw new Error('HTTP '+r.status);
-  const ids=[...new Set(r.j.map(p=>p.featured_media).filter(n=>Number.isInteger(n)&&n>0))],pics={};
-  if(ids.length)try{ // a story shows without its photo rather than not at all
-   const m=await fetchT(NEWS_API+'media?include='+ids.join(',')+'&per_page='+ids.length+'&_fields=id,source_url,media_details.sizes.home-latest-news.source_url,media_details.sizes.medium.source_url');
-   if(m.ok&&Array.isArray(m.j))for(const x of m.j){const z=x.media_details?.sizes||{};pics[x.id]=z['home-latest-news']?.source_url||z.medium?.source_url||x.source_url}
-  }catch{}
-  const items=r.j.map(p=>({id:Number.isInteger(p.id)?p.id:0,link:onSite(p.link,'https://munster.gaa.ie/'),title:plain(String(p.title?.rendered??'')),sum:plain(String(p.excerpt?.rendered??'')),
+  // Photos: a small copy for a row (300 wide, about 35 KB) and a bigger one for the top story and an opened story
+  // (768 wide, about 100 KB), never the original (up to 1.5 MB). Those of stories already saved aren't asked for again.
+  const pics={};for(const v of Object.values(news))for(const n of v?.items||[])if(n.fm&&n.img)pics[n.fm]={s:n.img,b:n.big||n.img};
+  const build=()=>r.j.map(p=>({id:Number.isInteger(p.id)?p.id:0,fm:Number.isInteger(p.featured_media)?p.featured_media:0,mod:typeof p.modified==='string'?p.modified.slice(0,19):'',
+   link:onSite(p.link,'https://munster.gaa.ie/'),title:plain(String(p.title?.rendered??'')),sum:plain(String(p.excerpt?.rendered??'')),
    date:/^\d{4}-\d\d-\d\d/.test(p.date)?p.date.slice(0,10):'',cats:(Array.isArray(p.categories)?p.categories:[]).filter(c=>NEWS_TAG[c]),
-   img:onSite(pics[p.featured_media],'https://munster.gaa.ie/wp-content/')})).filter(n=>n.link&&n.title);
+   img:onSite(pics[p.featured_media]?.s,'https://munster.gaa.ie/wp-content/'),big:onSite(pics[p.featured_media]?.b,'https://munster.gaa.ie/wp-content/')})).filter(n=>n.link&&n.title);
+  let items=build();
   if(!items.length&&have?.items?.length)throw new Error('empty'); // keep the saved copy
-  news[k]={at:Date.now(),items};newsErr[k]=0;store.set('news',news);
+  const save=()=>{news[k]={at:Date.now(),items};newsErr[k]=0;store.set('news',news);if(tab==='news')drawList()};
+  save(); // the stories at once; any new photos a moment later
+  const ids=[...new Set(items.map(n=>n.fm).filter(n=>n>0&&!pics[n]))];
+  if(ids.length)try{ // a story shows without its photo rather than not at all
+   const m=await fetchT(NEWS_API+'media?include='+ids.join(',')+'&per_page='+ids.length+'&_fields=id,source_url,media_details'); // the site can't send just the sizes wanted
+   if(m.ok&&Array.isArray(m.j))for(const x of m.j){const z=x.media_details?.sizes||{},u=size=>typeof z[size]?.source_url==='string'?z[size].source_url:'';
+    const s=u('medium')||u('home-latest-news')||u('medium_large')||x.source_url;pics[x.id]={s,b:u('medium_large')||u('home-featured-news')||u('single-featured-image')||(typeof x.source_url==='string'?x.source_url:'')||s}} // a photo too small for those copies: its original, which is small too
+   items=build();save();
+  }catch{}
+  loadBodies(items);
  }catch(e){newsErr[k]=Date.now()}
  finally{newsBusy[k]=false;if(tab==='news')drawList()}
 }
@@ -863,12 +873,31 @@ let newsShown=[];
 const newsWhen=d=>{const t=today();return d===t?'Today':d===addDays(t,-1)?'Yesterday':toDate(d).toLocaleDateString('en-IE',{day:'numeric',month:'long',...(d.slice(0,4)!==t.slice(0,4)?{year:'numeric'}:{})})};
 const newsTag=n=>{const c=Object.keys(NEWS_TAG).sort((a,b)=>NEWS_ORDER.indexOf(+a)-NEWS_ORDER.indexOf(+b)).filter(c=>(n.cats||[]).includes(+c)).map(c=>NEWS_TAG[c]);return c.length<=2?c.join(' · '):''}; // a story under every sport gets none
 const newsMeta=n=>[newsTag(n),n.date&&newsWhen(n.date)].filter(Boolean).join(' · ');
-/* A story opens in the app: its full text is read from munster.gaa.ie when it's tapped (1 to 20 KB) and laid out in
-   the app's own style. Only plain parts are kept (words, headings, lists, tables, quotes, munster.gaa.ie photos,
-   links, which open in the browser): no scripts, forms or embedded pages. A YouTube video becomes a link. The last
-   10 read are saved, so they open with no signal. The phone's Back button closes the story. */
-let story=null;
-const bodies=new Map(Object.entries((x=>x&&typeof x==='object'?x:{})(store.get('newsBody',{}))).filter(([,h])=>typeof h==='string'));
+/* A story opens in the app, laid out in the app's own style. munster.gaa.ie takes about 1.5 seconds to answer any
+   question, so the full texts of the listed stories are read in the background as soon as the list arrives (one
+   request, about 120 KB the first time; after that only new or changed stories), and saved, so a story opens at
+   once, with no signal too. Only plain parts are kept (words, headings, lists, tables, quotes, munster.gaa.ie
+   photos, links, which open in the browser): no scripts, forms or embedded pages. A YouTube video becomes a link.
+   The phone's Back button closes the story. */
+let story=null,bodiesBusy=false;
+// saved texts by story number: h the text, m when munster.gaa.ie last changed the story (an older save: unknown)
+const bodies=new Map(Object.entries((x=>x&&typeof x==='object'?x:{})(store.get('newsBody',{}))).map(([k,v])=>[k,typeof v==='string'?{h:v,m:''}:v&&typeof v.h==='string'?{h:v.h,m:String(v.m??'')}:null]).filter(([,v])=>v));
+function saveBodies(){ // keep the texts of the stories in the saved lists only
+ const ids=new Set(Object.values(news).flatMap(v=>(v?.items||[]).map(n=>String(n.id))));
+ for(const k of [...bodies.keys()])if(!ids.has(k))bodies.delete(k);
+ store.set('newsBody',Object.fromEntries(bodies));
+}
+async function loadBodies(items){
+ if(bodiesBusy)return;
+ const want=items.filter(n=>n.id&&bodies.get(String(n.id))?.m!==(n.mod||'')).slice(0,20);
+ if(!want.length)return saveBodies();
+ bodiesBusy=true;
+ try{const r=await fetchT(NEWS_API+'posts?include='+want.map(n=>n.id).join(',')+'&per_page='+want.length+'&_fields=id,modified,content',{cache:'no-store'},30e3);
+  if(r.ok&&Array.isArray(r.j))for(const p of r.j){const h=p?.content?.rendered;if(Number.isInteger(p?.id)&&typeof h==='string')bodies.set(String(p.id),{h,m:typeof p.modified==='string'?p.modified.slice(0,19):''})}
+ }catch{}
+ finally{bodiesBusy=false;saveBodies();
+  if(story&&!$('reader').hidden&&$('rtext')?.querySelector('.rnote')&&bodies.has(String(story.n.id)))drawStory()} // a story opened while its text was on the way
+}
 const KEEP=new Set('P BR STRONG B EM I U H2 H3 H4 H5 UL OL LI BLOCKQUOTE HR TABLE THEAD TBODY TFOOT TR TH TD FIGURE FIGCAPTION IMG A SUB SUP'.split(' '));
 const DROP=new Set('SCRIPT STYLE IFRAME OBJECT EMBED FORM INPUT BUTTON SELECT TEXTAREA SVG MATH NOSCRIPT TEMPLATE VIDEO AUDIO CANVAS LINK META TITLE'.split(' '));
 const ytLink=u=>{const m=/^https:\/\/(?:www\.)?youtube(?:-nocookie)?\.com\/embed\/([\w-]{6,20})/.exec(u||'');return m?'https://www.youtube.com/watch?v='+m[1]:''};
@@ -901,13 +930,13 @@ async function loadStory(n){
  const id=String(n.id);let ok=false;
  try{const r=await fetchT(NEWS_API+'posts/'+encodeURIComponent(id)+'?_fields=id,content',{cache:'no-store'});
   const h=r.ok?r.j?.content?.rendered:null;
-  if(typeof h==='string'){bodies.delete(id);bodies.set(id,h);store.set('newsBody',Object.fromEntries([...bodies].slice(-10)));ok=true}
+  if(typeof h==='string'){bodies.set(id,{h,m:n.mod||''});saveBodies();ok=true}
  }catch{}
  if(story&&String(story.n.id)===id){story.err=!ok;drawStory()}
 }
 function drawStory(){
- const {n}=story,h=bodies.get(String(n.id)),W=$('rwrap');
- W.innerHTML=`${n.img?`<img class="rimg" src="${esc(n.img)}" alt="">`:''}<div class="rmeta">${esc(newsMeta(n))}</div><h2 id="rtitle">${esc(n.title)}</h2><div class="rtext" id="rtext"></div>`;
+ const {n}=story,h=bodies.get(String(n.id))?.h,W=$('rwrap');
+ W.innerHTML=`${n.img?`<img class="rimg" src="${esc(n.big||n.img)}" alt="">`:''}<div class="rmeta">${esc(newsMeta(n))}</div><h2 id="rtitle">${esc(n.title)}</h2><div class="rtext" id="rtext"></div>`;
  const T=$('rtext');
  if(h!=null)T.append(cleanStory(h));
  else T.innerHTML=`${n.sum?`<p>${esc(n.sum)}</p>`:''}<p class="rnote">${story.err?'No signal. The full story shows here once the app can reach munster.gaa.ie.':'Loading the full story…'}</p>`;
@@ -937,7 +966,7 @@ function drawNews(el){
  if(!items.length&&k!=='all'&&Array.isArray(news.all?.items)){N=news.all;items=N.items.filter(n=>(n.cats||[]).includes(NEWS_CAT[k]))}
  if(!items.length){setHTML(el,`<div class="empty">${newsErr[k]&&!newsBusy[k]?'No signal. The news shows here once the app can reach munster.gaa.ie.':'Loading the latest news…'}</div>`);return}
  newsShown=items;
- const row=(n,i)=>`<a class="nw${i?'':' lead'}" href="${esc(n.link)}" data-news="${i}" target="_blank" rel="noopener"><div class="ph">${n.img?`<img src="${esc(n.img)}" alt="" loading="${i<4?'eager':'lazy'}">`:''}</div><div class="tx"><div class="nm">${esc(newsMeta(n))}</div><h3>${esc(n.title)}</h3>${!i&&n.sum?`<p>${esc(n.sum)}</p>`:''}</div></a>`;
+ const row=(n,i)=>`<a class="nw${i?'':' lead'}" href="${esc(n.link)}" data-news="${i}" target="_blank" rel="noopener"><div class="ph">${n.img?`<img src="${esc(i?n.img:n.big||n.img)}" alt="" loading="${i<4?'eager':'lazy'}">`:''}</div><div class="tx"><div class="nm">${esc(newsMeta(n))}</div><h3>${esc(n.title)}</h3>${!i&&n.sum?`<p>${esc(n.sum)}</p>`:''}</div></a>`;
  const at=new Date(N.at),saved=ymd(at)===ymd(new Date())?at.toLocaleTimeString('en-IE',{hour:'2-digit',minute:'2-digit'}):fmtShort(ymd(at));
  setHTML(el,`<div class="news">${newsErr[k]?`<div class="nnote">No signal. Showing the news saved ${esc(saved)}.</div>`:''}${items.map(row).join('')}<a class="nmore" href="https://munster.gaa.ie/news/" target="_blank" rel="noopener">More news on munster.gaa.ie</a></div>`);
 }
@@ -1076,10 +1105,10 @@ async function update(){
  catch(e){drawStatus('err')}
 }
 try{build()}catch(e){feed=null;build()} // a saved copy that can't be read is dropped, so the app still opens
-draw();drawStatus(feed?'ok':'busy');pollLive(true);update().then(()=>pollLive(true)); // live scores at once: an old one mustn't show while the feed loads
+draw();drawStatus(feed?'ok':'busy');pollLive(true);update().then(()=>{pollLive(true);loadNews()}); // live scores at once: an old one mustn't show while the feed loads; then the news, ready for when News is tapped
 // move live minutes on every half minute
 setInterval(()=>{if(!document.hidden&&liveRows().length)draw()},30e3);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!feed||Date.now()-feed.at>15*60e3)update();pollLive(true)}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!feed||Date.now()-feed.at>15*60e3)update();pollLive(true);loadNews()}});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
 </script>
 <!-- Visitor counter (GoatCounter): no cookies, nothing personal. Numbers at munstergaa.goatcounter.com -->
