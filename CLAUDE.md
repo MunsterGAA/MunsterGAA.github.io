@@ -74,7 +74,7 @@ answers with an error page (a fault there, or a deploy under way).
   show first, then their photos. Photos: `/media?include=…&_fields=id,source_url,media_details` (the site ignores
   narrower `_fields` for sizes, and once sent only full-size originals, 7.5 MB for 20); rows use `medium` (300 wide),
   the top story and an opened story `medium_large` (768). Photos of saved stories aren't asked for again.
-  Hurling and Football show categories 52 and 51; My county doesn't apply. Titles and summaries are read as plain
+  News has no All/Hurling/Football choice (hidden, so more stories fit: the owner, 29 Dec 2026); My county doesn't apply. Titles and summaries are read as plain
   text; only links and photos on munster.gaa.ie are kept. The newest story is large, the rest are rows.
   A story opens inside the app (the owner's wish). The full texts of the listed stories are read in one request
   (`/posts?include=…&_fields=id,modified,content`, about 120 KB the first time, then only new or changed ones, by
@@ -258,6 +258,7 @@ answers with an error page (a fault there, or a deploy under way).
 
 ## Waiting on the owner
 
+- News tab without the All/Hurling/Football buttons: preview sent 29 Dec 2026, not live yet.
 - Championship broadcasters.
 - Confirming the head-to-head tie-break rule.
 - Schools app: school names spelled two ways (list sent to the owner) and competition names.

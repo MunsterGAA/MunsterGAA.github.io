@@ -95,6 +95,7 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 .fx.lv .lvtxt{font-size:15px}
 .next .count.live{border:0;cursor:pointer;min-height:0}
 .pickers{background:var(--board);border-radius:14px;padding:6px;display:flex;flex-direction:column;gap:6px}
+.pickers[hidden]{display:none}
 .seg{display:flex;gap:4px;background:#ffffff0d;border-radius:10px;padding:3px}
 .seg button{flex:1;background:transparent;min-height:36px;font-size:16px;border-radius:8px;color:var(--muted)}
 .seg button[aria-pressed=true]{background:#fff;color:var(--blue)}
@@ -809,6 +810,7 @@ function drawComps(){
   (tab==='tables'?'':`<button class="wk" data-comp="7d" aria-pressed="${weekOn()}">${wk}</button>`)+keys.map(c=>
   `<button data-comp="${c}" aria-pressed="${comp===c}" title="${esc(COMPS[c].name)}">${esc(COMPS[c].short)}</button>`).join(''));
  const C=tab==='news'?null:COMPS[comp];$('ctitle').hidden=!C&&!weekOn();$('prow').hidden=tab==='news';
+ document.querySelector('.pickers').hidden=tab==='news'; // News has no All/Hurling/Football: more stories fit on the screen (the owner, 29 Dec 2026)
  if(weekOn()){const t=today(),[a,z]=tab==='results'?[addDays(t,-6),t]:[t,addDays(t,6)],n=tab==='live'?0:listRows().length;
   setHTML($('ctitle'),`<b>${wk}</b><span>${esc(fmtDay(a))} to ${esc(fmtDay(z))}${n?' · '+n+(n===1?' game':' games'):''}</span>`)}
  else if(C){const ds=FX.filter(f=>f.comp===comp).map(f=>f.date).sort();
@@ -830,22 +832,23 @@ function draw(){
 // The latest 20 stories on munster.gaa.ie/news/, read when the News tab is open (again after 10 minutes, or
 // with the refresh button): about 12 KB with the photos' addresses, so it's quick on a poor signal. Saved, so
 // the news shows with no signal. Hurling and Football show those categories; My county doesn't apply.
-const NEWS_API='https://munster.gaa.ie/wp-json/wp/v2/',NEWS_CAT={Hurling:52,Football:51};
+const NEWS_API='https://munster.gaa.ie/wp-json/wp/v2/';
 const NEWS_TAG={52:'Hurling',51:'Football',56:'Ladies Football',53:'Camogie',54:'Club',55:'Youth',61:'Handball',5:'Video'};
 const NEWS_ORDER=[52,51,56,53,54,55,61,5];
 let news=store.get('news',{});if(!news||typeof news!=='object')news={};
+delete news.Hurling;delete news.Football; // saved while News had a Hurling/Football choice
 for(const v of Object.values(news))if(v&&Array.isArray(v.items)&&v.items.some(n=>!('fm' in n)))v.at=0; // saved before the small photos (29 Dec 2026): read again at once
 const newsErr={},newsBusy={};
 // a story's title and summary come as web page text: read as plain words only (plain(), above)
 const onSite=(u,pre)=>typeof u==='string'&&u.startsWith(pre)&&!/["'<>\s]/.test(u)?u:'';
-const newsKey=()=>sport in NEWS_CAT?sport:'all';
+const newsKey=()=>'all'; // every story: News has no Hurling/Football choice
 async function loadNews(force){
  const k=newsKey(),have=news[k];
  if(newsBusy[k]||!force&&have&&Date.now()-have.at<10*6e4&&!newsErr[k])return;
  if(!force&&newsErr[k]&&Date.now()-(newsErr[k]||0)<6e4)return; // no signal: try again a minute later, not on every redraw
  newsBusy[k]=true;if(tab==='news')drawList();
  try{
-  const r=await fetchT(NEWS_API+'posts?per_page=20&_fields=id,date,modified,link,title,excerpt,categories,featured_media'+(k==='all'?'':'&categories='+NEWS_CAT[k]),{cache:'no-store'});
+  const r=await fetchT(NEWS_API+'posts?per_page=20&_fields=id,date,modified,link,title,excerpt,categories,featured_media',{cache:'no-store'});
   if(!r.ok||!Array.isArray(r.j))throw new Error('HTTP '+r.status);
   // Photos: a small copy for a row (300 wide, about 35 KB) and a bigger one for the top story and an opened story
   // (768 wide, about 100 KB), never the original (up to 1.5 MB). Those of stories already saved aren't asked for again.
@@ -961,9 +964,7 @@ $('list').addEventListener('click',e=>{
  e.preventDefault();openStory(n,a);
 });
 function drawNews(el){
- const k=newsKey();let N=news[k],items=Array.isArray(N?.items)?N.items:[];
- // Hurling or Football not read yet: the matching stories among those already here, while it loads
- if(!items.length&&k!=='all'&&Array.isArray(news.all?.items)){N=news.all;items=N.items.filter(n=>(n.cats||[]).includes(NEWS_CAT[k]))}
+ const k=newsKey(),N=news[k],items=Array.isArray(N?.items)?N.items:[];
  if(!items.length){setHTML(el,`<div class="empty">${newsErr[k]&&!newsBusy[k]?'No signal. The news shows here once the app can reach munster.gaa.ie.':'Loading the latest news…'}</div>`);return}
  newsShown=items;
  const row=(n,i)=>`<a class="nw${i?'':' lead'}" href="${esc(n.link)}" data-news="${i}" target="_blank" rel="noopener"><div class="ph">${n.img?`<img src="${esc(i?n.img:n.big||n.img)}" alt="" loading="${i<4?'eager':'lazy'}">`:''}</div><div class="tx"><div class="nm">${esc(newsMeta(n))}</div><h3>${esc(n.title)}</h3>${!i&&n.sum?`<p>${esc(n.sum)}</p>`:''}</div></a>`;
