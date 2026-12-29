@@ -256,7 +256,7 @@ answers with an error page (a fault there, or a deploy under way).
 
 ## Waiting on the owner
 
-- Fixtures app header's second line "Fixtures, Results, Tables and News" (was "2027 Fixtures, Results and Tables"; the
+- Fixtures app header's second line "Fixtures, Results, Tables & News" (was "2027 Fixtures, Results and Tables"; the
   owner kept the original title): preview sent 29 Dec 2026, not live yet.
 - Championship broadcasters.
 - Confirming the head-to-head tie-break rule.
