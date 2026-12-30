@@ -120,8 +120,7 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 .ctitle span{font-size:13px;color:var(--muted)}
 @media(max-width:380px){.pickers{padding:6px}.prow{gap:4px}.prow>b{width:36px;font-size:10px;letter-spacing:.03em}.chips{gap:4px}.chips button{padding:0 8px;min-width:31px;font-size:13px}}
 
-.day{margin:2px 0 -4px;display:flex;align-items:center;justify-content:space-between;gap:10px}
-.day .soon{flex:none;background:var(--lamp);color:var(--board);font-size:14px;letter-spacing:0;text-transform:none;padding:2px 8px;border-radius:7px} /* Today, Tomorrow, In 3 days */
+.day{margin:2px 0 -4px}
 .fx{background:var(--panel);border-radius:14px;padding:11px 14px;display:flex;flex-direction:column;gap:6px;box-shadow:inset 0 0 0 1px #ffffff10}
 .fx.mine{box-shadow:inset 4px 0 0 var(--lamp),inset 0 0 0 1px #f7c83c55}
 .meta{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--dim)}
@@ -794,10 +793,6 @@ function card(f,onLive){
  return`<article class="fx${isMine(f)?' mine':''}${onLive?' lv':''}">${meta}${body}${where?`<div class="info">${where}</div>`:''}${tvLine(f)}${acts}</article>`;
 }
 function dayHead(f){return f.weekend?weekendLabel(f.date):fmtDay(f.date)}
-// "Today", "Tomorrow", "In 3 days": in the Next match box, and on the Fixtures tab's day headings
-function countdown(f){
- const days=Math.round((toDate(f.weekend?addDays(f.date,-1):f.date)-toDate(today()))/864e5);
- return days<=0?(f.weekend?'This weekend':'Today'):days===1?'Tomorrow':'In '+days+' days'}
 function listRows(){
  const t=today(),rows=visible();
  if(tab==='fixtures')return rows.filter(f=>!f.score&&!pending(f)&&(f.date>=t||f.weekend&&addDays(f.date,0)>=t)).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)));
@@ -818,11 +813,7 @@ function drawList(){
   else msg=esc(msg);
   setHTML(el,`<div class="empty">${msg}</div>`);return}
  let html='',last='';
- for(const f of rows){const h=dayHead(f);
-  if(h!==last){ // Fixtures: how soon, on today's and tomorrow's games and on the first day listed
-   const c=tab==='fixtures'?countdown(f):'',soon=c&&(!last||!/^In /.test(c))?`<span class="soon">${esc(c)}</span>`:'';
-   html+=`<h3 class="day">${esc(h)}${soon}</h3>`;last=h}
-  html+=card(f)}
+ for(const f of rows){const h=dayHead(f);if(h!==last){html+=`<h3 class="day">${esc(h)}</h3>`;last=h}html+=card(f)}
  setHTML(el,html);
 }
 function drawTables(){
@@ -855,8 +846,9 @@ function drawNext(){
  const up=FX.filter(f=>!f.score&&!f.single&&!f.off&&!pending(f)&&f.date>=t&&(!county||isMine(f))).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)));
  const f=up[0],el=$('next');
  if(!f){el.classList.remove('has-sp');setHTML(el,`<div class="lbl">${county?'Next for '+esc(county):'Next match'}</div><div class="when">No more 2027 fixtures listed yet.</div>`);return}
- const L=liveFor(f);
- const count=countdown(f);
+ const L=liveFor(f),start=f.weekend?addDays(f.date,-1):f.date;
+ const days=Math.round((toDate(start)-toDate(t))/864e5);
+ const count=days<=0?(f.weekend?'This weekend':'Today'):days===1?'Tomorrow':(f.weekend?'In '+days+' days':'In '+days+' days');
  setHTML(el,`<div class="lbl">${county?'Next for '+esc(county):'Next match'} · ${esc(f.compName)}</div>
   <div class="vs">${esc(name(f.home))}<span>v</span>${esc(name(f.away))}</div>
   <div class="when">${esc(whenText(f))}${f.venue?' · '+esc(f.venue):''}</div>${L?`<div class="row lvrow">${tvLine(f)}<button class="count live" data-golive>Live scores</button></div>`:''}
@@ -881,9 +873,7 @@ function drawComps(){
   `<button data-comp="${c}" aria-pressed="${comp===c}" title="${esc(COMPS[c].name)}">${esc(COMPS[c].short)}</button>`).join(''));
  const C=tab==='news'?null:COMPS[comp];$('ctitle').hidden=!C&&!weekOn();$('prow').hidden=tab==='news';
  // News has no All/Hurling/Football, My county bar or Next match box: more stories fit on the screen (the owner, 29 Dec 2026)
- for(const el of [document.querySelector('.pickers'),document.querySelector('main > .bar')])el.hidden=tab==='news';
- // nor has Fixtures a Next match box: it was the first game in the list underneath, shown twice. Its countdown is on the day's heading.
- $('next').hidden=tab==='news'||tab==='fixtures';
+ for(const el of [document.querySelector('.pickers'),document.querySelector('main > .bar'),$('next')])el.hidden=tab==='news';
  if(weekOn()){const t=today(),[a,z]=tab==='results'?[addDays(t,-6),t]:[t,addDays(t,6)],n=tab==='live'?0:listRows().length;
   setHTML($('ctitle'),`<div class="tx"><b>${wk}</b><span>${esc(fmtDay(a))} to ${esc(fmtDay(z))}${n?' · '+n+(n===1?' game':' games'):''}</span></div>`)}
  else if(C){const ds=FX.filter(f=>f.comp===comp).map(f=>f.date).sort();

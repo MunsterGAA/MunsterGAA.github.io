@@ -31,7 +31,7 @@ file or page on the site opened in the browser is left to the network.
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v31 → v32 …), `fixtures/sw.js` (fx-v66 → fx-v67 …) and/or
+1. Change `VERSION` in `sw.js` (v31 → v32 …), `fixtures/sw.js` (fx-v67 → fx-v68 …) and/or
    `schools/sw.js` (sc-v18 → sc-v19 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
@@ -95,6 +95,13 @@ file or page on the site opened in the browser is left to the network.
   the munster.gaa.ie link. With Live showing there are five tabs: a small phone set to bigger text gets smaller tab
   words (`fitActs()`).
 - `MANUAL`: results typed in by hand, for games munster.gaa.ie never posts a result for.
+- An event with no teams (a final not yet made, Scór) shows its name once: when its title, less a leading year, is
+  the competition's name, the small line above is left out (`once` in `card()`; the owner, 30 Dec 2026).
+- Home screen tip (live 30 Dec 2026): a white strip at the foot of the screen says how to add the app, until its X
+  is tapped or the app is added (`mgf.tip`). Android phones that offer their own "add" box get an ADD button
+  (`beforeinstallprompt`); iPhones are told to tap Share, then "Add to Home Screen" (Apple allows no button); other
+  browsers, "from your browser's menu". Not shown in the added app, on a computer, or inside Facebook's,
+  Instagram's or X's own browser, which can't add it. A message (toast) shows above it.
 - Tickets and Directions (upcoming games only). `TICKETS`: Munster competitions and Munster club games go to
   https://munster.gaa.ie/fixtures/munster-gaa-tickets/, All-Ireland games to https://www.gaa.ie/tickets (the
   owner's links); ladies football and camogie get none (not sold by the GAA). munster.gaa.ie gives only a
@@ -116,7 +123,8 @@ file or page on the site opened in the browser is left to the network.
 - Tables: 2 points for a win, 1 for a draw. When exactly two teams are level on points,
   the winner of the game between them goes ahead; otherwise score difference, then
   total scored. The owner has not yet confirmed this is Munster's rule: check with them
-  before the group stages end (reminders are set for January and May 2027).
+  before the group stages end (reminders are set for January and May 2027). The page says the rule once, under the
+  last table (`.note.tie`), not under each (the owner, 30 Dec 2026).
 - Dates and times are Irish time (`dublinYmd`, `dublinMs`), so fans abroad see the
   right day.
 - Staff mode: tapping the crest five times shows the Keep score buttons and the Score
@@ -330,4 +338,6 @@ file or page on the site opened in the browser is left to the network.
 - Championship broadcasters.
 - Sponsors' logos for the McGrath Cup and the Munster senior hurling and football championships, if they get sponsors.
 - Confirming the head-to-head tie-break rule.
+- Fixtures tab without the Next match box (it repeats the first game in the list), its countdown ("In 3 days",
+  "Today") moved to the day's heading: mocked up 30 Dec 2026 (commit 64ea75a has it), the owner is still deciding.
 - Schools app: school names spelled two ways (list sent to the owner) and competition names.
