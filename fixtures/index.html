@@ -581,13 +581,19 @@ function slim(e){return{id:e.id,title:e.title,excerpt:(e.excerpt||'').slice(0,60
 async function fetchFeed(){
  // the 2027 season, plus the last three weeks before it (December club games and recent results)
  const from=[addDays(ymd(new Date()),-21),'2027-01-01'].sort()[0];
- const events=[];let page=1,pages=1;
- do{
+ const get=async page=>{
   const r=await fetchT(API+'?start_date='+from+'&end_date=2027-12-31&per_page=50&page='+page,{cache:'no-store'});
   if(!r.ok)throw new Error('HTTP '+r.status); // a fault on munster.gaa.ie keeps the saved copy (no events at all is a normal reply, not 404)
-  const j=r.j||{};events.push(...(j.events||[]).map(slim));pages=Math.min(j.total_pages||1,20);page++;
- }while(page<=pages);
- return{at:Date.now(),events};
+  return r.j||{}};
+ // munster.gaa.ie takes about 2 seconds to answer each page (50 games at most: its limit), so the pages are asked for
+ // together, as many as the saved copy filled. One after the other, 2 pages took over 4 seconds (30 Dec 2026), and a
+ // full season is 4 or 5 pages.
+ const n=Math.min(Math.max(1,Math.ceil((feed?.events?.length||0)/50)),20);
+ const got=await Promise.all(Array.from({length:n},(_,i)=>i?get(i+1).catch(e=>e):get(1))); // page 1 must answer
+ const pages=Math.min(got[0].total_pages||1,20);
+ for(let i=1;i<Math.min(n,pages);i++)if(got[i] instanceof Error)throw got[i]; // (a page past the end now, a 404, is no fault)
+ if(pages>n)got.push(...await Promise.all(Array.from({length:pages-n},(_,i)=>get(n+i+1)))); // more pages than last time
+ return{at:Date.now(),events:got.slice(0,pages).flatMap(j=>(j.events||[]).map(slim))};
 }
 
 /* ---------- merge the published list with the feed ---------- */
@@ -1217,7 +1223,19 @@ setTimeout(showTip,2500); // once the games are on screen
 // move live minutes on every half minute
 setInterval(()=>{if(!document.hidden&&liveRows().length)draw()},30e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!feed||Date.now()-feed.at>15*60e3)update();pollLive(true);loadNews()}});
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+// The saved-copy helper (sw.js). A new version used to show late: GitHub lets a phone keep the page for 10 minutes, and
+// an app left open in the background never asked again. Now the helper is checked each time the app opens or comes
+// back to the screen, and when a new one has taken over, the page opens itself again, once: at once if the app has
+// only just come to the screen (or is out of sight), else when it is next put away, so nobody is interrupted.
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+ const sw=navigator.serviceWorker;let had=!!sw.controller,shown=Date.now(),due=false,asked=Date.now();
+ const again=()=>{try{if(Date.now()-(+sessionStorage.getItem('swr')||0)<6e4)return;sessionStorage.setItem('swr',Date.now())}catch(e){}location.reload()}; // (never round and round)
+ sw.addEventListener('controllerchange',()=>{if(!had){had=true;return} // the first visit: there was no older version
+  if(document.hidden||Date.now()-shown<8e3)again();else due=true});
+ sw.register('sw.js').then(reg=>document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){if(due)again();return}
+  shown=Date.now();if(shown-asked>6e4){asked=shown;reg.update().catch(()=>{})}})).catch(()=>{}); // back on screen: is there a new version?
+}
 </script>
 <!-- Visitor counter (GoatCounter): no cookies, nothing personal. Numbers at munstergaa.goatcounter.com -->
 <script>window.goatcounter={path:'/fixtures',title:'Fixtures'};</script>

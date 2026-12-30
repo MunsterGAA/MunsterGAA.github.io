@@ -33,8 +33,8 @@ the saved Score Tracker at once, and that moves itself to /index.html: the 4 sec
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v33 → v34 …), `fixtures/sw.js` (fx-v70 → fx-v71 …) and/or
-   `schools/sw.js` (sc-v21 → sc-v22 …) for whichever app changed, so phones pick up the new files.
+1. Change `VERSION` in `sw.js` (v33 → v34 …), `fixtures/sw.js` (fx-v71 → fx-v72 …) and/or
+   `schools/sw.js` (sc-v22 → sc-v23 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
 2. Commit on the working branch, fast-forward `main` to it, push `main`.
@@ -43,6 +43,16 @@ the saved Score Tracker at once, and that moves itself to /index.html: the 4 sec
    `main` first. If it has moved, never overwrite it: merge it into the working branch, give any app both changed the
    next `VERSION` after the higher of the two, test again, then publish.
 3. Check the live site: fetch `/sw.js`, `/fixtures/sw.js` and `/schools/sw.js` and confirm the new `VERSION`.
+
+How phones get a new version of the Fixtures and Schools apps (since 30 Dec 2026; the owner found Fixtures "slow to
+update"): GitHub lets a phone keep each page for 10 minutes (`max-age=600`), and an app left open in the background
+never asked again, so a new version showed up to 10 minutes late, or only after the app was closed fully. Now the
+changed `VERSION` is what carries it: the page checks `sw.js` each time it opens or comes back to the screen (at most
+once a minute); the new `sw.js` fetches the page afresh as it installs (`cache: 'reload'`) and never hands over a page
+older than the one it has stored (by GitHub's `Last-Modified`); and when it takes over, the page opens itself again,
+once (`controllerchange`): at once if the app has only just come to the screen or is out of sight, else when it is
+next put away, so nobody is interrupted. So always change `VERSION`, or phones won't see the change. The Score
+Tracker doesn't do this (it must never refresh itself during a match): close it fully and open it again.
 
 ## Fixtures app (`fixtures/index.html`)
 
@@ -60,7 +70,10 @@ the saved Score Tracker at once, and that moves itself to /index.html: the 4 sec
   and Hurling/Football; a quiet week names the next game.
 - Each time it opens it reads the munster.gaa.ie events feed
   (`/wp-json/tribe/events/v1/events`), and `build()` merges new dates, times, venues
-  and results into `BASE`. Other games in the feed (club games etc.) are added as extras.
+  and results into `BASE`. munster.gaa.ie takes about 2 seconds to answer each page of it (50 games at most: asking
+  for 100 still gives 50), so `fetchFeed()` asks for the pages together, as many as the saved copy filled, then any
+  more the first page reports; a page past the end (404) is no fault. Until 30 Dec 2026 they were read one after the
+  other: over 4 seconds of "Checking…" for 2 pages, and a full season is 4 or 5. Other games in the feed (club games etc.) are added as extras.
   Feed titles name no round except Quarter-Final, Semi-Final, B Final and Final, so a game whose
   teams weren't known when the list was made goes to the nearest-dated game it could be
   (names like "Round Robin 1st placed team" or "Clare or Waterford" count as not known yet).

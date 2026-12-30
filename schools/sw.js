@@ -1,6 +1,6 @@
 // Keeps the Schools app working with no signal. Change VERSION whenever you upload new files.
 // Its stores are named "sc-…" so they never clash with the other apps'.
-const VERSION = 'sc-v21';
+const VERSION = 'sc-v22';
 const FILES = [
   './', 'manifest.webmanifest', 'data.json', '../fixtures/crest.png',
   '../fonts/barlow-400.woff2', '../fonts/barlow-600.woff2',
@@ -8,8 +8,15 @@ const FILES = [
   '../icons/icon-192.png', '../icons/apple-touch-icon.png', '../icons/favicon-32.png'
 ];
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // The app's page is asked for afresh (not the copy a phone's browser keeps for 10 minutes, GitHub's setting), so the
+  // one stored here is the newest. A page that drops partway isn't stored: the install is tried again next visit.
+  e.waitUntil(caches.open(VERSION).then(c => Promise.all([
+    c.addAll(FILES.slice(1)),
+    fetch('./', { cache: 'reload' }).then(r => { if (!r.ok) throw new Error('page ' + r.status); return c.put('./', r); })
+  ])).then(() => self.skipWaiting()));
 });
+// when GitHub published a page (it says so with each one)
+const when = r => Date.parse(r.headers.get('last-modified') || '') || 0;
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('sc-') && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
@@ -26,7 +33,17 @@ self.addEventListener('fetch', e => {
     // the stored copy of the games is marked, so the app can say "No signal"
     const stored = () => caches.match(key).then(hit => hit && isData ? new Response(hit.body, { headers: { 'Content-Type': 'application/json', 'x-offline': '1' } }) : hit);
     // wait for the whole of it: on a weak signal half a page can arrive, and half a page shows blank
-    const net = fetch(req).then(async r => { if (keep && r.ok) { const copy = r.clone(); await r.clone().arrayBuffer(); caches.open(VERSION).then(c => c.put(key, copy)); } return r; });
+    // A phone's browser may hand back the page it kept (for 10 minutes): if the stored copy is newer, that one opens,
+    // so a new version shows as soon as this helper has it.
+    const net = fetch(req).then(async r => {
+      if (keep && r.ok) {
+        await r.clone().arrayBuffer();
+        const saved = app && await caches.match(key);
+        if (saved && when(r) && when(r) < when(saved)) return saved;
+        const copy = r.clone(); caches.open(VERSION).then(c => c.put(key, copy));
+      }
+      return r;
+    });
     net.catch(() => {});
     // an error page from GitHub (a fault there, or a deploy under way): use the stored copy instead, if there is one
     const good = keep ? net.then(r => r.ok ? r : stored().then(hit => hit || r)) : net;

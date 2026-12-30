@@ -802,7 +802,19 @@ try{build()}catch(e){data=null;build()} // a saved copy that can't be read is dr
 draw();drawStatus(data?'ok':'busy');update().then(()=>loadNews()); // then the news, ready for when News is tapped
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!update.at||Date.now()-update.at>5*60e3){update.at=Date.now();update()}loadNews()}});
 update.at=Date.now();
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+// The saved-copy helper (sw.js). A new version used to show late: GitHub lets a phone keep the page for 10 minutes, and
+// an app left open in the background never asked again. Now the helper is checked each time the app opens or comes
+// back to the screen, and when a new one has taken over, the page opens itself again, once: at once if the app has
+// only just come to the screen (or is out of sight), else when it is next put away, so nobody is interrupted.
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+ const sw=navigator.serviceWorker;let had=!!sw.controller,shown=Date.now(),due=false,asked=Date.now();
+ const again=()=>{try{if(Date.now()-(+sessionStorage.getItem('swr')||0)<6e4)return;sessionStorage.setItem('swr',Date.now())}catch(e){}location.reload()}; // (never round and round)
+ sw.addEventListener('controllerchange',()=>{if(!had){had=true;return} // the first visit: there was no older version
+  if(document.hidden||Date.now()-shown<8e3)again();else due=true});
+ sw.register('sw.js').then(reg=>document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){if(due)again();return}
+  shown=Date.now();if(shown-asked>6e4){asked=shown;reg.update().catch(()=>{})}})).catch(()=>{}); // back on screen: is there a new version?
+}
 </script>
 <!-- Visitor counter (GoatCounter): no cookies, nothing personal. Numbers at munstergaa.goatcounter.com -->
 <script>window.goatcounter={path:'/schools',title:'Schools'};</script>
