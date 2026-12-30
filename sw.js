@@ -1,6 +1,6 @@
 // Keeps the app working with no signal: everything is stored on the phone
 // after the first visit. Change VERSION whenever you upload new files.
-const VERSION = 'v32';
+const VERSION = 'v33';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'fonts/barlow-400.woff2', 'fonts/barlow-600.woff2',
@@ -22,6 +22,8 @@ self.addEventListener('fetch', e => {
   const path = new URL(req.url).pathname;
   if (path.startsWith('/preview/') || path.startsWith('/fixtures/') || path.startsWith('/schools/')) return; // these look after themselves
   if (req.mode === 'navigate') {
+    // the bare address: the stored app at once. It moves itself to /index.html, where the wait below applies: a weak signal is waited out once, not twice
+    if (path === '/') { e.respondWith(caches.match('index.html').then(hit => hit || fetch(req))); return; }
     // only a good copy of the app itself is stored: not an error page, nor another file opened in the browser
     const app = path === '/' || path === '/index.html';
     // wait for the whole of it: on a weak signal half a page can arrive, and half a page shows blank

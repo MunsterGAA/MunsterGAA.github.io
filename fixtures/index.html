@@ -585,7 +585,8 @@ function build(){
  // ahead of the final's own event; called-off games last: when munster.gaa.ie posts the new date as a new event,
  // that one takes the game
  const on=evs.filter(ev=>!ev.off);
- for(const ev of [...on.filter(ev=>roundOf(ev.title)),...on.filter(ev=>!roundOf(ev.title)),...evs.filter(ev=>ev.off).sort((a,b)=>b.date.localeCompare(a.date))]){
+ // then games that still name an undecided side ("Round Robin first placed"), so a game listed twice can't take theirs;
+ for(const ev of [...on.filter(ev=>roundOf(ev.title)),...on.filter(ev=>!roundOf(ev.title)&&ev.teams?.some(vague)),...on.filter(ev=>!roundOf(ev.title)&&!ev.teams?.some(vague)),...evs.filter(ev=>ev.off).sort((a,b)=>b.date.localeCompare(a.date))]){
   let f=null;
   // a final, semi-final or quarter-final named in the title only matches that round;
   // otherwise the final is left out (two teams can meet in a group and again in the final)
@@ -596,12 +597,12 @@ function build(){
    const want=ev.teams.map(norm).sort().join('|');
    const pool=FX.filter(x=>x.comp===ev.comp&&!x.matched&&(rnd?x.round===rnd:x.round!=='Final'&&x.round!=='B Final'));
    f=near(pool.filter(x=>[name(x.home),name(x.away)].map(norm).sort().join('|')===want));
-   // (not for a called-off event unless its title names the round: an any-two-teams final would take it)
-   if(!f&&(!ev.off||rnd)){ // a game whose teams were not known when the list was made (the final too, if the title doesn't say so)
+   // (a called-off event whose title names no round only takes a game with one side decided, and only if no new event has that pairing: an any-two-teams final would take it)
+   if(!f&&(!ev.off||rnd||!refixed.has(pair(ev))&&!placed.has(pair(ev)))){ // a game whose teams were not known when the list was made (the final too, if the title doesn't say so)
     const ko=rnd?pool:FX.filter(x=>x.comp===ev.comp&&!x.matched);
     // each team must fit its own side: two Group A teams can't be "Group A winners v Group B winners"
     const fits=(x,a,b)=>could(x.home,a,x.comp)&&could(x.away,b,x.comp);
-    f=near(ko.filter(x=>(typeof x.home==='object'||typeof x.away==='object')&&
+    f=near(ko.filter(x=>(typeof x.home==='object'||typeof x.away==='object')&&(!ev.off||rnd||typeof x.home!=='object'||typeof x.away!=='object')&&
       (fits(x,ev.teams[0],ev.teams[1])||fits(x,ev.teams[1],ev.teams[0]))));
    }
   }else if(ev.comp&&rnd){ // only the round is named, e.g. "– Semi-Final": the nearest unmatched game of that round
@@ -650,7 +651,8 @@ function build(){
   const M=MANUAL[f.id],L=live[f.id];
   if(M){f.score={h:M.h,a:M.a};f.winner=M.winner||null;continue}
   if(okLive(L)&&L.ph===4&&!beforeThrowIn(f,L)){
-   const swap=norm(L.h)===norm(name(f.away))||norm(L.a)===norm(name(f.home));
+   // (the sides as they will read once worked out: a final's teams are still placeholders here)
+   const R=s=>norm(name(resolve(resolve(s,f.comp),f.comp))),swap=norm(L.h)===R(f.away)||norm(L.a)===R(f.home);
    f.score={h:swap?L.as:L.hs,a:swap?L.hs:L.as};f.winner=null;f.staff=true;f.aet=L.et===5;
   }
  }
@@ -896,7 +898,7 @@ async function loadNews(force){
   const pics={};for(const v of Object.values(news))for(const n of v?.items||[])if(n.fm&&n.img)pics[n.fm]={s:n.img,b:n.big||n.img};
   const build=()=>r.j.map(p=>({id:Number.isInteger(p.id)?p.id:0,fm:Number.isInteger(p.featured_media)?p.featured_media:0,mod:typeof p.modified==='string'?p.modified.slice(0,19):'',
    link:onSite(p.link,'https://munster.gaa.ie/'),title:plain(String(p.title?.rendered??'')),sum:plain(String(p.excerpt?.rendered??'')),
-   date:/^\d{4}-\d\d-\d\d/.test(p.date)?p.date.slice(0,10):'',cats:(Array.isArray(p.categories)?p.categories:[]).filter(c=>NEWS_TAG[c]),
+   date:typeof p.date==='string'&&/^\d{4}-\d\d-\d\d/.test(p.date)?p.date.slice(0,10):'',cats:(Array.isArray(p.categories)?p.categories:[]).filter(c=>NEWS_TAG[c]),
    img:onSite(pics[p.featured_media]?.s,'https://munster.gaa.ie/wp-content/'),big:onSite(pics[p.featured_media]?.b,'https://munster.gaa.ie/wp-content/')})).filter(n=>n.link&&n.title);
   let items=build();
   if(!items.length)throw new Error('empty'); // keep the saved copy, if any, and try again shortly
@@ -988,7 +990,7 @@ function drawStory(){
  W.innerHTML=`${n.img?`<img class="rimg" src="${esc(n.big||n.img)}" alt="">`:''}<div class="rmeta">${esc(newsMeta(n))}</div><h2 id="rtitle">${esc(n.title)}</h2><div class="rtext" id="rtext"></div>`;
  const T=$('rtext');
  if(h!=null)T.append(cleanStory(h));
- else T.innerHTML=`${n.sum?`<p>${esc(n.sum)}</p>`:''}<p class="rnote">${story.err?'No signal. The full story shows here once the app can reach munster.gaa.ie.':'Loading the full story…'}</p>`;
+ else T.innerHTML=`${n.sum?`<p>${esc(n.sum)}</p>`:''}<p class="rnote">${story.err?(navigator.onLine===false?'No signal. ':'munster.gaa.ie can\'t be reached just now. ')+'The full story shows here once it can.':'Loading the full story…'}</p>`;
  const a=document.createElement('a');a.className='nmore';a.href=n.link;a.target='_blank';a.rel='noopener';a.textContent='Read on munster.gaa.ie';W.append(a);
 }
 function closeStory(fromBack){
@@ -1015,7 +1017,7 @@ function drawNews(el){
  newsShown=items;
  const row=(n,i)=>`<a class="nw${i?'':' lead'}" href="${esc(n.link)}" data-news="${i}" target="_blank" rel="noopener"><div class="ph">${n.img?`<img src="${esc(i?n.img:n.big||n.img)}" alt="" loading="${i<4?'eager':'lazy'}">`:''}</div><div class="tx"><div class="nm">${esc(newsMeta(n))}</div><h3>${esc(n.title)}</h3>${!i&&n.sum?`<p>${esc(n.sum)}</p>`:''}</div></a>`;
  const at=new Date(N.at),saved=ymd(at)===ymd(new Date())?at.toLocaleTimeString('en-IE',{hour:'2-digit',minute:'2-digit'}):fmtShort(ymd(at));
- setHTML(el,`<div class="news">${newsErr[k]?`<div class="nnote">No signal. Showing the news saved ${esc(saved)}.</div>`:''}${items.map(row).join('')}<a class="nmore" href="https://munster.gaa.ie/news/" target="_blank" rel="noopener">More news on munster.gaa.ie</a></div>`);
+ setHTML(el,`<div class="news">${newsErr[k]?`<div class="nnote">${navigator.onLine===false?'No signal.':'The news can\'t be reached just now.'} Showing the news saved ${esc(saved)}.</div>`:''}${items.map(row).join('')}<a class="nmore" href="https://munster.gaa.ie/news/" target="_blank" rel="noopener">More news on munster.gaa.ie</a></div>`);
 }
 function fitActs(){
  const L=$('list');L.classList.remove('tight');

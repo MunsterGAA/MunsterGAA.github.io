@@ -136,7 +136,7 @@ async function read(feed, stopBefore) {
       if (/fix_res_date/.test(k.html || '')) throw new Unreachable(`${feed} page ${n}: came back empty`);
     }
     if (!j.hasMore || !dates.length) break;
-    if (stopBefore && dates[0] < stopBefore) break;
+    if (stopBefore && dates[0] < stopBefore) { games.cut = dates[0]; break; } // where a daytime read stopped: that day may go on to the next page
   }
   return games;
 }
@@ -209,7 +209,9 @@ const uuidOf = g => (/([0-9a-f]{8}-[0-9a-f-]{27,})\/?$/.exec(g.u || '') || [])[1
 const short = full && old?.results?.length >= 50 && results.length < old.results.length / 2;
 if (short) console.log(`::warning::Only ${results.length} results read, against ${old.results.length} in the last copy: older results kept from it.`);
 if (!full || short) { // keep older results from the last copy (the oldest day read may be cut off part-way, so it comes from the last copy too)
-  const from = results.reduce((m, g) => g.d < m ? g.d : m, '9999');
+  // (until 30 Dec 2026 this was the oldest school game read: when that was the only day with school games in the
+  // pages read, the first match day of a season, its results were dropped until the night's full read)
+  const from = results.cut || results.reduce((m, g) => g.d < m ? g.d : m, '9999');
   results = results.filter(g => g.d > from).concat((old.results || []).filter(g => g.d <= from));
 }
 // a game listed twice is kept once; but two later-round games on one day can both read "Winner of Quarter Final v
