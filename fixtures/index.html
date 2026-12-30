@@ -120,7 +120,8 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 .ctitle span{font-size:13px;color:var(--muted)}
 @media(max-width:380px){.pickers{padding:6px}.prow{gap:4px}.prow>b{width:36px;font-size:10px;letter-spacing:.03em}.chips{gap:4px}.chips button{padding:0 8px;min-width:31px;font-size:13px}}
 
-.day{margin:2px 0 -4px}
+.day{margin:2px 0 -4px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.day .soon{flex:none;background:var(--lamp);color:var(--board);font-size:14px;letter-spacing:0;text-transform:none;padding:2px 8px;border-radius:7px} /* Today, Tomorrow, In 3 days */
 .fx{background:var(--panel);border-radius:14px;padding:11px 14px;display:flex;flex-direction:column;gap:6px;box-shadow:inset 0 0 0 1px #ffffff10}
 .fx.mine{box-shadow:inset 4px 0 0 var(--lamp),inset 0 0 0 1px #f7c83c55}
 .meta{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--dim)}
@@ -224,9 +225,21 @@ td:last-child{font-weight:800;color:var(--lamp)}
 tr.me td:nth-child(2){color:var(--lamp)}
 tr.q td:first-child{box-shadow:inset 3px 0 0 var(--win)}
 .note{font-size:12px;color:var(--dim);margin:8px 0 0}
+.note.tie{margin:0;padding:0 6px;text-align:center;line-height:1.45}
 .ko{display:flex;flex-direction:column;gap:8px}
 
 footer{font-size:12px;color:var(--dim);text-align:center;line-height:1.6;padding:6px 0 calc(14px + env(safe-area-inset-bottom))}
+/* a tip to add the app to the home screen: at the foot of the screen until it is closed or the app is added */
+.tip{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:480px;margin:0 auto;z-index:9;display:flex;align-items:center;gap:10px;background:#fff;color:var(--blue);border-radius:14px;padding:8px 6px 8px 10px;box-shadow:0 8px 28px #0008,inset 0 -3px 0 var(--lamp)}
+.tip img{flex:none;width:38px;height:38px;border-radius:9px}
+.tip p{flex:1;min-width:0;margin:0;font-size:14px;font-weight:600;line-height:1.25}
+.tip p svg.i{width:16px;height:16px;vertical-align:-3px;margin:0 1px}
+.tip button{flex:none;min-height:36px}
+#tipadd{background:var(--lamp);color:var(--blue);font:600 15px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em;text-transform:uppercase;border-radius:999px;padding:0 14px}
+#tipx{background:transparent;color:var(--blue);padding:0 8px}
+.tip button:focus-visible{outline-color:var(--blue)}
+.tip:not([hidden])+.toast{bottom:calc(78px + env(safe-area-inset-bottom))} /* a message shows above the tip, not over it */
+body.tipon footer{padding-bottom:calc(76px + env(safe-area-inset-bottom))} /* so the tip never covers the last lines of the page */
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff;color:var(--blue);font-weight:600;padding:10px 16px;border-radius:10px;box-shadow:0 8px 24px #0006;z-index:9}
 </style>
 </head>
@@ -281,6 +294,12 @@ footer{font-size:12px;color:var(--dim);text-align:center;line-height:1.6;padding
   <br>© 2026 Munster GAA. All rights reserved.
  </footer>
 </main>
+<div class="tip" id="tip" hidden role="region" aria-label="Add this app to your home screen">
+ <img src="../icons/icon-192.png" alt="" width="38" height="38">
+ <p id="tiptxt"></p>
+ <button id="tipadd" hidden>Add</button>
+ <button id="tipx" aria-label="Close this tip"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -760,11 +779,13 @@ const over=f=>!!f.time&&!f.weekend&&Date.now()>dublinMs(f.date,f.time)+3*36e5&&!
 const pending=f=>!f.score&&!f.single&&!f.off&&(f.date<today()||over(f));
 function card(f,onLive){
  const L=liveFor(f),pend=pending(f),ahead=!f.score&&!pend&&!onLive&&!L&&!f.off,dir=ahead&&mapsUrl(f.venue),tix=ahead&&ticketsFor(f);
- const meta=`<div class="meta"><span class="comp">${spImg(f.compName)}${esc(f.compName)}</span><span>${esc(f.round)}</span></div>`;
+ // an event with no teams (a final not yet made, an awards night): its name once, not small and then large again
+ const once=f.single&&norm(String(f.home).replace(/^\d{4}\s+/,''))===norm(f.compName);
+ const meta=once&&!sponsorOf(f.compName)&&!f.round?'':`<div class="meta"><span class="comp">${spImg(f.compName)}${once?'':esc(f.compName)}</span><span>${esc(f.round)}</span></div>`;
  const level=f.score&&total(f.score.h)===total(f.score.a);
  const where=[f.off&&'<span class="tbf">Match off</span>',pend&&'<span class="tbf">Result to follow</span>',onLive&&L&&`<span class="lvtxt${L.ph===4?' ft':''}">${esc(liveTxt(L))}</span>`,level&&winnerOf(f)&&`<span>Level at the end: ${esc(winnerOf(f))} went through</span>`,f.aet&&!onLive&&'<span>After extra time</span>',f.venue&&(dir?`<a class="dir" href="${esc(dir)}" target="_blank" rel="noopener" aria-label="Directions to ${esc(f.venue)}">${ICON.pin} ${esc(f.venue)}</a>`:`<span>${ICON.pin} ${esc(f.venue)}</span>`),f.ref&&`<span class="ref">Referee: ${esc(f.ref)}</span>`].filter(Boolean).join('');
  const mid=f.off?'<div class="mid ft">OFF</div>':pend?'<div class="mid ft">–</div>':f.score||L&&L.ph===4?'<div class="mid ft">FT</div>':L?(onLive?'<div class="mid live">LIVE</div>':'<button class="mid live" data-golive aria-label="Live now. See the score on the Live tab">LIVE</button>'):`<div class="mid">${f.weekend?'TBC':esc(f.time?fmtTime(f.time):'v')}</div>`;
- const body=f.single?`<div class="t">${esc(f.home)}</div>`:`<div class="teams">${teamCell(f.home,f,'home',onLive&&L)}${mid}${teamCell(f.away,f,'away',onLive&&L)}</div>`;
+ const body=f.single?`<div class="t">${esc(once?f.compName:f.home)}</div>`:`<div class="teams">${teamCell(f.home,f,'home',onLive&&L)}${mid}${teamCell(f.away,f,'away',onLive&&L)}</div>`;
  const acts=`<div class="acts">
   <button data-act="share" data-id="${esc(f.id)}">${ICON.share}Share</button>
   ${tix?`<a class="btn" href="${esc(tix)}" target="_blank" rel="noopener">${ICON.tix}Tickets</a>`:''}
@@ -773,6 +794,10 @@ function card(f,onLive){
  return`<article class="fx${isMine(f)?' mine':''}${onLive?' lv':''}">${meta}${body}${where?`<div class="info">${where}</div>`:''}${tvLine(f)}${acts}</article>`;
 }
 function dayHead(f){return f.weekend?weekendLabel(f.date):fmtDay(f.date)}
+// "Today", "Tomorrow", "In 3 days": in the Next match box, and on the Fixtures tab's day headings
+function countdown(f){
+ const days=Math.round((toDate(f.weekend?addDays(f.date,-1):f.date)-toDate(today()))/864e5);
+ return days<=0?(f.weekend?'This weekend':'Today'):days===1?'Tomorrow':'In '+days+' days'}
 function listRows(){
  const t=today(),rows=visible();
  if(tab==='fixtures')return rows.filter(f=>!f.score&&!pending(f)&&(f.date>=t||f.weekend&&addDays(f.date,0)>=t)).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)));
@@ -793,11 +818,15 @@ function drawList(){
   else msg=esc(msg);
   setHTML(el,`<div class="empty">${msg}</div>`);return}
  let html='',last='';
- for(const f of rows){const h=dayHead(f);if(h!==last){html+=`<h3 class="day">${esc(h)}</h3>`;last=h}html+=card(f)}
+ for(const f of rows){const h=dayHead(f);
+  if(h!==last){ // Fixtures: how soon, on today's and tomorrow's games and on the first day listed
+   const c=tab==='fixtures'?countdown(f):'',soon=c&&(!last||!/^In /.test(c))?`<span class="soon">${esc(c)}</span>`:'';
+   html+=`<h3 class="day">${esc(h)}${soon}</h3>`;last=h}
+  html+=card(f)}
  setHTML(el,html);
 }
 function drawTables(){
- let html='';
+ let html='',groups=0;
  // the knockout games, as a list: the whole of a knockout competition, and the later rounds of the one chosen
  const koBox=(title,games)=>`<div class="tbl"><h3>${esc(title)}</h3>${games.map(f=>{
     const s=f.score?` <b>${scoreTxt(f.score.h)}</b> – <b>${scoreTxt(f.score.a)}</b> `:' v ';
@@ -813,10 +842,12 @@ function drawTables(){
    html+=`<div class="tbl"><h3>${esc(C.name)}${g==='Round robin'?'':' · '+esc(g)}</h3>
    <table><thead><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>Diff</th><th>Pts</th></tr></thead><tbody>
    ${t.rows.map((r,i)=>`<tr class="${i<qual&&t.played?'q':''}${ofCounty(r.team)?' me':''}"><td>${i+1}</td><td${r.ph?' style="color:var(--dim);font-weight:400"':''}>${esc(r.team)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.diff>0?'+':''}${r.diff}</td><td>${r.pts}</td></tr>`).join('')}
-   </tbody></table><p class="note">${esc(note)} ${t.played} of ${t.games} games played. Two teams level on points are split by the game between them; otherwise by score difference, then total scored.</p></div>`;
+   </tbody></table><p class="note">${esc(note)} ${t.played} of ${t.games} games played.</p></div>`;groups++;
   }
   if(comp===c){const ko=FX.filter(f=>f.comp===c&&!C.groups[groupOf(f)]);if(ko.length)html+=koBox(C.name+' · Knockout',ko)}
  }
+ // how level teams are split: said once, under the last table, not under each
+ if(groups)html+='<p class="note tie">Two teams level on points are split by the game between them; otherwise by score difference, then total scored.</p>';
  setHTML($('list'),html||'<div class="empty">No tables for this choice.</div>');
 }
 function drawNext(){
@@ -824,9 +855,8 @@ function drawNext(){
  const up=FX.filter(f=>!f.score&&!f.single&&!f.off&&!pending(f)&&f.date>=t&&(!county||isMine(f))).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)));
  const f=up[0],el=$('next');
  if(!f){el.classList.remove('has-sp');setHTML(el,`<div class="lbl">${county?'Next for '+esc(county):'Next match'}</div><div class="when">No more 2027 fixtures listed yet.</div>`);return}
- const L=liveFor(f),start=f.weekend?addDays(f.date,-1):f.date;
- const days=Math.round((toDate(start)-toDate(t))/864e5);
- const count=days<=0?(f.weekend?'This weekend':'Today'):days===1?'Tomorrow':(f.weekend?'In '+days+' days':'In '+days+' days');
+ const L=liveFor(f);
+ const count=countdown(f);
  setHTML(el,`<div class="lbl">${county?'Next for '+esc(county):'Next match'} · ${esc(f.compName)}</div>
   <div class="vs">${esc(name(f.home))}<span>v</span>${esc(name(f.away))}</div>
   <div class="when">${esc(whenText(f))}${f.venue?' · '+esc(f.venue):''}</div>${L?`<div class="row lvrow">${tvLine(f)}<button class="count live" data-golive>Live scores</button></div>`:''}
@@ -851,7 +881,9 @@ function drawComps(){
   `<button data-comp="${c}" aria-pressed="${comp===c}" title="${esc(COMPS[c].name)}">${esc(COMPS[c].short)}</button>`).join(''));
  const C=tab==='news'?null:COMPS[comp];$('ctitle').hidden=!C&&!weekOn();$('prow').hidden=tab==='news';
  // News has no All/Hurling/Football, My county bar or Next match box: more stories fit on the screen (the owner, 29 Dec 2026)
- for(const el of [document.querySelector('.pickers'),document.querySelector('main > .bar'),$('next')])el.hidden=tab==='news';
+ for(const el of [document.querySelector('.pickers'),document.querySelector('main > .bar')])el.hidden=tab==='news';
+ // nor has Fixtures a Next match box: it was the first game in the list underneath, shown twice. Its countdown is on the day's heading.
+ $('next').hidden=tab==='news'||tab==='fixtures';
  if(weekOn()){const t=today(),[a,z]=tab==='results'?[addDays(t,-6),t]:[t,addDays(t,6)],n=tab==='live'?0:listRows().length;
   setHTML($('ctitle'),`<div class="tx"><b>${wk}</b><span>${esc(fmtDay(a))} to ${esc(fmtDay(z))}${n?' · '+n+(n===1?' game':' games'):''}</span></div>`)}
  else if(C){const ds=FX.filter(f=>f.comp===comp).map(f=>f.date).sort();
@@ -1158,6 +1190,27 @@ let feedErr=false;
 addEventListener('online',()=>{if(feedErr||!feed){update();pollLive(true)}});
 try{build()}catch(e){feed=null;build()} // a saved copy that can't be read is dropped, so the app still opens
 draw();drawStatus(feed?'ok':'busy');pollLive(true);update().then(()=>{pollLive(true);loadNews()}); // live scores at once: an old one mustn't show while the feed loads; then the news, ready for when News is tapped
+/* ---------- a tip to add the app to the home screen ---------- */
+// Most people don't know a website can be added like an app. A line at the foot of the screen says how, until it is
+// closed or the app is added. Not in the app once added, on a computer, or inside another app's own browser
+// (Facebook, Instagram, X…), which can't add it.
+let installEvt=null; // an Android phone's own "add" box, kept for the Add button
+const isAdded=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const inApp=/FBAN|FBAV|FB_IAB|Instagram|Twitter|TikTok|Snapchat|LinkedInApp|Line\//i.test(navigator.userAgent);
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+function showTip(){
+ const on=!store.get('tip',0)&&!isAdded()&&!inApp&&matchMedia('(pointer:coarse)').matches;
+ $('tip').hidden=!on;document.body.classList.toggle('tipon',on);if(!on)return;
+ $('tipadd').hidden=!installEvt;
+ setHTML($('tiptxt'),installEvt?'Add Munster GAA Fixtures to your home screen':
+  isIOS?'Add this app to your home screen: tap Share <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg> then “Add to Home Screen”':
+  'Add this app to your home screen from your browser’s menu');
+}
+addEventListener('beforeinstallprompt',e=>{if(store.get('tip',0))return;e.preventDefault();installEvt=e;showTip()}); // this tip in place of the browser's own
+addEventListener('appinstalled',()=>{store.set('tip',1);showTip()});
+$('tipx').onclick=()=>{store.set('tip',1);showTip()};
+$('tipadd').onclick=async()=>{const e=installEvt;if(!e)return;installEvt=null;try{e.prompt();await e.userChoice}catch(x){}store.set('tip',1);showTip()};
+setTimeout(showTip,2500); // once the games are on screen
 // move live minutes on every half minute
 setInterval(()=>{if(!document.hidden&&liveRows().length)draw()},30e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!feed||Date.now()-feed.at>15*60e3)update();pollLive(true);loadNews()}});
