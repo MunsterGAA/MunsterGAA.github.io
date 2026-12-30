@@ -33,8 +33,8 @@ the saved Score Tracker at once, and that moves itself to /index.html: the 4 sec
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v33 → v34 …), `fixtures/sw.js` (fx-v69 → fx-v70 …) and/or
-   `schools/sw.js` (sc-v20 → sc-v21 …) for whichever app changed, so phones pick up the new files.
+1. Change `VERSION` in `sw.js` (v33 → v34 …), `fixtures/sw.js` (fx-v70 → fx-v71 …) and/or
+   `schools/sw.js` (sc-v21 → sc-v22 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
 2. Commit on the working branch, fast-forward `main` to it, push `main`.
@@ -107,9 +107,14 @@ the saved Score Tracker at once, and that moves itself to /index.html: the 4 sec
   the competition's name, the small line above is left out (`once` in `card()`; the owner, 30 Dec 2026).
 - Home screen tip (live 30 Dec 2026): a white strip at the foot of the screen says how to add the app, until its X
   is tapped or the app is added (`mgf.tip`). Android phones that offer their own "add" box get an ADD button
-  (`beforeinstallprompt`); iPhones are told to tap Share, then "Add to Home Screen" (Apple allows no button); other
-  browsers, "from your browser's menu". Not shown in the added app, on a computer, or inside Facebook's,
-  Instagram's or X's own browser, which can't add it. A message (toast) shows above it.
+  (`beforeinstallprompt`); iPhones are told how (Apple allows no button); other browsers, "from your browser's
+  menu". Since iOS 26 (autumn 2025) Safari keeps Share under its ••• button: an iPhone whose Safari says
+  "Version/26" or later reads "tap ••• then Share, then Add to Home Screen" (`dots`; the iOS number in the same
+  line stays at 18), any other iPhone or iPad browser "tap Share (or ••• first)". Not shown in the added app, on a
+  computer, or inside Facebook's, Instagram's or X's own browser, which can't add it. A message (toast) shows above
+  it, and the foot of the page keeps clear of it (`--tiph`, its height as measured). The Schools app has the same tip
+  with the same code (`mgs.tip`): keep the two in step. The Score Tracker has none: it is for staff, behind the five
+  crest taps, and the owner doesn't want it there (30 Dec 2026).
 - Tickets and Directions (upcoming games only). `TICKETS`: Munster competitions and Munster club games go to
   https://munster.gaa.ie/fixtures/munster-gaa-tickets/, All-Ireland games to https://www.gaa.ie/tickets (the
   owner's links); ladies football and camogie get none (not sold by the GAA). munster.gaa.ie gives only a
@@ -198,6 +203,7 @@ the saved Score Tracker at once, and that moves itself to /index.html: the 4 sec
   day are kept apart (numbered), in the job and in the app.
 - A page with dates but no games stops the job (the site's layout has changed), keeping the last copy.
 - A school season runs September to August (`seasonOf`).
+- Home screen tip (live 30 Dec 2026): the same strip and code as the Fixtures app's (see there), saved as `mgs.tip`.
 - News tab (after Tables, live since 29 Dec 2026): the latest 20 stories from munstergaapps.ie/news/. Its WordPress news feed
   (`/wp-json/wp/v2/posts`, `/media`) does let this app read it, unlike its games, so the phone reads it directly, the
   same way and with the same code as the Fixtures app's News (see there): small photos, read in the background once

@@ -198,6 +198,19 @@ dialog::backdrop{background:#000a}
 .dlist .clear{color:var(--lamp);font-weight:600}
 
 footer{font-size:12px;color:var(--dim);text-align:center;line-height:1.6;padding:6px 0 calc(14px + env(safe-area-inset-bottom))}
+/* a tip to add the app to the home screen: at the foot of the screen until it is closed or the app is added */
+.tip{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:480px;margin:0 auto;z-index:9;display:flex;align-items:center;gap:10px;background:#fff;color:var(--blue);border-radius:14px;padding:8px 6px 8px 10px;box-shadow:0 8px 28px #0008,inset 0 -3px 0 var(--lamp)}
+.tip[hidden]{display:none}
+.tip img{flex:none;width:38px;height:38px;border-radius:9px}
+.tip p{flex:1;min-width:0;margin:0;font:600 14px/1.25 Barlow,sans-serif;color:var(--blue);text-align:left}
+.tip p svg.i{width:16px;height:16px;vertical-align:-3px;margin:0 1px}
+.tip p b{letter-spacing:.08em;white-space:nowrap}
+.tip button{flex:none;min-height:36px}
+#tipadd{background:var(--lamp);color:var(--blue);font:600 15px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em;text-transform:uppercase;border-radius:999px;padding:0 14px}
+#tipx{background:transparent;color:var(--blue);padding:0 8px}
+.tip button:focus-visible{outline-color:var(--blue)}
+.tip:not([hidden])+.toast{bottom:calc(var(--tiph,54px) + 24px + env(safe-area-inset-bottom))} /* a message shows above the tip, not over it */
+body.tipon footer{padding-bottom:calc(var(--tiph,54px) + 22px + env(safe-area-inset-bottom))} /* so the tip never covers the last lines of the page */
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff;color:var(--blue);font-weight:600;padding:10px 16px;border-radius:10px;box-shadow:0 8px 24px #0006;z-index:9}
 </style>
 </head>
@@ -255,6 +268,12 @@ footer{font-size:12px;color:var(--dim);text-align:center;line-height:1.6;padding
  <div class="dh"><input id="q" type="search" placeholder="Type a school or town" autocomplete="off" enterkeyhint="search" aria-label="Search for a school"><button id="dclose">Close</button></div>
  <div class="dlist" id="dlist"></div>
 </dialog>
+<div class="tip" id="tip" hidden role="region" aria-label="Add this app to your home screen">
+ <img src="../icons/icon-192.png" alt="" width="38" height="38">
+ <p id="tiptxt"></p>
+ <button id="tipadd" hidden>Add</button>
+ <button id="tipx" aria-label="Close this tip"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -749,6 +768,36 @@ async function update(){
 }
 // the signal back (the app opened with none): read the games again
 addEventListener('online',()=>{if(update.err){update.at=Date.now();update()}});
+/* ---------- a tip to add the app to the home screen ---------- */
+// Most people don't know a website can be added like an app. A line at the foot of the screen says how, until it is
+// closed or the app is added. Not in the app once added, on a computer, or inside another app's own browser
+// (Facebook, Instagram, X…), which can't add it. The same tip is in all three apps: keep them in step.
+let installEvt=null; // an Android phone's own "add" box, kept for the Add button
+const isAdded=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const inApp=/FBAN|FBAV|FB_IAB|Instagram|Twitter|TikTok|Snapchat|LinkedInApp|Line\//i.test(navigator.userAgent);
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+// iPhones since iOS 26 (autumn 2025) keep Share under Safari's ••• button: Safari 26 and later say "Version/26" (the
+// iOS number in the same line stays at 18). Any other iPhone browser gets both ways in one line.
+const dots=/iPhone|iPod/.test(navigator.userAgent)&&+(/Version\/(\d+)/.exec(navigator.userAgent)||[])[1]>=26;
+let tipShut=false; // closed on this visit, even if the phone couldn't save that
+const tipOff=()=>tipShut||!!store.get('tip',0),tipDone=()=>{tipShut=true;store.set('tip',1);showTip()};
+function showTip(){
+ const el=$('tip'),on=!tipOff()&&!isAdded()&&!inApp&&matchMedia('(pointer:coarse)').matches;
+ el.hidden=!on;document.body.classList.toggle('tipon',on);if(!on)return;
+ $('tipadd').hidden=!installEvt;
+ const share='Share <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg>',h=installEvt?'Add Munster GAA Schools to your home screen':
+  dots?'Add this app to your home screen: tap <b>•••</b> then '+share+' then “Add to Home Screen”':
+  isIOS?'Add this app to your home screen: tap '+share+' (or <b>•••</b> first), then “Add to Home Screen”':
+  'Add this app to your home screen from your browser’s menu';
+ if(el._h!==h){el._h=h;$('tiptxt').innerHTML=h}
+ document.documentElement.style.setProperty('--tiph',el.offsetHeight+'px'); // the page and its messages keep clear of it
+}
+addEventListener('beforeinstallprompt',e=>{if(tipOff())return;e.preventDefault();installEvt=e;showTip()}); // this tip in place of the browser's own
+addEventListener('appinstalled',tipDone);
+addEventListener('resize',()=>{if(!$('tip').hidden)showTip()}); // turned on its side: the tip's height changes
+$('tipx').onclick=tipDone;
+$('tipadd').onclick=async()=>{const e=installEvt;if(!e)return;installEvt=null;try{e.prompt();await e.userChoice}catch(x){}tipDone()};
+setTimeout(showTip,2500); // once the games are on screen
 try{build()}catch(e){data=null;build()} // a saved copy that can't be read is dropped, so the app still opens
 draw();drawStatus(data?'ok':'busy');update().then(()=>loadNews()); // then the news, ready for when News is tapped
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!update.at||Date.now()-update.at>5*60e3){update.at=Date.now();update()}loadNews()}});
