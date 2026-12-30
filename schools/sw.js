@@ -1,6 +1,6 @@
 // Keeps the Schools app working with no signal. Change VERSION whenever you upload new files.
 // Its stores are named "sc-…" so they never clash with the other apps'.
-const VERSION = 'sc-v18';
+const VERSION = 'sc-v19';
 const FILES = [
   './', 'manifest.webmanifest', 'data.json', '../fixtures/crest.png',
   '../fonts/barlow-400.woff2', '../fonts/barlow-600.woff2',
@@ -25,7 +25,8 @@ self.addEventListener('fetch', e => {
     const app = path === '/schools/' || path === '/schools/index.html', keep = isData || app;
     // the stored copy of the games is marked, so the app can say "No signal"
     const stored = () => caches.match(key).then(hit => hit && isData ? new Response(hit.body, { headers: { 'Content-Type': 'application/json', 'x-offline': '1' } }) : hit);
-    const net = fetch(req).then(r => { if (keep && r.ok) { const copy = r.clone(); caches.open(VERSION).then(c => c.put(key, copy)); } return r; });
+    // wait for the whole of it: on a weak signal half a page can arrive, and half a page shows blank
+    const net = fetch(req).then(async r => { if (keep && r.ok) { const copy = r.clone(); await r.clone().arrayBuffer(); caches.open(VERSION).then(c => c.put(key, copy)); } return r; });
     net.catch(() => {});
     // an error page from GitHub (a fault there, or a deploy under way): use the stored copy instead, if there is one
     const good = keep ? net.then(r => r.ok ? r : stored().then(hit => hit || r)) : net;

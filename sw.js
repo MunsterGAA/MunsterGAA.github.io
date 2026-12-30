@@ -1,6 +1,6 @@
 // Keeps the app working with no signal: everything is stored on the phone
 // after the first visit. Change VERSION whenever you upload new files.
-const VERSION = 'v31';
+const VERSION = 'v32';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'fonts/barlow-400.woff2', 'fonts/barlow-600.woff2',
@@ -24,7 +24,8 @@ self.addEventListener('fetch', e => {
   if (req.mode === 'navigate') {
     // only a good copy of the app itself is stored: not an error page, nor another file opened in the browser
     const app = path === '/' || path === '/index.html';
-    const net = fetch(req).then(r => { if (app && r.ok) { const copy = r.clone(); caches.open(VERSION).then(c => c.put('index.html', copy)); } return r; });
+    // wait for the whole of it: on a weak signal half a page can arrive, and half a page shows blank
+    const net = fetch(req).then(async r => { if (app && r.ok) { const copy = r.clone(); await r.clone().arrayBuffer(); caches.open(VERSION).then(c => c.put('index.html', copy)); } return r; });
     net.catch(() => {});
     // an error page from GitHub (a fault there, or a deploy under way): open the stored app instead, if there is one
     const good = app ? net.then(r => r.ok ? r : caches.match('index.html').then(hit => hit || r)) : net;

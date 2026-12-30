@@ -10,7 +10,8 @@ no passwords, no personal details.
 
 Three official Munster GAA web apps on GitHub Pages, each a single HTML file with
 no build step. All work offline (service worker) and install to a phone's home screen.
-Each app opens its saved copy if the network hasn't answered in 4 seconds (a packed ground), or if GitHub
+Each app opens its saved copy if the whole page hasn't arrived in 4 seconds (a packed ground) or drops partway (until
+30 Dec 2026 half a page was used as it came: blank, or buttons that did nothing), or if GitHub
 answers with an error page (a fault there, or a deploy under way). Only the app's own page gets this: any other
 file or page on the site opened in the browser is left to the network.
 
@@ -31,8 +32,8 @@ file or page on the site opened in the browser is left to the network.
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v31 → v32 …), `fixtures/sw.js` (fx-v66 → fx-v67 …) and/or
-   `schools/sw.js` (sc-v18 → sc-v19 …) for whichever app changed, so phones pick up the new files.
+1. Change `VERSION` in `sw.js` (v32 → v33 …), `fixtures/sw.js` (fx-v67 → fx-v68 …) and/or
+   `schools/sw.js` (sc-v19 → sc-v20 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
 2. Commit on the working branch, fast-forward `main` to it, push `main`.
