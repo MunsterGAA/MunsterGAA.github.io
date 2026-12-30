@@ -31,8 +31,8 @@ file or page on the site opened in the browser is left to the network.
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v31 → v32 …), `fixtures/sw.js` (fx-v64 → fx-v65 …) and/or
-   `schools/sw.js` (sc-v16 → sc-v17 …) for whichever app changed, so phones pick up the new files.
+1. Change `VERSION` in `sw.js` (v31 → v32 …), `fixtures/sw.js` (fx-v65 → fx-v66 …) and/or
+   `schools/sw.js` (sc-v17 → sc-v18 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
 2. Commit on the working branch, fast-forward `main` to it, push `main`.
@@ -308,7 +308,9 @@ file or page on the site opened in the browser is left to the network.
 - The white header (crest, title, button and gold line) stays at the top while the page scrolls in
   the Fixtures and Schools apps (`position:sticky`), except on a phone turned on its side. A small gap under its gold
   line (10px Fixtures, 12px Schools, as between their other sections; the owner, 30 Dec 2026) is set on
-  `main.wrap`: on `main` alone, `.wrap`'s padding wins and the My county bar touches the line.
+  `main.wrap`: on `main` alone, `.wrap`'s padding wins and the My county bar touches the line. The My county menu and
+  My school button are a slim dark box, 32px tall (40 and 44 before), with a 32px refresh button beside the Updated
+  time: most people never change them (the owner, 30 Dec 2026; a version with no box was offered and not chosen).
 - No Calendar button in the Fixtures or Schools apps: the owner removed it (26 Dec 2026), as people don't use it.
   Fixtures cards have Share, Tickets and Details; Schools cards have Share and Details.
 - Double-tap zoom is off in both apps (`touch-action: manipulation`), so the five crest taps
