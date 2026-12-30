@@ -2,7 +2,9 @@
 <!-- © 2026 Munster GAA. All rights reserved. Not to be copied or reused without written permission. -->
 <html lang="en">
 <head>
-<script>if(location.pathname==='/')location.replace('/index.html'+location.search+location.hash)</script>
+<script>if(location.pathname==='/')location.replace('/index.html'+location.search+location.hash)
+// never inside another website's page (it could lay its own buttons over Go live): open on its own instead
+if(top!==self){document.documentElement.style.display='none';try{top.location=location.href}catch(e){}}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Munster GAA Score Tracker</title>
@@ -181,6 +183,7 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:50%}
 .bar svg.i{color:var(--lamp)}
 .bar select{background:transparent;border:0;min-height:0;padding:0 2px;font:600 13px Barlow,sans-serif;color:var(--muted);text-align:center;cursor:pointer}
 .bar select:focus{outline:0}
+@media(pointer:coarse){.bar select{font-size:16px}} /* a phone on its side too: iPhones zoom in on a menu under 16px when it's tapped */
 .bar .btn:focus-within{outline:3px solid var(--lamp)}
 .bar select option{color:#000}
 
@@ -201,8 +204,9 @@ section{background:var(--board);border-radius:16px;padding:16px;box-shadow:inset
 
 /* breakdown */
 .halves{display:flex;flex-direction:column;max-width:680px}
-.halves h3{font:800 18px "Barlow Condensed",sans-serif;margin:0;color:var(--lamp);white-space:nowrap}
-.halves summary i{font-style:normal;white-space:nowrap}.halves summary i+i::before{content:" · "}
+.halves h3{font:800 18px "Barlow Condensed",sans-serif;margin:0;color:var(--lamp);white-space:nowrap;flex:none}
+.halves summary i{font-style:normal;white-space:nowrap;display:inline-flex;max-width:100%;vertical-align:bottom}.halves summary i+i::before{content:"·";padding:0 .3em}
+.halves summary i em{font-style:normal;overflow:hidden;text-overflow:ellipsis;min-width:0;padding-right:.25em} /* a name too long is cut short, never the score */
 .halves table{margin:4px 0 10px}
 .halves summary,.fold summary{display:flex;align-items:center;gap:10px;min-height:46px;cursor:pointer;list-style:none}
 .halves summary{border-bottom:1px solid var(--line)}
@@ -210,6 +214,7 @@ section{background:var(--board);border-radius:16px;padding:16px;box-shadow:inset
 .halves summary::before,.fold summary::before{content:"";width:8px;height:8px;border:solid var(--lamp);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s;flex:none;margin:0 4px 0 2px}
 .halves details[open] summary::before,.fold[open] summary::before{transform:rotate(45deg)}
 .halves summary span,.fold summary span{margin-left:auto;color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums;text-align:right}
+.halves summary span{min-width:0} /* long club names (shown without the county): the two teams go on two lines, and a name too long for one is cut short */
 .halves summary:focus-visible,.fold summary:focus-visible{outline:2px solid var(--lamp)}
 .fold summary h2{margin:0}
 .fold[open] summary{margin-bottom:8px}
@@ -325,7 +330,7 @@ footer a{color:var(--lamp)}
  .sharebtns>*{font-size:13px}
  .phadd .addph{font-size:14px;padding:0 6px;gap:5px}
 }
-@media(max-width:400px){.halves summary span{line-height:1.3;padding:4px 0}.halves summary i{display:block}.halves summary i+i::before{content:none}}
+@media(max-width:400px){.halves summary span{line-height:1.3;padding:4px 0}.halves summary i{display:flex;justify-content:flex-end}.halves summary i+i::before{content:none}}
 @media(max-width:340px){
  .wrap{padding-left:10px;padding-right:10px}
  .board{padding:8px}
@@ -555,6 +560,7 @@ function save(){if(quiet)return;const put=()=>{localStorage.setItem(KEY,JSON.str
 // Two copies of the app can be open on one phone (the installed app and a browser tab opened by Keep score).
 // When the other one saves, read its matches back, so this copy never writes over them with an older list.
 function resync(){
+  if(save.warned)return; // the phone is out of space: the match on screen is newer than the saved one
   let s,o;try{s=localStorage.getItem(KEY);o=localStorage.getItem(OKEY)}catch(e){return}
   if(!S||(s===JSON.stringify(S)&&o===JSON.stringify(OTHERS)))return; // nothing new
   let all;try{all=[JSON.parse(s),...(JSON.parse(o)||[])].filter(m=>m&&m.teams).map(m=>cleanCols(migrate(m)))}catch(e){return}
@@ -737,7 +743,7 @@ function render(){
   const rows=[['Score',s=>`${s.sc} (${s.tot})`],['Goals',s=>s.g],['Points',s=>s.p],['Wides',s=>s.w],['Frees scored',s=>spTxt(s.sp.f)],['65s/45s scored',s=>spTxt(s.sp['65'])],['Penalties scored',s=>spTxt(s.sp.pen)],['Accuracy',s=>s.acc],['Yellow cards',s=>s.y],['Black cards',s=>s.b],['Red cards',s=>s.r]];
   $('halves').innerHTML=[['1st half',1],['2nd half',2],...(S.clock.et||S.log.some(e=>e.half>2)?[['Extra time',3]]:[]),['Match',0]].map(([h,n])=>{
     const a=tally(0,n),b=tally(1,n);
-    return `<details data-h="${n}"${openH.has(n)?' open':''}><summary><h3>${h}</h3><span><i>${esc(nm(0))} ${a.sc}</i><i>${esc(nm(1))} ${b.sc}</i></span></summary><table><thead><tr><th></th><th>${esc(nm(0))}</th><th>${esc(nm(1))}</th></tr></thead><tbody>${
+    return `<details data-h="${n}"${openH.has(n)?' open':''}><summary><h3>${h}</h3><span><i><em>${esc(stripName(nm(0)))}</em>${a.sc}</i><i><em>${esc(stripName(nm(1)))}</em>${b.sc}</i></span></summary><table><thead><tr><th></th><th>${esc(nm(0))}</th><th>${esc(nm(1))}</th></tr></thead><tbody>${
       rows.map(([l,f])=>`<tr><td>${l}</td><td>${f(a)}</td><td>${f(b)}</td></tr>`).join('')}</tbody></table></details>`}).join('');
 
   // log, newest first, running score after each score
@@ -1264,6 +1270,12 @@ function start(data){
   let shownMin;setInterval(()=>{if(!S.clock.run)return;drawClock();const m=minuteNow();if(m!==shownMin){shownMin=m;drawShare()}},500);
 }
 
+// A double tap mustn't reach through a dialog: the first tap opens one (Which player?, a free's result, Remove a
+// score) or closes it, and the second would land on whatever is now under the finger, adding or removing a score.
+// So taps in the 0.35 seconds after a dialog opens or closes are ignored (a deliberate tap takes longer than that).
+const tapGuard={at:0},dlgWatch=new MutationObserver(()=>tapGuard.at=Date.now());
+document.querySelectorAll('dialog').forEach(d=>dlgWatch.observe(d,{attributes:true,attributeFilter:['open']}));
+addEventListener('click',e=>{if(e.isTrusted&&Date.now()-tapGuard.at<350&&e.target.closest?.('button,summary,input,select,label,a,[data-out]')){e.preventDefault();e.stopImmediatePropagation()}},true);
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.k)add(+b.dataset.i,b.dataset.k);

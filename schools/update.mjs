@@ -62,7 +62,7 @@ function parse(html, results) {
     const title = get(/competition-name[^>]*>([\s\S]*?)<\/div>/);
     const [base, ...rest] = title.split(' - ');
     const k = compKey(code, slug, base);
-    if (!k) { console.warn('Unknown competition, left out:', title, link); continue; }
+    if (!k) { console.warn('Unknown competition, left out:', JSON.stringify(title), JSON.stringify(link)); continue; }
     // one block holds every game of that competition and round on the day, one row each (with its venue after it)
     for (const row of b.split(/(?=<div class="[^"]*\bcomp_details\b)/).slice(1)) {
       const g = { d: date, t: get(/class="time[^"]*"[^>]*>([\s\S]*?)<\/div>/, row), c: k,
@@ -90,6 +90,18 @@ function parse(html, results) {
 // means munstergaapps.ie has changed: that fails at once.
 class Unreachable extends Error {}
 class Changed extends Error {}
+const byHand = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch';
+// The site has changed (the feed gone, a web page in place of the data, no games found): the run fails and emails
+// the owner the first time, then about once a day (every 24th run, counted in `changed`) while it lasts, not on
+// every run. A run started by hand always fails. The last copy is kept.
+function siteChanged(e) {
+  if (!old || byHand) throw e;
+  const changed = (old.changed || 0) + 1, msg = /may have changed/.test(e.message) ? e.message : `${e.message}: munstergaapps.ie may have changed. Last copy kept.`;
+  writeFileSync(file, JSON.stringify({ ...old, changed }));
+  if (changed % 24 === 1) throw new Error(`${msg} (${changed} check${changed > 1 ? 's' : ''} in a row)`);
+  console.log(`::warning::${msg} (${changed} checks in a row). An email goes about once a day while this lasts.`);
+  process.exit(0);
+}
 const why = e => e.cause ? `${e.message} (${e.cause.code || e.cause.message})` : e.message;
 const DEADLINE = Date.now() + 7 * 60e3; // GitHub stops the job at 10 minutes: give up in good time if the site is crawling
 async function page(feed, n) {
@@ -116,7 +128,7 @@ async function read(feed, stopBefore) {
     games.push(...gs);
     const dates = [...(j.html || '').matchAll(/fix_res_date[^>]*>([^<]*)</g)].map(x => isoDate(x[1])).filter(Boolean).sort();
     // dates but no games: the site's layout has changed, so stop rather than save a copy with games missing
-    if (dates.length && !/class="[^"]*\bhome_team/.test(j.html)) throw new Error(`${feed} page ${n}: no games found. munstergaapps.ie may have changed. Last copy kept.`);
+    if (dates.length && !/class="[^"]*\bhome_team/.test(j.html)) throw new Changed(`${feed} page ${n}: no games found. munstergaapps.ie may have changed. Last copy kept.`);
     if (!dates.length && j.hasMore) {
       // an empty page that says there's more: if the next page has games, this one was a glitch, and stopping
       // here would lose every older result; a run like that is counted as a miss
@@ -165,23 +177,30 @@ const key = g => [g.d, g.c, g.h, g.a].join('|');
 const sortG = (a, b) => (a.d + (a.t || '')).localeCompare(b.d + (b.t || '')) || a.h.localeCompare(b.h);
 const since = new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10), day = new Date().toISOString().slice(0, 10);
 
-let fixtures, results;
+let fixtures, results, shrunk = null;
 try {
   fixtures = await read('fixtures');
-  // an empty or much shorter list while the last copy has games to come: the site sent a page with nothing on it
-  // (its reply to a page past the end), so it counts as a miss and the last copy is kept, not saved with the games gone
-  const ahead = list => list.filter(g => g.d > day).length, was = ahead(old?.fixtures || []);
-  if (was >= 10 && ahead(fixtures) < was / 2) throw new Unreachable(`fixtures: only ${ahead(fixtures)} games to come, against ${was} in the last copy`);
+  // an empty or much shorter list while the last copy has games to come: the site may have sent a page with nothing
+  // on it (its reply to a page past the end), so it counts as a miss and the last copy is kept, not saved with the
+  // games gone. But games really taken off the site (later-round games deleted after a draw) read the same each
+  // time: the same shorter list read on 3 runs in a row (counted in `shrunk`), or on a run started by hand, is kept.
+  const ahead = list => list.filter(g => g.d > day).length, was = ahead(old?.fixtures || []), left = ahead(fixtures);
+  if (was >= 10 && left < was / 2) {
+    const seen = old.shrunk?.n === left ? old.shrunk.k + 1 : 1;
+    if (seen < 3 && !byHand) { shrunk = { n: left, k: seen }; throw new Unreachable(`fixtures: only ${left} games to come, against ${was} in the last copy (read ${seen} time${seen > 1 ? 's' : ''})`); }
+    console.log(`::warning::Only ${left} games to come, against ${was} in the last copy: read the same ${byHand ? 'on a run started by hand' : '3 times in a row'}, so saved.`);
+  }
   results = await read('results', full ? null : since);
 } catch (e) {
+  if (e instanceof Changed) siteChanged(e);
   // a run started by hand always reports a failure; a scheduled one only after 3 misses in a row
-  if (!(e instanceof Unreachable) || !old || process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') throw e;
+  if (!(e instanceof Unreachable) || !old || byHand) throw e;
   // the count is saved every time (the workflow saves the copy even when this run fails), so an outage
   // emails at the 3rd miss in a row, then only every 12th (about twice a day), not on every run
   const missed = (old.missed || 0) + 1;
-  writeFileSync(file, JSON.stringify({ ...old, missed }));
-  if (missed === 3 || missed > 3 && (missed - 3) % 12 === 0) throw new Error(`${e.message}. munstergaapps.ie hasn't answered for ${missed} checks in a row (last good check ${old.checked}). Last copy kept.`);
-  console.log(`::warning::munstergaapps.ie didn't answer (${e.message}). Missed check ${missed} in a row: an email goes at the 3rd, then every 12th. Last copy kept.`);
+  writeFileSync(file, JSON.stringify({ ...old, missed, ...(shrunk ? { shrunk } : {}) }));
+  if (missed === 3 || missed > 3 && (missed - 3) % 12 === 0) throw new Error(`${e.message}. munstergaapps.ie hasn't answered properly for ${missed} checks in a row (last good check ${old.checked}). Last copy kept.`);
+  console.log(`::warning::munstergaapps.ie didn't answer properly (${e.message}). Missed check ${missed} in a row: an email goes at the 3rd, then every 12th. Last copy kept.`);
   process.exit(0);
 }
 const uuidOf = g => (/([0-9a-f]{8}-[0-9a-f-]{27,})\/?$/.exec(g.u || '') || [])[1];
@@ -215,7 +234,7 @@ try { tables = await readTables(uuids); } catch (e) {
   console.warn((tablesChanged || tablesMissed) + '. Last tables kept.'); tables = old?.tables || [];
 }
 const data = { links, tables, fixtures: dedupe(fixtures), results: dedupe(results) };
-if (data.fixtures.length + data.results.length < 50) throw new Error('Too few games read: munstergaapps.ie may have changed. Last copy kept.');
+if (data.fixtures.length + data.results.length < 50) siteChanged(new Changed('Too few games read: munstergaapps.ie may have changed. Last copy kept.'));
 
 // at: when a game last changed. checked: when munstergaapps.ie was last read (the app shows this).
 const now = new Date().toISOString();
@@ -225,11 +244,11 @@ const tmiss = tablesMissed ? (old?.tmiss || 0) + 1 : 0;
 writeFileSync(file, JSON.stringify({ at: same && old.at || now, checked: now, ...(tfail ? { tfail } : {}), ...(tmiss ? { tmiss } : {}), ...data }));
 if (tablesChanged) {
   const msg = `${tablesChanged}: munstergaapps.ie may have changed (${tfail} check${tfail > 1 ? 's' : ''} in a row). Games saved, last tables kept.`;
-  if (tfail % 24 === 1 || process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') { console.error(msg); process.exit(1); }
+  if (tfail % 24 === 1 || byHand) { console.error(msg); process.exit(1); }
   console.log('::warning::' + msg + ' An email goes about once a day while this lasts.');
 } else if (tablesMissed) {
   const msg = `${tablesMissed}: the Tables page of munstergaapps.ie hasn't answered for ${tmiss} check${tmiss > 1 ? 's' : ''} in a row. Games saved, last tables kept.`;
-  if (tmiss % 24 === 0 || process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') { console.error(msg); process.exit(1); }
+  if (tmiss % 24 === 0 || byHand) { console.error(msg); process.exit(1); }
   console.log('::warning::' + msg + ' An email goes after about a day of this, then about once a day.');
 }
 if (same) { console.log('No change to the games. Time of check saved.'); process.exit(0); }

@@ -61,7 +61,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .top .sub{margin:2px 0 0;font-size:13px;color:#3d6386}
 .logo{height:60px;width:auto;flex:none;display:block}
 .swap{flex:none;background:var(--lamp);color:var(--blue);font:600 15px/1 "Barlow Condensed",sans-serif;letter-spacing:.015em;border-radius:999px;min-height:38px;padding:0 8px 0 11px;gap:3px;white-space:nowrap}.swap svg.i{width:13px;height:13px;stroke-width:2.75}.swap:focus-visible{outline-color:var(--blue)} /* to the Schools app: gold, with an arrow, so it reads as a way to go somewhere (the owner, 29 Dec 2026) */
-@media(max-width:400px){.top .wrap{gap:8px}.logo{height:52px}h1{font-size:23px}.top .sub{font-size:12px}.swap{padding:0 7px 0 9px;gap:2px;font-size:13.5px;letter-spacing:0}.swap svg.i{width:12px;height:12px}}
+@media(max-width:410px){.top .wrap{gap:8px}.logo{height:52px}h1{font-size:23px}.top .sub{font-size:12px}.swap{padding:0 7px 0 9px;gap:2px;font-size:13.5px;letter-spacing:0}.swap svg.i{width:12px;height:12px}}
 @media(max-width:340px){.swap svg.i{display:none}.swap{padding:0 8px;font-size:13px}} /* the smallest phones: no arrow, so the title fits */
 
 .bar{display:flex;gap:10px;align-items:center;justify-content:space-between}
@@ -431,7 +431,7 @@ const SPONSORS=[
  {re:/^(?!.*(camogie|ladies)).*Electric Ireland.*Football/i,src:'sponsors/electric-ireland-minor-football.png',w:120,h:192},
 ];
 const sponsorOf=name=>SPONSORS.find(s=>s.re.test(name||''));
-const spImg=name=>{const s=sponsorOf(name);return s?`<img class="sp${s.h>s.w?' tall':''}" src="${s.src}" width="${s.w}" height="${s.h}" alt="" decoding="async">`:''}; // the name beside it already says who
+const spImg=name=>{const s=sponsorOf(name);return s?`<img class="sp${s.h>s.w?' tall':''}" src="${s.src}" width="${s.w}" height="${s.h}" alt="" decoding="async" onerror="this.parentNode.classList.remove('has-sp');this.remove()">`:''}; // the name beside it already says who; one that can't load (a poor signal, before the app has stored them) is taken away, not shown broken
 const CHANNELS={
  streamsport:{name:'StreamSport',src:'tv/streamsport.png',h:18,url:'https://munstergaa.streamsport.ie/'}, // url: tapping the logo opens it
  gaaplus:{name:'GAA+',src:'tv/gaaplus.png',h:18},
@@ -486,7 +486,7 @@ function dublinMs(date,time){
  const utc=Date.UTC(y,mo-1,d,h,mi),guess=utc-36e5;
  return guess>=lastSun(2)&&guess<lastSun(9)?guess:utc;
 }
-const today=()=>qs.get('today')||dublinYmd();
+const today=()=>(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&qs.get('today'))||dublinYmd(); // ?today= only on a test copy
 let tab=store.get('tab','fixtures');if(tab==='live')tab='fixtures';let sport=store.get('sport','all');if(sport==='Other')sport='all';
 let county=store.get('county','');
 let comp=store.get('comp','');if(!Object.keys(COMPS).includes(comp))comp='';
@@ -527,8 +527,9 @@ function compOf(title){
  if(age&&/Munster/i.test(title)&&!/Camogie|Ladies|Club|Schools|Colleges|All-Ireland|Leinster|Connacht|Ulster|Shield|\b(?:Under 20|Minor|U20) [B-D]\b|\b[B-D] (?:Hurling|Football)\b/i.test(title))
   return /Hurling/i.test(title)?age+'h':/Football/i.test(title)?age+'f':''; // u20h, u20f, mh, mf
  if(/Minor|Under|U-?\d|Camogie|Ladies|Club|Junior|Intermediate|Schools|Colleges|Scór|All-Ireland/i.test(title))return'';
- if(/Munster/i.test(title)&&/Hurling (Senior )?Championship/i.test(title))return'shc';
- if(/Munster/i.test(title)&&/Football (Senior )?Championship/i.test(title))return'sfc';
+ // (the 2024 final was titled "Munster Senior Hurling Final")
+ if(/Munster/i.test(title)&&/Hurling (Senior )?(Championship|Final)/i.test(title))return'shc';
+ if(/Munster/i.test(title)&&/Football (Senior )?(Championship|Final)/i.test(title))return'sfc';
  return'';
 }
 // munster.gaa.ie marks a called-off game by putting "Match Off – " in front of its title
@@ -540,7 +541,7 @@ function parseEvent(e){
  const rest=cut>0?title.slice(cut+3).trim():'';
  const [date,clock]=(e.start||'').split(' ');
  const time=(!e.allDay&&clock&&clock!=='00:00:00')?clock.slice(0,5):null;
- const out={feedId:e.id,title,compTxt,comp:compOf(title),date,time,venue:plain(e.venue),url:/^https:\/\//.test(e.url||'')?e.url:'',off};
+ const out={feedId:e.id,title,compTxt,comp:compOf(title),date,time,venue:plain(e.venue),url:onSite(e.url,'https://munster.gaa.ie/'),off};
  let m=rest.match(/^(.+?)\s+(\d+)-(\d+)\s+(.+?)\s+(\d+)-(\d+)\b/);
  if(m){out.teams=[m[1],m[4]];out.scores=[[+m[2],+m[3]],[+m[5],+m[6]]];
   const d=plain(e.excerpt).match(/^(.+?) defeated (.+?) by/)||rest.match(/\((.+?) won\b/); // "(Clare won 4-3 on penalties)"
@@ -567,16 +568,22 @@ async function fetchFeed(){
 function build(){
  FX=BASE.map(f=>({...f,base:true}));
  const extra=[];
- // called-off games last: when munster.gaa.ie posts the new date as a new event, that one takes the game
- const evs=(feed?.events||[]).map(parseEvent).filter(ev=>ev.date&&ev.title); // an event with no title can't be placed (and has no name to show)
+ // an event with no title can't be placed (and has no name to show); one listed twice (the feed's pages moved
+ // between reads, as a new event came in) counts once
+ const ids=new Set(),evs=(feed?.events||[]).map(parseEvent).filter(ev=>ev.date&&ev.title&&!ids.has(ev.feedId)&&ids.add(ev.feedId));
  const pair=ev=>ev.teams?ev.comp+'|'+ev.teams.map(norm).sort().join('|'):'';
  const refixed=new Set(evs.filter(ev=>!ev.off&&ev.teams).map(pair));
  const placed=new Set();
- for(const ev of [...evs.filter(ev=>!ev.off),...evs.filter(ev=>ev.off).sort((a,b)=>b.date.localeCompare(a.date))]){
+ const roundOf=t=>/\bB Final\b/i.test(t)?'B Final':/Semi/i.test(t)?'Semi-final':/Quarter/i.test(t)?'Quarter-final':/\bFinal\b/i.test(t)?'Final':'';
+ // games whose title names the round first, so a game that names none (moved, or listed twice) can't take the final
+ // ahead of the final's own event; called-off games last: when munster.gaa.ie posts the new date as a new event,
+ // that one takes the game
+ const on=evs.filter(ev=>!ev.off);
+ for(const ev of [...on.filter(ev=>roundOf(ev.title)),...on.filter(ev=>!roundOf(ev.title)),...evs.filter(ev=>ev.off).sort((a,b)=>b.date.localeCompare(a.date))]){
   let f=null;
   // a final, semi-final or quarter-final named in the title only matches that round;
   // otherwise the final is left out (two teams can meet in a group and again in the final)
-  const rnd=/\bB Final\b/i.test(ev.title)?'B Final':/Semi/i.test(ev.title)?'Semi-final':/Quarter/i.test(ev.title)?'Quarter-final':/\bFinal\b/i.test(ev.title)?'Final':'';
+  const rnd=roundOf(ev.title);
   // the nearest in date, where more than one game could be this one (e.g. Phase 2 games with a Phase 1 team still to be decided)
   const near=list=>list.sort((a,b)=>Math.abs(toDate(a.date)-toDate(ev.date))-Math.abs(toDate(b.date)-toDate(ev.date)))[0];
   if(ev.comp&&ev.teams){
@@ -596,7 +603,8 @@ function build(){
   }
   // an event naming no teams counts by its round (or its title), so one with no game to fill isn't taken for another called off again
   const key=ev.teams?pair(ev):ev.comp&&rnd?ev.comp+'|'+rnd:'title|'+ev.title;
-  if(ev.off&&!f&&(refixed.has(key)||placed.has(key)))continue; // refixed (the new event has the game), or called off again later
+  // refixed (the new event has the game), or called off again later; or it names only its round, and a new event has that game
+  if(ev.off&&!f&&(refixed.has(key)||placed.has(key)||!ev.teams&&ev.comp&&rnd))continue;
   if(f)placed.add(key);
   if(f){
    const was=f.date;
@@ -1135,8 +1143,12 @@ async function update(){
  drawStatus('busy');
  try{const got=await fetchFeed(),old=feed;if(!got.events.length&&old?.events?.length)throw new Error('empty'); // keep the saved copy
   feed=got;try{build()}catch(e){feed=old;build();throw e}store.set('feed',feed);draw();drawStatus('ok')}
- catch(e){drawStatus('err')}
+ catch(e){drawStatus('err');feedErr=true;return}
+ feedErr=false;
 }
+let feedErr=false;
+// the signal back (the app opened with none, at a packed ground): read the fixtures and live scores again
+addEventListener('online',()=>{if(feedErr||!feed){update();pollLive(true)}});
 try{build()}catch(e){feed=null;build()} // a saved copy that can't be read is dropped, so the app still opens
 draw();drawStatus(feed?'ok':'busy');pollLive(true);update().then(()=>{pollLive(true);loadNews()}); // live scores at once: an old one mustn't show while the feed loads; then the news, ready for when News is tapped
 // move live minutes on every half minute

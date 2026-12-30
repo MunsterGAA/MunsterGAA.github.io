@@ -26,6 +26,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false # the save step pushes with its own token; none is left on disk while the job reads munstergaapps.ie
       - uses: actions/setup-node@v5
         with:
           node-version: 22

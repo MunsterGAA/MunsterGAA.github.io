@@ -30,7 +30,6 @@ if(/SamsungBrowser/.test(navigator.userAgent))document.querySelector('link[rel=m
 <link rel="apple-touch-startup-image" media="screen and (device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="../icons/startup/startup-750x1334.png">
 <link rel="apple-touch-startup-image" media="screen and (device-width:320px) and (device-height:568px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="../icons/startup/startup-640x1136.png">
 <link rel="preload" href="../fonts/barlow-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="../fonts/barlow-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(../fonts/barlow-400.woff2) format("woff2")}
 @font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(../fonts/barlow-600.woff2) format("woff2")}
@@ -59,8 +58,9 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .top .sub{margin:2px 0 0;font-size:13px;color:#3d6386}
 .logo{height:60px;width:auto;flex:none;display:block}
 .swap{flex:none;background:var(--lamp);color:var(--blue);font:600 15px/1 "Barlow Condensed",sans-serif;letter-spacing:.015em;border-radius:999px;min-height:38px;padding:0 8px 0 11px;gap:3px;white-space:nowrap}.swap svg.i{width:13px;height:13px;stroke-width:2.75}.swap:focus-visible{outline-color:var(--blue)} /* to the Fixtures app: gold, with an arrow (the owner, 29 Dec 2026) */
-@media(max-width:400px){.top .wrap{gap:8px}.logo{height:52px}h1{font-size:23px}.top .sub{font-size:12px}.swap{padding:0 7px 0 9px;gap:2px;font-size:13.5px;letter-spacing:0}.swap svg.i{width:12px;height:12px}}
-@media(max-width:340px){.swap svg.i{display:none}.swap{padding:0 8px;font-size:13px}} /* the smallest phones: no arrow, so the title fits */
+@media(max-width:410px){.top .wrap{gap:8px}.logo{height:52px}h1{font-size:23px}.top .sub{font-size:12px}.swap{padding:0 7px 0 9px;gap:2px;font-size:13.5px;letter-spacing:0}.swap svg.i{width:12px;height:12px}}
+@media(max-width:359px){.logo{height:46px}h1{font-size:21px}} /* small phones: "Munster GAA Schools" still on one line */
+@media(max-width:340px){.top .wrap{gap:6px}.logo{height:42px}h1{font-size:19.5px}.top .sub{font-size:11.5px}.swap svg.i{display:none}.swap{padding:0 8px;font-size:13px}} /* the smallest phones: no arrow, so the title fits */
 
 .bar{display:flex;gap:8px;align-items:center;justify-content:space-between}
 .pick{flex:0 1 auto;justify-content:flex-start;min-height:44px;background:#031a2e;box-shadow:inset 0 0 0 1px #24557f;border-radius:8px;font-size:15px;padding:0 12px;overflow:hidden}
@@ -332,7 +332,7 @@ const store={get:(k,d)=>{try{const v=localStorage.getItem('mgs.'+k);return v==nu
 const qs=new URLSearchParams(location.search);
 // Dates and times are Irish time, so fans abroad see the right day
 function dublinYmd(d=new Date()){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Dublin',year:'numeric',month:'2-digit',day:'2-digit'}).format(d)}catch(e){return ymd(d)}}
-const today=()=>qs.get('today')||dublinYmd();
+const today=()=>(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&qs.get('today'))||dublinYmd(); // ?today= only on a test copy
 function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 const toDate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const fmtDay=s=>toDate(s).toLocaleDateString('en-IE',{weekday:'long',day:'numeric',month:'long'});
@@ -739,10 +739,13 @@ async function update(){
  drawStatus('busy');
  let got=null;
  for(const u of DATA){const j=await fetchT(u);if(j&&Array.isArray(j.results)&&Array.isArray(j.fixtures)){got=j;break}}
+ update.err=!got||!!got.off; // no signal (or only the stored copy): read again when it's back
  if(!got){drawStatus('err');return}
  if(!seen(data)||seen(got)>=seen(data)){const was=data;data=got;try{build()}catch(e){data=was;build();drawStatus('err');return}store.set('data',data);draw()} // a copy that can't be read isn't saved
  drawStatus(got.off?'err':'ok');
 }
+// the signal back (the app opened with none): read the games again
+addEventListener('online',()=>{if(update.err){update.at=Date.now();update()}});
 try{build()}catch(e){data=null;build()} // a saved copy that can't be read is dropped, so the app still opens
 draw();drawStatus(data?'ok':'busy');update().then(()=>loadNews()); // then the news, ready for when News is tapped
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!update.at||Date.now()-update.at>5*60e3){update.at=Date.now();update()}loadNews()}});
