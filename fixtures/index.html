@@ -42,7 +42,8 @@ if(/SamsungBrowser/.test(navigator.userAgent))document.querySelector('link[rel=m
 html{background:var(--bg2)}
 body{margin:0;min-height:100vh;color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;background:linear-gradient(180deg,var(--bg1) 0,var(--bg2) 900px) no-repeat,var(--bg2)}
 .wrap{max-width:760px;margin:0 auto;padding:0 14px}
-main{display:flex;flex-direction:column;gap:10px;padding-top:10px;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+main{display:flex;flex-direction:column;gap:10px;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+main.wrap{padding-top:10px} /* a gap under the header's gold line (on main alone, .wrap's padding took it away) */
 h1{font:800 26px/1.05 "Barlow Condensed",sans-serif;margin:0}
 h2{font:800 20px/1.1 "Barlow Condensed",sans-serif;margin:0}
 h3{font:800 17px/1.1 "Barlow Condensed",sans-serif;margin:0;color:var(--lamp);letter-spacing:.02em;text-transform:uppercase}
@@ -97,7 +98,7 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 .next .count.live{border:0;cursor:pointer;min-height:0}
 .pickers{background:var(--board);border-radius:14px;padding:6px;display:flex;flex-direction:column;gap:6px}
 .pickers[hidden],.bar[hidden],.next[hidden]{display:none}
-.bar[hidden]~.tabs{margin-top:12px} /* News: a gap under the header in place of the My county bar */
+.bar[hidden]~.tabs{margin-top:2px} /* News: the tabs a little further down, in place of the My county bar */
 .seg{display:flex;gap:4px;background:#ffffff0d;border-radius:10px;padding:3px}
 .seg button{flex:1;background:transparent;min-height:36px;font-size:16px;border-radius:8px;color:var(--muted)}
 .seg button[aria-pressed=true]{background:#fff;color:var(--blue)}
