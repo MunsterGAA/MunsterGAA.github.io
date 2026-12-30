@@ -39,6 +39,9 @@ the saved Score Tracker at once, and that moves itself to /index.html: the 4 sec
    (and their `fx-`/`sc-` stores) to their own service workers.
 2. Commit on the working branch, fast-forward `main` to it, push `main`.
    GitHub Pages publishes from `main` within a minute or two.
+   The owner sometimes has more than one conversation at work (30 Dec 2026: two published the same evening). Fetch
+   `main` first. If it has moved, never overwrite it: merge it into the working branch, give any app both changed the
+   next `VERSION` after the higher of the two, test again, then publish.
 3. Check the live site: fetch `/sw.js`, `/fixtures/sw.js` and `/schools/sw.js` and confirm the new `VERSION`.
 
 ## Fixtures app (`fixtures/index.html`)
