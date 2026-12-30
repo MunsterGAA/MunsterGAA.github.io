@@ -760,7 +760,7 @@ function render(){
   $('logcount').textContent=nE?`${nE} entr${nE===1?'y':'ies'}`:'Empty';
   $('undo').disabled=!nE;
   $('copylog').disabled=!S.log.length;
-  $('xlog').setAttribute('aria-disabled',!S.log.length);setX('xlog',matchLogText());
+  $('xlog').setAttribute('aria-disabled',!S.log.length);
 
   // player stats
   let pTotal=0;
@@ -771,8 +771,8 @@ function render(){
     return `<div><h3>${esc(nm(t))}</h3><div class="scroll"><table><thead><tr><th>Player</th><th>Score</th><th>Wides</th><th title="Frees, 65s/45s and penalties: scored / taken">Placed</th><th>Cards</th></tr></thead><tbody>${body}</tbody></table></div></div>`}).join('');
   $('pstats').innerHTML=pTotal?pHtml+'<p class="note" style="margin:0">Placed: frees, 65s/45s and penalties, scored / taken.</p>':'<p class="note" style="margin:0 0 4px">Nothing credited to a player yet. When you add a score, wide, free or card, pick the player from the list. Tap Players to add names.</p>';
   $('copyps').disabled=!pTotal;
-  const sc=scorersText(),hasSc=S.log.some(e=>e.pl&&(e.k==='g'||e.k==='p'));
-  $('xps').setAttribute('aria-disabled',!hasSc);setX('xps',sc);
+  const hasSc=S.log.some(e=>e.pl&&(e.k==='g'||e.k==='p'));
+  $('xps').setAttribute('aria-disabled',!hasSc);
   $('pcount').textContent=pTotal?`${pTotal} player${pTotal===1?'':'s'}`:'None yet';
 
   drawShare();
@@ -785,6 +785,7 @@ function drawShare(){
   $('summary').textContent=msg;
   $('xlink').href='https://x.com/intent/post?text='+encodeURIComponent(msg);
   $('walink').href='https://wa.me/?text='+encodeURIComponent(msg);
+  setX('xlog',matchLogText());setX('xps',scorersText());
 }
 
 function add(t,k,src,at,min){
@@ -866,7 +867,7 @@ phAvail();
 function loadImg(src){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src})}
 $('phcam').onchange=$('phfile').onchange=async ev=>{
   const f=ev.target.files[0];ev.target.value='';if(!f)return;
-  try{photo=await createImageBitmap(f)}catch(e){try{const u=URL.createObjectURL(f);photo=await loadImg(u)}catch(e2){$('phmsg').textContent='That photo could not be opened. Try another.';return}}
+  try{photo=await createImageBitmap(f)}catch(e){try{const u=URL.createObjectURL(f);photo=await loadImg(u)}catch(e2){flash('That photo could not be opened. Try another.');return}} // (the photo box, and its own message line, may be hidden)
   $('phbox').hidden=false;
   await drawPhoto();$('phbox').scrollIntoView({behavior:'smooth',block:'nearest'});
 };
@@ -1015,18 +1016,27 @@ function livePayload(){
   return {h:nm(0).slice(0,58),a:nm(1).slice(0,58),hs:[a.g,a.p],as:[b.g,b.p],ph:ET?ET[0]:c.phase,min:minuteNow()||'',
     el:inPlay?Math.round(elapsed()):0,run:inPlay&&!!c.run,len:S.len,...(ET?{et:ET[1],x:etLen()}:{}),w:PHONE,t:{'.sv':'timestamp'}};
 }
+// The last whistle, or Go live if pressed later. Over 3 hours on (the longest the Fixtures app shows a score), an old game
+// mustn't go back on its Live tab: a match left "in play" (Full time never pressed) goes off Live and nothing is sent,
+// and a full-time score that has already arrived isn't sent again (each send counts as new for 3 hours there).
+const liveOld=M=>{const t=Math.max(+((M.clock.hist||[]).slice(-1)[0]||{}).mark||0,+M.liveAt||0);return t>0&&Date.now()-t>3*36e5};
+// sent: the full-time score as last sent, once it is known to have arrived; kept with the match while it stays live
+function sentMark(fx,body,at){const m=allMatches().find(x=>x.fx===fx);if(!m||(m.sent||'')===body)return;if(body){m.sent=body;m.sentAt=at}else{delete m.sent;delete m.sentAt}save()}
 async function liveSend(M=S){
   if(!M.live||!M.fx)return;
+  if(M.clock.phase>0&&M.clock.phase!==4&&liveOld(M)){M.live=false;delete M.sent;delete M.sentAt;clearTimeout(lvOf(M.fx).timer);lvOf(M.fx).err='';save();drawLive();drawStrip();return}
   const lv=lvOf(M.fx);
   if(lv.busy){lv.again=true;return}
   lv.busy=true;
   lv.p=(async()=>{try{
-    const body=JSON.stringify(withS(M,livePayload)); // the score as it is now: New match pressed during a login refresh mustn't send the emptied match
+    const pay=withS(M,livePayload),body=JSON.stringify(pay); // the score as it is now: New match pressed during a login refresh mustn't send the emptied match
+    if(pay.ph===4&&M.sent===body&&liveOld(M)){lv.sent=lv.sent||M.sentAt||0;lv.err='';return} // an old result that has already arrived
+    if(M.sent&&M.sent!==body)sentMark(M.fx,''); // a different score is on its way: until it is known to have arrived
     let r=await tfetch(livePath(M.fx)+await token(),{method:'PUT',body});
     if(r.status===401){if(freshAuth())setAuth({...auth,exp:0});r=await tfetch(livePath(M.fx)+await token(),{method:'PUT',body})}
     if(r.status===401||r.status===403)throw new Error('denied');
     if(!r.ok)throw new Error('net');
-    lv.sent=Date.now();lv.err='';
+    lv.sent=Date.now();lv.err='';sentMark(M.fx,pay.ph===4?body:'',lv.sent);
     if(pendingDel().some(d=>d.fx===M.fx))setPending(pendingDel().filter(d=>d.fx!==M.fx)); // live again: nothing to take down
     if(pendingFin().some(d=>d.fx===M.fx))setFin(pendingFin().filter(d=>d.fx!==M.fx)); // nor a full-time score to send
   }catch(e){
@@ -1048,12 +1058,14 @@ async function liveDel(fx,since){
   try{
     // a retry: if the score has been sent since (another phone took the game over), leave it alone
     if(since){const g=await tfetch(livePath(fx)+await token());if(g.ok){const rec=await g.json();if(!rec||(rec.w?rec.w!==PHONE:!(rec.t<=since)))ok=true}} // (a record from an older copy of the app: by time)
-    if(!ok){let r=await tfetch(livePath(fx)+await token(),{method:'DELETE'});
+    if(!ok&&!allMatches().some(m=>m.fx===fx&&m.live)){let r=await tfetch(livePath(fx)+await token(),{method:'DELETE'});
       if(r.status===401){if(freshAuth())setAuth({...auth,exp:0});r=await tfetch(livePath(fx)+await token(),{method:'DELETE'})}
       ok=r.ok}}catch(e){}
+  // switched back on while this was on its way (a slow signal): the score goes up again, in case the take-down landed after it
+  {const on=allMatches().find(m=>m.fx===fx&&m.live);if(on){sentMark(fx,'');liveSend(on);return}}
   // no signal: remember it, so the old score doesn't stay up in the Fixtures app; give up after 3 hours
   // (the longest the Fixtures app shows a score)
-  const p=pendingDel().filter(d=>d.fx!==fx);if(!ok&&Date.now()-at<3*36e5)p.push({fx,at});setPending(p);
+  const p=pendingDel().filter(d=>d.fx!==fx);if(!ok&&Date.now()-at<3*36e5)p.push({fx,at});setPending(p);drawLive();
 }
 const DKEY='mgl.del';
 function pendingDel(){try{const a=JSON.parse(localStorage.getItem(DKEY));return Array.isArray(a)?a.filter(d=>d&&typeof d.fx==='string'&&typeof d.at==='number'):[]}catch(e){return[]}}
@@ -1067,9 +1079,12 @@ function retryDel(){if(navigator.onLine===false)return;for(const d of pendingDel
 function endLive(M){
   if(!M.live||!M.fx){M.live=false;return}
   M.live=false;
+  const was=M.sent;delete M.sent;delete M.sentAt; // going live again sends afresh
   if(M.clock.phase!==4){setFin(pendingFin().filter(d=>d.fx!==M.fx));liveDel(M.fx);return}
   setPending(pendingDel().filter(d=>d.fx!==M.fx));
-  setFin([...pendingFin().filter(d=>d.fx!==M.fx),{fx:M.fx,at:Date.now(),rec:withS(M,livePayload)}]);liveFin(M.fx);
+  const rec=withS(M,livePayload);
+  if(was===JSON.stringify(rec)&&liveOld(M)){setFin(pendingFin().filter(d=>d.fx!==M.fx));return} // an old result that has already arrived: sending it again would put the game back on the Live tab
+  setFin([...pendingFin().filter(d=>d.fx!==M.fx),{fx:M.fx,at:Date.now(),rec}]);liveFin(M.fx);
 }
 const FKEY='mgl.fin';
 function pendingFin(){try{const a=JSON.parse(localStorage.getItem(FKEY));return Array.isArray(a)?a.filter(d=>d&&typeof d.fx==='string'&&typeof d.at==='number'&&d.rec&&typeof d.rec==='object'):[]}catch(e){return[]}}
@@ -1083,10 +1098,11 @@ async function liveFin(fx,retry){
   try{
     // a retry: if another phone has sent this game since (it took the game over), leave it alone
     if(retry){const g=await tfetch(livePath(fx)+await token());if(g.ok){const rec=await g.json();if(rec&&(rec.w?rec.w!==PHONE:!(rec.t<=d.at)))ok=true}}
-    if(!ok){const body=JSON.stringify(d.rec);let r=await tfetch(livePath(fx)+await token(),{method:'PUT',body});
+    if(!ok&&!allMatches().some(m=>m.fx===fx&&m.live)){const body=JSON.stringify(d.rec);let r=await tfetch(livePath(fx)+await token(),{method:'PUT',body});
       if(r.status===401){if(freshAuth())setAuth({...auth,exp:0});r=await tfetch(livePath(fx)+await token(),{method:'PUT',body})}
       ok=r.ok}}catch(e){}
-  const p=pendingFin().filter(x=>x.fx!==fx);if(!ok&&Date.now()-d.at<3*36e5)p.push(d);setFin(p);
+  {const on=allMatches().find(m=>m.fx===fx&&m.live);if(on){sentMark(fx,'');liveSend(on);return}} // switched back on while this was on its way: the score as it is now goes up again
+  const p=pendingFin().filter(x=>x.fx!==fx);if(!ok&&Date.now()-d.at<3*36e5)p.push(d);setFin(p);drawLive();
 }
 // keep the screen on while any match on this phone is live: a locked phone sends nothing
 let wake=null,waking=false;
@@ -1107,7 +1123,7 @@ function drawLive(){
   const lv=lvOf(S.fx),on=!!S.live,bad=on&&!!lv.err;
   bar.classList.toggle('on',on&&!bad);bar.classList.toggle('bad',bad);
   $('lsw').textContent=on?'Live':'Go live';$('lsw').setAttribute('aria-pressed',on);
-  $('lout').hidden=allMatches().some(m=>m.live)||!auth; // signing out would stop every live match on this phone
+  $('lout').hidden=allMatches().some(m=>m.live)||!auth||pendingDel().length>0||pendingFin().length>0; // signing out would stop every live match on this phone, and a take-down or full-time score still waiting for signal
   const at=t=>new Date(t).toLocaleTimeString('en-IE',{hour:'2-digit',minute:'2-digit'});
   $('ltitle').textContent=on?(bad?'Live score not sent':'Live in the Fixtures app'):'Live score off';
   $('lsub').textContent=on?(lv.err==='net'?'No signal. It sends again on the next score or within a minute.':lv.err==='denied'?'This login is not allowed to publish. Sign out and use the staff login.':lv.sent?'Score sent '+at(lv.sent)+(wake?' · screen stays on':''):'Sending…')
@@ -1119,7 +1135,7 @@ $('lsw').onclick=()=>{
   if(S.live){endLive(S);lv.err='';save();drawLive();drawStrip();return}
   teamCheck(()=>dayCheck(()=>{
     if(!freshAuth()){$('lerr').hidden=true;$('lpw').value='';$('ldlg').showModal();return}
-    S.live=true;lv.err='';lv.sent=0;save();drawLive();drawStrip();liveSend();
+    S.live=true;S.liveAt=Date.now();delete S.sent;delete S.sentAt;lv.err='';lv.sent=0;save();drawLive();drawStrip();liveSend();
   }));
 };
 // opened for one game, then the teams were typed over for another (a double-header, after New match):
@@ -1151,7 +1167,7 @@ $('lout').onclick=()=>{setAuth(null);lvOf(S.fx).err='';drawLive()};
 $('lcancel').onclick=()=>$('ldlg').close();
 $('lform').onsubmit=async e=>{
   e.preventDefault();$('lgo').disabled=true;$('lerr').hidden=true;
-  try{await signIn($('lemail').value.trim(),$('lpw').value);$('lpw').value='';$('ldlg').close();const lv=lvOf(S.fx);S.live=true;lv.err='';lv.sent=0;save();drawLive();drawStrip();liveSend()}
+  try{await signIn($('lemail').value.trim(),$('lpw').value);$('lpw').value='';$('ldlg').close();const lv=lvOf(S.fx);S.live=true;S.liveAt=Date.now();delete S.sent;delete S.sentAt;lv.err='';lv.sent=0;save();drawLive();drawStrip();liveSend()}
   catch(err){$('lerr').textContent=err.message;$('lerr').hidden=false}
   $('lgo').disabled=false;
 };
@@ -1172,7 +1188,7 @@ function readFixture(){
   return {home,away,match:q.get('match')||'',note:q.has('note')?q.get('note'):null,fx:q.get('fx')||'',day:q.get('day')||'',day2:q.get('day2')||''};
 }
 function setUp(M,p){
-  M.log=[];M.clock=newClock();M.players=[{},{}];M.note='';M.live=false;M.fx=p.fx;M.fxt=[p.home,p.away];
+  M.log=[];M.clock=newClock();M.players=[{},{}];M.note='';M.live=false;M.fx=p.fx;M.fxt=[p.home,p.away];$('phdel').onclick();
   M.teams[0].name=p.home;M.teams[1].name=p.away;
   [p.home,p.away].forEach((n,i)=>{const k=n.trim().toLowerCase();if(Object.prototype.hasOwnProperty.call(COUNTY_COL,k))M.teams[i].color=COUNTY_COL[k]});
   M.title=p.match||M.title;if(p.note!=null)M.note=p.note;
@@ -1212,6 +1228,7 @@ async function fromFixtures(p){
 }
 function switchTo(M){
   if(M===S)return;
+  $('phdel').onclick(); // the photo belongs to the match it was added in
   OTHERS=OTHERS.filter(x=>x!==M);OTHERS.push(S);S=M;save();redrawAll();scrollTo({top:0,behavior:'smooth'});
   nowScoring();
 }
@@ -1258,7 +1275,7 @@ $('mclose').onclick=()=>{
 };
 $('xno').onclick=()=>$('xdlg').close();
 $('xyes').onclick=()=>{
-  $('xdlg').close();dropLive(S);
+  $('xdlg').close();dropLive(S);$('phdel').onclick();
   const rest=OTHERS.sort((a,b)=>(a.id||0)-(b.id||0));S=rest.shift();OTHERS=rest;save();redrawAll();nowScoring();
 };
 function start(data){
@@ -1273,7 +1290,7 @@ function start(data){
 // A double tap mustn't reach through a dialog: the first tap opens one (Which player?, a free's result, Remove a
 // score) or closes it, and the second would land on whatever is now under the finger, adding or removing a score.
 // So taps in the 0.35 seconds after a dialog opens or closes are ignored (a deliberate tap takes longer than that).
-const tapGuard={at:0},dlgWatch=new MutationObserver(()=>tapGuard.at=Date.now());
+const logDel={at:0},tapGuard={at:0},dlgWatch=new MutationObserver(()=>tapGuard.at=Date.now());
 document.querySelectorAll('dialog').forEach(d=>dlgWatch.observe(d,{attributes:true,attributeFilter:['open']}));
 addEventListener('click',e=>{if(e.isTrusted&&Date.now()-tapGuard.at<350&&e.target.closest?.('button,summary,input,select,label,a,[data-out]')){e.preventDefault();e.stopImmediatePropagation()}},true);
 document.addEventListener('click',e=>{
@@ -1282,7 +1299,7 @@ document.addEventListener('click',e=>{
   else if(b.dataset.sp)setPlay(+b.dataset.i,b.dataset.sp);
   else if(b.dataset.clk){ // a double tap lands on the next button drawn in the same place: one clock change per tap
     const now=Date.now();if(now-(clockAct.at||0)>700){clockAct.at=now;clockAct(b.dataset.clk)}}
-  else if(b.dataset.del){S.log.splice(+b.dataset.del,1);render()}
+  else if(b.dataset.del){const now=Date.now();if(now-logDel.at>500){logDel.at=now;S.log.splice(+b.dataset.del,1);render()}} // (the next line moves up under the finger)
   else if(b.dataset.who)openPick(S.log[+b.dataset.who]);
   else if(b.dataset.rm!=null&&b.dataset.rmx==null)openRemove(+b.dataset.rm);
   else if(b.dataset.rmx!=null)removeAt(+b.dataset.rmx);
@@ -1303,7 +1320,7 @@ $('undo').onclick=()=>{for(let i=S.log.length-1;i>=0;i--)if(S.log[i].k!=='m'){S.
 $('swap').onclick=()=>{S.teams.reverse();S.players.reverse();S.log.forEach(e=>{if(e.k!=='m')e.t=1-e.t});drawTeams();render()};
 $('reset').onclick=()=>$('dlg').showModal();
 $('no').onclick=()=>$('dlg').close();
-$('yes').onclick=()=>{if(S.live){endLive(S);drawLive()}S.log=[];S.clock=newClock();$('dlg').close();drawCtl();render()};
+$('yes').onclick=()=>{if(S.live){endLive(S);drawLive()}$('phdel').onclick();S.log=[];S.clock=newClock();$('dlg').close();drawCtl();render()};
 /* ---------- copy player stats / match log ---------- */
 function headLines(what){
   const a=tally(0),b=tally(1),tag=tagText(),l=[];

@@ -10,9 +10,11 @@ no passwords, no personal details.
 
 Three official Munster GAA web apps on GitHub Pages, each a single HTML file with
 no build step. All work offline (service worker) and install to a phone's home screen.
-Each app opens its saved copy if the network hasn't answered in 4 seconds (a packed ground), or if GitHub
+Each app opens its saved copy if the whole page hasn't arrived in 4 seconds (a packed ground) or drops partway (until
+30 Dec 2026 half a page was used as it came: blank, or buttons that did nothing), or if GitHub
 answers with an error page (a fault there, or a deploy under way). Only the app's own page gets this: any other
-file or page on the site opened in the browser is left to the network.
+file or page on the site opened in the browser is left to the network. The bare address (munstergaa.github.io/) opens
+the saved Score Tracker at once, and that moves itself to /index.html: the 4 seconds are waited once, not twice.
 
 - **Score Tracker**: `index.html`, at https://munstergaa.github.io/index.html
 - **Fixtures app**: `fixtures/index.html`, at https://munstergaa.github.io/fixtures/
@@ -31,8 +33,8 @@ file or page on the site opened in the browser is left to the network.
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v31 → v32 …), `fixtures/sw.js` (fx-v67 → fx-v68 …) and/or
-   `schools/sw.js` (sc-v18 → sc-v19 …) for whichever app changed, so phones pick up the new files.
+1. Change `VERSION` in `sw.js` (v33 → v34 …), `fixtures/sw.js` (fx-v69 → fx-v70 …) and/or
+   `schools/sw.js` (sc-v20 → sc-v21 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
 2. Commit on the working branch, fast-forward `main` to it, push `main`.
@@ -60,7 +62,8 @@ file or page on the site opened in the browser is left to the network.
   teams weren't known when the list was made goes to the nearest-dated game it could be
   (names like "Round Robin 1st placed team" or "Clare or Waterford" count as not known yet).
   Events whose title names the round go first, so a moved or repeated game can't take the final ahead of the
-  final's own event; an event listed twice (the same id) counts once. A senior final titled "Munster Senior Hurling
+  final's own event; then events that still name an undecided side ("Round Robin first placed team v …"), so a Phase 1
+  game listed twice can't take a Phase 2 game ahead of that game's own event; an event listed twice (the same id) counts once. A senior final titled "Munster Senior Hurling
   Final" (2024's wording) counts as the championship's.
   A title that names only the round ("– Semi-Final") goes to that round's nearest unmatched game.
   For a game with an undecided side, each feed team must fit its own side (two Group A teams can't be
@@ -68,8 +71,10 @@ file or page on the site opened in the browser is left to the network.
   A called-off game is titled "Match Off – …" (`OFF`): it shows "Match off" (OFF, no Tickets or Directions,
   not in Next match; sharing says so). Called-off events are placed last, so a refixed game posted as a new event
   takes the game, and the old "Match Off" event is then dropped; called off twice, the later one counts (an event naming no teams goes by its round, or else its title; one naming only its round is dropped once a new event has that round's game). A called-off
-  event never fills a game with an undecided side unless its title names the round (a round-robin final, "1st v
-  2nd", fits any two teams). An empty reply from the feed keeps the saved copy.
+  event never fills a game with both sides undecided unless its title names the round (a round-robin final, "1st v
+  2nd", fits any two teams). It does fill a game with one side decided (a semi-final listed as "Kerry v Clare or
+  Waterford", called off once Clare are through), so that game shows "Match off" and not as still on, unless a new event
+  already has those two teams. An empty reply from the feed keeps the saved copy.
   An event with no title is skipped, and a saved feed the app can't read is dropped, so it always opens.
   A Details link must be on munster.gaa.ie. When the signal comes back after a failed read (the app opened with
   none), the feed and live scores are read again.
@@ -147,7 +152,8 @@ file or page on the site opened in the browser is left to the network.
 - The GitHub job `.github/workflows/schools.yml` runs it every 30 minutes (7am–10pm UTC) and in
   full at night and when started by hand (Actions tab, "Run workflow"), and force-pushes the copy as a one-commit `schools-data` branch, so `main` never
   gets bot commits. The app reads it from raw.githubusercontent.com (which allows other sites),
-  and falls back to `schools/data.json`, a spare copy shipped with the app.
+  and falls back to `schools/data.json`, a spare copy shipped with the app (put a fresh one in whenever the Schools app
+  goes live: run the job here as below and copy the file it writes; on 30 Dec 2026 it was a week old).
   A failed run emails the owner. GitHub's machines sometimes can't reach munstergaapps.ie for a few minutes
   while it answers everyone else (runs on 22, 25 and 26 Dec 2026 failed that way): the job retries each page for
   about two minutes, then ends quietly with a warning, keeping the last copy and counting the miss (`missed` in
@@ -164,7 +170,10 @@ file or page on the site opened in the browser is left to the network.
   to come that the last copy has (when that has 10 or more) counts as a miss, unless the same shorter list is read on
   3 runs in a row (`shrunk`) or on a run started by hand: games really taken off the site (later-round games deleted
   after a draw) are then saved; and a full read with less than half
-  the last copy's results keeps the older ones from it, as a daytime run does. The save step runs even after a
+  the last copy's results keeps the older ones from it, as a daytime run does. A daytime run reads the newest results
+  pages only and keeps everything from the day it stopped at, and older, from the last copy (until 30 Dec 2026 it kept
+  from the oldest school game it had read: on the first match day after a break that was the day itself, and its results
+  were dropped until the night). The save step runs even after a
   failed run (so the miss count is kept), and checks the copy is whole first. The job gives up after 7 minutes.
   GitHub turns off scheduled jobs in a public repository after 60 days with no activity, so the job's
   `keepalive` part switches it on again each night (and when started by hand) through GitHub's API, with no commits
@@ -178,7 +187,8 @@ file or page on the site opened in the browser is left to the network.
   `Tarbert` is spelled T-A-R-B-E-R-T (the owner).
 - Choices: Fixtures/Results/Tables, then All/Hurling/Football, age, and grade (once code and age
   are picked). "My school" shows one school's games, including later rounds it could reach
-  (placeholders such as "A/B?" mean one of those schools).
+  (placeholders such as "A/B?" mean one of those schools). On Results, the season tapped (this one or last) is kept
+  for the rest of that season only (`season2`): kept longer, last season's results opened by themselves in September.
 - munstergaapps.ie lists all the games of one competition and round on a day in one block, a row
   each: `parse()` reads every row (until 23 Dec 2026 it read only the first, so games were missing).
   Two later-round games that both read "Winner of Quarter Final v Winner of Quarter Final" on one
@@ -197,7 +207,7 @@ file or page on the site opened in the browser is left to the network.
   goals for, fewest goals against; then overall difference, then scores), using the head-to-head
   games only when all of them are known. Schools are ranked by the games among all those level;
   only schools still level after that are compared again among themselves.
-- A game in `data.json` with no date, competition or teams is left out, a score must be two whole numbers, and a
+- A game in `data.json` with no date (or a date that isn't text), competition or teams is left out, a score must be two whole numbers, and a
   Details link must be a path on munstergaapps.ie; a saved copy the app can't read is dropped (and a new one that
   can't be read isn't saved), so the app always opens.
 - With no signal the service worker marks its stored copy of `data.json` (`x-offline`), so the app
@@ -224,6 +234,12 @@ file or page on the site opened in the browser is left to the network.
   Live off then sends it once more as it stands (`endLive`), and if that fails (no signal at the final whistle) it is
   kept (`mgl.fin`) and tried again the same way. Each send is built before the login refresh, so New match pressed
   meanwhile can't send the emptied match. If the phone can't save the login (storage full), the one in memory is kept.
+  If Live is switched back on while a take-down or a kept full-time score is on its way (a slow signal), the score as it
+  is now is sent again afterwards. An old game never goes back on the Live tab: a match still "in play" over 3 hours
+  after its last whistle (Full time never pressed; `liveOld`, counted from Go live if that was later) goes off Live by
+  itself and nothing is sent, and a full-time score that has already arrived (`sent`, kept with the match) isn't sent
+  again once 3 hours have passed (each send counts as new for 3 hours in the Fixtures app): not when the app is opened
+  next day, nor by New match, Close or Replace. Within the 3 hours nothing has changed. Go live always sends.
   If it can't save a match (storage full), it drops the news the Fixtures and Schools apps keep and tries again, and
   says "This phone is out of space" if it still can't; while it can't, it doesn't read the older saved copy back over the match on screen. With the clock paused, "Paused" shows under the half.
 - A score entered at half-time (catching up) counts in the 1st half. Team colours that aren't colours (a
@@ -237,12 +253,16 @@ file or page on the site opened in the browser is left to the network.
 - A clock button ignores a tap within 0.7 seconds of the last one, so a double tap can't skip a
   phase (e.g. Start 2nd half straight to Full time). Any tap in the 0.35 seconds after a dialog opens or closes is
   ignored, so a double tap can't reach through one (Which player?, a free's result, Remove a score) and add or
-  remove a score. Phones count two taps within about 0.3 seconds as a double tap; a deliberate tap is slower.
+  remove a score. Phones count two taps within about 0.3 seconds as a double tap; a deliberate tap is slower. A second
+  tap on a Match log ✕ within half a second is ignored too (the next line moves up under the finger).
 - Clock, goals and points, wides, frees, 65s/45s, penalties, cards, players, match log,
-  photo with the score added, and sharing to X and WhatsApp.
+  photo with the score added, and sharing to X and WhatsApp. All the share texts (the result, the scorers, the match
+  log) give the minute now, redrawn as each minute starts.
 - Photo with the score: a top banner with the match name, and a bottom banner with the crest,
   both teams and scores on one line, and the half and minute on the right (`PSTYLE='line'`,
-  the owner's choice). The crest is `CREST_DARK`, cut from the munster.gaa.ie logo.
+  the owner's choice). The crest is `CREST_DARK`, cut from the munster.gaa.ie logo. The photo belongs to the match it
+  was added in: switching match, New match, Close or a Keep score link takes it away (it used to be redrawn with the
+  other match's teams and score). A file that can't be opened says so in the pop-up message at the bottom.
 - Tapping a team's score lists its goals and points so one can be removed (disallowed scores).
 - The half-by-half lines show the names without the county in brackets, cut short if still too long (never the
   score), so long club names don't make the page wider than the phone.
@@ -250,7 +270,8 @@ file or page on the site opened in the browser is left to the network.
 - Go live (only for a match opened with Keep score): staff sign in once per phone. The
   app warns if the match isn't on today, keeps the screen on, and sends the score on
   every change and every minute while a half is in play. Sign out is hidden while any match on
-  the phone is live, since signing out stops them all.
+  the phone is live, since signing out stops them all, and while a take-down or a full-time score is still waiting
+  for signal (it could never be sent after signing out).
 
 ## Live scores (Firebase)
 
@@ -269,7 +290,8 @@ file or page on the site opened in the browser is left to the network.
 - The Fixtures app shows LIVE for phases 1 to 4. It drops a record after 60 minutes with
   no update in play, 40 at half-time, or 3 hours after full time. It ignores records sent
   more than 30 minutes before throw-in (practice runs). A full-time record counts as the
-  result until munster.gaa.ie posts one.
+  result until munster.gaa.ie posts one. If the scorer swapped the sides, the score is turned round by the team names:
+  for a game whose teams the app worked out itself (a final), by the names as worked out.
 - The Fixtures app never downloads the whole of `/live` (finished games stay there all season,
   and Firebase's free plan allows 10 GB of downloads a month). `liveIds()` picks the records
   to fetch one by one: every 20 seconds, games from 30 minutes before throw-in to 5 hours

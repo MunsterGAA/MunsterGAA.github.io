@@ -360,7 +360,8 @@ const ICON={
 let data=store.get('data',null); // the last copy: {at, links, fixtures, results}
 let G=[],SCHOOLS=[],SEASONS=[];
 let tab=store.get('tab','fixtures'),code=store.get('code','all'),age=store.get('age','all'),grade=store.get('grade','all');
-let school=store.get('school',''),season=store.get('season',''),shown=50;
+let school=store.get('school',''),season='',shown=50;
+{const k=store.get('season2',null);if(k&&typeof k.s==='string'&&k.in===seasonOf(today()))season=k.s} // the season chosen on Results, kept for this season only
 
 /* ---------- reading the copy ---------- */
 // one side of a game: a school, or a later-round place such as "Winner of Semi-Final"
@@ -378,7 +379,7 @@ function build(){
  const str=x=>typeof x==='string'?x:'',okSc=x=>Array.isArray(x)&&x.length===2&&x.every(n=>Number.isInteger(n)&&n>=0&&n<1000); // only whole scores
  for(const [list,res] of [[data.results,true],[data.fixtures,false]])for(const g of Array.isArray(list)?list:[]){
   // a game the job couldn't have written (no date, competition or teams) is left out, so the app still opens
-  if(!g||!/^\d{4}-\d\d-\d\d$/.test(g.d)||!str(g.c)||!str(g.h)||!str(g.a))continue;
+  if(!g||typeof g.d!=='string'||!/^\d{4}-\d\d-\d\d$/.test(g.d)||!str(g.c)||!str(g.h)||!str(g.a))continue;
   let id=[g.d,g.c,g.h,g.a].join('|');
   if(seen.has(id)){ // a game listed twice is shown once, but two semi-finals can both read "Winner of Quarter Final v Winner of Quarter Final"
    if(!/^winner of/i.test(g.h)||!/^winner of/i.test(g.a))continue;
@@ -583,7 +584,7 @@ async function loadNews(force){
   const pics={};for(const v of Object.values(news))for(const n of v?.items||[])if(n.fm&&n.img)pics[n.fm]={s:n.img,b:n.big||n.img};
   const build=()=>j.map(p=>({id:Number.isInteger(p.id)?p.id:0,fm:Number.isInteger(p.featured_media)?p.featured_media:0,mod:typeof p.modified==='string'?p.modified.slice(0,19):'',
    link:onSite(p.link,'https://munstergaapps.ie/'),title:plain(String(p.title?.rendered??'')),sum:plain(String(p.excerpt?.rendered??'')),
-   date:/^\d{4}-\d\d-\d\d/.test(p.date)?p.date.slice(0,10):'',
+   date:typeof p.date==='string'&&/^\d{4}-\d\d-\d\d/.test(p.date)?p.date.slice(0,10):'',
    img:onSite(pics[p.featured_media]?.s,'https://munstergaapps.ie/wp-content/'),big:onSite(pics[p.featured_media]?.b,'https://munstergaapps.ie/wp-content/')})).filter(n=>n.link&&n.title);
   let items=build();
   if(!items.length)throw new Error('empty'); // keep the saved copy, if any, and try again shortly
@@ -674,7 +675,7 @@ function drawStory(){
  W.innerHTML=`${n.img?`<img class="rimg" src="${esc(n.big||n.img)}" alt="">`:''}<div class="rmeta">${esc(newsMeta(n))}</div><h2 id="rtitle">${esc(n.title)}</h2><div class="rtext" id="rtext"></div>`;
  const T=$('rtext');
  if(h!=null)T.append(cleanStory(h));
- else T.innerHTML=`${n.sum?`<p>${esc(n.sum)}</p>`:''}<p class="rnote">${story.err?'No signal. The full story shows here once the app can reach munstergaapps.ie.':'Loading the full story…'}</p>`;
+ else T.innerHTML=`${n.sum?`<p>${esc(n.sum)}</p>`:''}<p class="rnote">${story.err?(navigator.onLine===false?'No signal. ':'munstergaapps.ie can\'t be reached just now. ')+'The full story shows here once it can.':'Loading the full story…'}</p>`;
  const a=document.createElement('a');a.className='nmore';a.href=n.link;a.target='_blank';a.rel='noopener';a.textContent='Read on munstergaapps.ie';W.append(a);
 }
 function closeStory(fromBack){
@@ -701,7 +702,7 @@ function drawNews(el){
  newsShown=items;
  const row=(n,i)=>`<a class="nw${i?'':' lead'}" href="${esc(n.link)}" data-news="${i}" target="_blank" rel="noopener"><div class="ph">${n.img?`<img src="${esc(i?n.img:n.big||n.img)}" alt="" loading="${i<4?'eager':'lazy'}">`:''}</div><div class="tx"><div class="nm">${esc(newsMeta(n))}</div><h3>${esc(n.title)}</h3>${!i&&n.sum?`<p>${esc(n.sum)}</p>`:''}</div></a>`;
  const at=new Date(N.at),saved=ymd(at)===ymd(new Date())?at.toLocaleTimeString('en-IE',{hour:'2-digit',minute:'2-digit'}):fmtShort(ymd(at));
- setHTML(el,`<div class="news">${newsErr[k]?`<div class="nnote">No signal. Showing the news saved ${esc(saved)}.</div>`:''}${items.map(row).join('')}<a class="nmore" href="https://munstergaapps.ie/news/" target="_blank" rel="noopener">More news on munstergaapps.ie</a></div>`);
+ setHTML(el,`<div class="news">${newsErr[k]?`<div class="nnote">${navigator.onLine===false?'No signal.':'The news can\'t be reached just now.'} Showing the news saved ${esc(saved)}.</div>`:''}${items.map(row).join('')}<a class="nmore" href="https://munstergaapps.ie/news/" target="_blank" rel="noopener">More news on munstergaapps.ie</a></div>`);
 }
 
 /* ---------- my school ---------- */
@@ -733,7 +734,7 @@ document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-tab]
 $('codes').onclick=e=>{const b=e.target.closest('[data-code]');if(!b)return;code=b.dataset.code;store.set('code',code);shown=50;draw()};
 $('ages').onclick=e=>{const b=e.target.closest('[data-age]');if(!b)return;age=b.dataset.age;store.set('age',age);shown=50;draw()};
 $('grades').onclick=e=>{const b=e.target.closest('[data-grade]');if(!b)return;grade=b.dataset.grade;store.set('grade',grade);shown=50;draw()};
-$('seasons').onclick=e=>{const b=e.target.closest('[data-season]');if(!b)return;season=b.dataset.season;store.set('season',season);shown=50;draw()};
+$('seasons').onclick=e=>{const b=e.target.closest('[data-season]');if(!b)return;season=b.dataset.season;store.set('season2',{s:season,in:seasonOf(today())});shown=50;draw()};
 $('list').addEventListener('click',e=>{if(e.target.id==='more'){shown+=50;drawList()}});
 $('refresh').onclick=()=>update();
 
