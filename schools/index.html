@@ -205,6 +205,7 @@ footer{font-size:12px;color:var(--dim);text-align:center;line-height:1.6;padding
 .tip p{flex:1;min-width:0;margin:0;font:600 14px/1.25 Barlow,sans-serif;color:var(--blue);text-align:left}
 .tip p svg.i{width:16px;height:16px;vertical-align:-3px;margin:0 1px}
 .tip p b{letter-spacing:.08em;white-space:nowrap}
+.tip .nb{white-space:nowrap}
 .tip button{flex:none;min-height:36px}
 #tipadd{background:var(--lamp);color:var(--blue);font:600 15px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em;text-transform:uppercase;border-radius:999px;padding:0 14px}
 #tipx{background:transparent;color:var(--blue);padding:0 8px}
@@ -776,18 +777,20 @@ let installEvt=null; // an Android phone's own "add" box, kept for the Add butto
 const isAdded=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const inApp=/FBAN|FBAV|FB_IAB|Instagram|Twitter|TikTok|Snapchat|LinkedInApp|Line\//i.test(navigator.userAgent);
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
-// iPhones since iOS 26 (autumn 2025) keep Share under Safari's ••• button: Safari 26 and later say "Version/26" (the
-// iOS number in the same line stays at 18). Any other iPhone browser gets both ways in one line.
-const dots=/iPhone|iPod/.test(navigator.userAgent)&&+(/Version\/(\d+)/.exec(navigator.userAgent)||[])[1]>=26;
+// Where Share is depends on the iPhone's Safari, which says "Version/26" and so on (the iOS number in the same line
+// stays at 18). 26 (autumn 2025) keeps it under a ••• button. 27 (autumn 2026) has no •••: it is under the three lines
+// beside the web address. Any other iPhone or iPad browser gets both older ways in one line.
+const saf=/iPhone|iPod/.test(navigator.userAgent)&&+(/Version\/(\d+)/.exec(navigator.userAgent)||[])[1]||0;
 let tipShut=false; // closed on this visit, even if the phone couldn't save that
 const tipOff=()=>tipShut||!!store.get('tip',0),tipDone=()=>{tipShut=true;store.set('tip',1);showTip()};
 function showTip(){
  const el=$('tip'),on=!tipOff()&&!isAdded()&&!inApp&&matchMedia('(pointer:coarse)').matches;
  el.hidden=!on;document.body.classList.toggle('tipon',on);if(!on)return;
  $('tipadd').hidden=!installEvt;
- const share='Share <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg>',h=installEvt?'Add Munster GAA Schools to your home screen':
-  dots?'Add this app to your home screen: tap <b>•••</b> then '+share+' then “Add to Home Screen”':
-  isIOS?'Add this app to your home screen: tap '+share+' (or <b>•••</b> first), then “Add to Home Screen”':
+ const share='<span class="nb">Share <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg></span>',scroll='then scroll down to “Add to Home Screen”',h=installEvt?'Add Munster GAA Schools to your home screen':
+  saf>=27?'Add this app: <span class="nb">tap <svg class="i" viewBox="0 0 24 24" role="img" aria-label="the Page Menu button"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span> by the web address, then '+share+', '+scroll:
+  saf===26?'Add this app: tap <b>•••</b> then '+share+', '+scroll:
+  isIOS?'Add this app: tap '+share+' (or <b>•••</b> first), '+scroll:
   'Add this app to your home screen from your browser’s menu';
  if(el._h!==h){el._h=h;$('tiptxt').innerHTML=h}
  document.documentElement.style.setProperty('--tiph',el.offsetHeight+'px'); // the page and its messages keep clear of it

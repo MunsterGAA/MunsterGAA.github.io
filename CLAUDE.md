@@ -33,8 +33,8 @@ the saved Score Tracker at once, and that moves itself to /index.html: the 4 sec
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v33 → v34 …), `fixtures/sw.js` (fx-v71 → fx-v72 …) and/or
-   `schools/sw.js` (sc-v22 → sc-v23 …) for whichever app changed, so phones pick up the new files.
+1. Change `VERSION` in `sw.js` (v33 → v34 …), `fixtures/sw.js` (fx-v72 → fx-v73 …) and/or
+   `schools/sw.js` (sc-v23 → sc-v24 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
 2. Commit on the working branch, fast-forward `main` to it, push `main`.
@@ -121,9 +121,11 @@ Tracker doesn't do this (it must never refresh itself during a match): close it 
 - Home screen tip (live 30 Dec 2026): a white strip at the foot of the screen says how to add the app, until its X
   is tapped or the app is added (`mgf.tip`). Android phones that offer their own "add" box get an ADD button
   (`beforeinstallprompt`); iPhones are told how (Apple allows no button); other browsers, "from your browser's
-  menu". Since iOS 26 (autumn 2025) Safari keeps Share under its ••• button: an iPhone whose Safari says
-  "Version/26" or later reads "tap ••• then Share, then Add to Home Screen" (`dots`; the iOS number in the same
-  line stays at 18), any other iPhone or iPad browser "tap Share (or ••• first)". Not shown in the added app, on a
+  menu". Where Share is depends on the iPhone's Safari (`saf`, from "Version/27" and so on; the iOS number in the same line
+  stays at 18): iOS 26 (autumn 2025) keeps it under a ••• button; iOS 27 (autumn 2026) has no ••• and keeps it under the
+  three lines beside the web address (seen on a real iPhone, 31 Dec 2026: until then the tip told it to tap •••). Any
+  other iPhone or iPad browser reads "tap Share (or ••• first)". All say to scroll down to "Add to Home Screen". Check
+  the steps again when a new iPhone version comes out each September. Not shown in the added app, on a
   computer, or inside Facebook's, Instagram's or X's own browser, which can't add it. A message (toast) shows above
   it, and the foot of the page keeps clear of it (`--tiph`, its height as measured). The Schools app has the same tip
   with the same code (`mgs.tip`): keep the two in step. The Score Tracker has none: it is for staff, behind the five
