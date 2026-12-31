@@ -122,6 +122,14 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 
 .day{margin:2px 0 -4px}
 .fx{background:var(--panel);border-radius:14px;padding:11px 14px;display:flex;flex-direction:column;gap:6px;box-shadow:inset 0 0 0 1px #ffffff10}
+/* the space for an advert in the list of games (adCard): a game's shape, half its height, with a dashed gold edge so it doesn't read as a match */
+.ad{display:flex;align-items:center;gap:14px;min-height:84px;padding:12px 14px;border-radius:14px;background:var(--board);border:1.5px dashed #f7c83c99;color:var(--ink);text-decoration:none}
+.ad img{flex:none;height:60px;width:auto}
+.ad div{min-width:0;display:flex;flex-direction:column;gap:3px}
+.ad small{font:600 10px/1 Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.ad b{font:800 23px/1.05 "Barlow Condensed",sans-serif;letter-spacing:.03em}
+.ad span{font-size:13.5px;line-height:1.25;color:var(--muted);overflow-wrap:anywhere}.ad span i{font-style:normal;color:var(--lamp);font-weight:600;white-space:nowrap}
+.ad:active{background:var(--panel)}
 .fx.mine{box-shadow:inset 4px 0 0 var(--lamp),inset 0 0 0 1px #f7c83c55}
 .meta{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--dim)}
 .meta .comp{font-weight:600;color:var(--muted);display:flex;align-items:center;gap:8px}
@@ -809,6 +817,11 @@ function listRows(){
  if(tab==='fixtures')return rows.filter(f=>!f.score&&!pending(f)&&(f.date>=t||f.weekend&&addDays(f.date,0)>=t)).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)));
  return rows.filter(f=>f.score||pending(f)).sort((a,b)=>sortKey(b).localeCompare(sortKey(a)));
 }
+// One space for an advert, in the list of games after the first day's (the owner, 31 Dec 2026). Until one is sold it
+// reads "Advertise here": tapping it starts an email to Munster GAA. crest-gold.png is cut from the full-size logo in
+// munster.gaa.ie's header (the app's other crest files are small and soft: the owner wanted this one sharp).
+const AD_MAIL='info.munster@gaa.ie';
+const adCard=()=>`<a class="ad" href="mailto:${AD_MAIL}?subject=${encodeURIComponent('Advertising in the Munster GAA Fixtures app')}" aria-label="Advertise here. Contact ${AD_MAIL}"><img src="crest-gold.png" width="159" height="240" alt="" decoding="async" onerror="this.remove()"><div><small>Advertisement</small><b>ADVERTISE HERE</b><span>Contact <i>${AD_MAIL}</i></span></div></a>`;
 function drawList(){
  const el=$('list'),t=today();
  if(tab==='tables')return drawTables();
@@ -823,8 +836,9 @@ function drawList(){
   }else if(weekOn())msg='No results in the last 7 days.';
   else msg=esc(msg);
   setHTML(el,`<div class="empty">${msg}</div>`);return}
- let html='',last='';
- for(const f of rows){const h=dayHead(f);if(h!==last){html+=`<h3 class="day">${esc(h)}</h3>`;last=h}html+=card(f)}
+ let html='',last='',days=0,ad=false;
+ for(const f of rows){const h=dayHead(f);if(h!==last){if(++days===2){html+=adCard();ad=true}html+=`<h3 class="day">${esc(h)}</h3>`;last=h}html+=card(f)}
+ if(!ad)html+=adCard(); // one day's games only: after them
  setHTML(el,html);
 }
 function drawTables(){

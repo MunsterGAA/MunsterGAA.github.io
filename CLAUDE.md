@@ -33,7 +33,7 @@ the saved Score Tracker at once, and that moves itself to /index.html: the 4 sec
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v33 → v34 …), `fixtures/sw.js` (fx-v72 → fx-v73 …) and/or
+1. Change `VERSION` in `sw.js` (v33 → v34 …), `fixtures/sw.js` (fx-v73 → fx-v74 …) and/or
    `schools/sw.js` (sc-v23 → sc-v24 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
@@ -116,6 +116,17 @@ Tracker doesn't do this (it must never refresh itself during a match): close it 
   the munster.gaa.ie link. With Live showing there are five tabs: a small phone set to bigger text gets smaller tab
   words (`fitActs()`).
 - `MANUAL`: results typed in by hand, for games munster.gaa.ie never posts a result for.
+- Advert card (live 31 Dec 2026, the owner's wish; the Fixtures app only): one space for an advert in the list of
+  games, after the first day's games (after the last game when there is only one day's), on Fixtures, Results and
+  Next 7 days; not on Live, Tables or News, nor when there are no games to list. Until an advert is sold it shows the
+  crest, a small "Advertisement" label, "ADVERTISE HERE" in capitals and "Contact info.munster@gaa.ie" (`adCard()`,
+  `AD_MAIL`, `.ad`: all the owner's choices), and tapping it starts an email to that address. A sold advert would be
+  the sponsor's image and link in the same card, keeping the "Advertisement" label: no ad network (it would need a
+  cookie banner and put another company's code where the staff login is kept). GitHub Pages allows some promotion but
+  not a site that is mainly commercial: read its rules again before adding more than this. Its crest is
+  `fixtures/crest-gold.png`, cut from the full-size logo in munster.gaa.ie's header (`munster-word-markv2.png`), for
+  dark backgrounds, and kept for no signal (in `fixtures/sw.js`). The older `crest.png` (the white header, the News
+  stand-in) is a small, soft copy: the owner found it "muddled" on this card.
 - An event with no teams (a final not yet made, Scór) shows its name once: when its title, less a leading year, is
   the competition's name, the small line above is left out (`once` in `card()`; the owner, 30 Dec 2026).
 - Home screen tip (live 30 Dec 2026): a white strip at the foot of the screen says how to add the app, until its X
@@ -382,6 +393,8 @@ Tracker doesn't do this (it must never refresh itself during a match): close it 
 ## Waiting on the owner
 
 - Championship broadcasters.
+- The official crest as a large file, the version for a white background, to sharpen the crest in the two apps'
+  white headers (asked 31 Dec 2026).
 - Sponsors' logos for the McGrath Cup and the Munster senior hurling and football championships, if they get sponsors.
 - Confirming the head-to-head tie-break rule.
 - Fixtures tab without the Next match box (it repeats the first game in the list), its countdown ("In 3 days",

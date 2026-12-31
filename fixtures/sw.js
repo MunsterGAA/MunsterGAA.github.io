@@ -1,8 +1,8 @@
 // Keeps the Fixtures app working with no signal. Change VERSION whenever you upload new files.
 // Its stores are named "fx-…" so they never clash with the Score Tracker's.
-const VERSION = 'fx-v72';
+const VERSION = 'fx-v73';
 const FILES = [
-  './', 'manifest.webmanifest', 'crest.png',
+  './', 'manifest.webmanifest', 'crest.png', 'crest-gold.png',
   'tv/streamsport.png', 'tv/gaaplus.png', 'tv/tg4.png', 'tv/rte.png', 'tv/sporttg4-youtube.png',
   'sponsors/coop.png', 'sponsors/aib-club.png', 'sponsors/fulfil-u20-hurling.png', 'sponsors/dalata-u20-football.png',
   'sponsors/electric-ireland-minor-hurling.png', 'sponsors/electric-ireland-minor-football.png',
