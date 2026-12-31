@@ -1,6 +1,6 @@
 // Keeps the Fixtures app working with no signal. Change VERSION whenever you upload new files.
 // Its stores are named "fx-…" so they never clash with the Score Tracker's.
-const VERSION = 'fx-v73';
+const VERSION = 'fx-v74';
 const FILES = [
   './', 'manifest.webmanifest', 'crest.png', 'crest-gold.png',
   'tv/streamsport.png', 'tv/gaaplus.png', 'tv/tg4.png', 'tv/rte.png', 'tv/sporttg4-youtube.png',
@@ -13,8 +13,10 @@ const FILES = [
 self.addEventListener('install', e => {
   // The app's page is asked for afresh (not the copy a phone's browser keeps for 10 minutes, GitHub's setting), so the
   // one stored here is the newest. A page that drops partway isn't stored: the install is tried again next visit.
+  // The other files are checked with GitHub too (no-cache): a logo replaced under the same name was stored as the old one
+  // by a phone that had fetched it in the last 10 minutes.
   e.waitUntil(caches.open(VERSION).then(c => Promise.all([
-    c.addAll(FILES.slice(1)),
+    c.addAll(FILES.slice(1).map(f => new Request(f, { cache: 'no-cache' }))),
     fetch('./', { cache: 'reload' }).then(r => { if (!r.ok) throw new Error('page ' + r.status); return c.put('./', r); })
   ])).then(() => self.skipWaiting()));
 });

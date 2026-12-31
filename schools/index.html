@@ -803,17 +803,25 @@ $('tipadd').onclick=async()=>{const e=installEvt;if(!e)return;installEvt=null;tr
 setTimeout(showTip,2500); // once the games are on screen
 try{build()}catch(e){data=null;build()} // a saved copy that can't be read is dropped, so the app still opens
 draw();drawStatus(data?'ok':'busy');update().then(()=>loadNews()); // then the news, ready for when News is tapped
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!update.at||Date.now()-update.at>5*60e3){update.at=Date.now();update()}loadNews()}});
+// A new day: the page is drawn again, so "Tomorrow" becomes "Today" and yesterday's games leave Fixtures. Looked at when
+// the app comes back to the screen and once a minute while it is there. Until 31 Dec 2026 the page was only drawn again
+// when new games had been read: back from the background with no signal (or inside 5 minutes), it kept yesterday's screen.
+const newDay=()=>{const t=today();if(t!==newDay.t){newDay.t=t;draw()}};newDay.t=today();
+setInterval(()=>{if(!document.hidden)newDay()},60e3);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){newDay();if(!update.at||Date.now()-update.at>5*60e3){update.at=Date.now();update()}loadNews()}});
 update.at=Date.now();
 // The saved-copy helper (sw.js). A new version used to show late: GitHub lets a phone keep the page for 10 minutes, and
 // an app left open in the background never asked again. Now the helper is checked each time the app opens or comes
 // back to the screen, and when a new one has taken over, the page opens itself again, once: at once if the app has
-// only just come to the screen (or is out of sight), else when it is next put away, so nobody is interrupted.
+// only just come to the screen and is at the top of the page (or is out of sight), else when it is next put away, and
+// never while a story or the list of schools is open, so nobody is interrupted.
 if('serviceWorker' in navigator&&location.protocol==='https:'){
- const sw=navigator.serviceWorker;let had=!!sw.controller,shown=Date.now(),due=false,asked=Date.now();
- const again=()=>{try{if(Date.now()-(+sessionStorage.getItem('swr')||0)<6e4)return;sessionStorage.setItem('swr',Date.now())}catch(e){}location.reload()}; // (never round and round)
+ const sw=navigator.serviceWorker;let had=!!sw.controller&&/\/schools\/sw\.js$/.test(sw.controller.scriptURL), // (the Score Tracker's helper covers the whole site: on a phone that has it, this is still a first visit)
+  shown=Date.now(),due=false,asked=Date.now();
+ const again=()=>{if(story||$('dlg').open){due=true;return} // a story or the list of schools is open: wait until the app is put away with neither open
+  try{if(Date.now()-(+sessionStorage.getItem('swr')||0)<6e4)return;sessionStorage.setItem('swr',Date.now())}catch(e){}location.reload()}; // (never round and round)
  sw.addEventListener('controllerchange',()=>{if(!had){had=true;return} // the first visit: there was no older version
-  if(document.hidden||Date.now()-shown<8e3)again();else due=true});
+  if(document.hidden||Date.now()-shown<8e3&&scrollY<50)again();else due=true});
  sw.register('sw.js').then(reg=>document.addEventListener('visibilitychange',()=>{
   if(document.hidden){if(due)again();return}
   shown=Date.now();if(shown-asked>6e4){asked=shown;reg.update().catch(()=>{})}})).catch(()=>{}); // back on screen: is there a new version?

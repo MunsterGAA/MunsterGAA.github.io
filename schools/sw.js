@@ -1,6 +1,6 @@
 // Keeps the Schools app working with no signal. Change VERSION whenever you upload new files.
 // Its stores are named "sc-…" so they never clash with the other apps'.
-const VERSION = 'sc-v23';
+const VERSION = 'sc-v24';
 const FILES = [
   './', 'manifest.webmanifest', 'data.json', '../fixtures/crest.png',
   '../fonts/barlow-400.woff2', '../fonts/barlow-600.woff2',
@@ -10,8 +10,9 @@ const FILES = [
 self.addEventListener('install', e => {
   // The app's page is asked for afresh (not the copy a phone's browser keeps for 10 minutes, GitHub's setting), so the
   // one stored here is the newest. A page that drops partway isn't stored: the install is tried again next visit.
+  // The other files are checked with GitHub too (no-cache), so none is stored as the copy the browser had from before.
   e.waitUntil(caches.open(VERSION).then(c => Promise.all([
-    c.addAll(FILES.slice(1)),
+    c.addAll(FILES.slice(1).map(f => new Request(f, { cache: 'no-cache' }))),
     fetch('./', { cache: 'reload' }).then(r => { if (!r.ok) throw new Error('page ' + r.status); return c.put('./', r); })
   ])).then(() => self.skipWaiting()));
 });

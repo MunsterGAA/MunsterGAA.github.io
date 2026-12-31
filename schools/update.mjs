@@ -104,8 +104,8 @@ function siteChanged(e) {
 }
 const why = e => e.cause ? `${e.message} (${e.cause.code || e.cause.message})` : e.message;
 const DEADLINE = Date.now() + 7 * 60e3; // GitHub stops the job at 10 minutes: give up in good time if the site is crawling
-async function page(feed, n) {
-  const url = `${SITE}/fixtures-results/?ajax=1&feed_type=${feed}&page=${n}&size=50`;
+async function page(feed, n, size = 50) {
+  const url = `${SITE}/fixtures-results/?ajax=1&feed_type=${feed}&page=${n}&size=${size}`;
   for (let i = 0; ; i++) {
     try {
       const r = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'MunsterGAA-Schools-app (+https://munstergaa.github.io/schools/)' }, signal: AbortSignal.timeout(60e3) });
@@ -121,11 +121,54 @@ async function page(feed, n) {
     }
   }
 }
+// The days on a page in the order listed, each with how many games (rows) it has there
+const daysOn = html => {
+  const out = [];
+  for (const m of html.matchAll(/fix_res_date[^>]*>([^<]*)<|<div class="[^"]*\bcomp_details\b/g)) {
+    if (m[1] !== undefined) out.push({ d: isoDate(m[1]), n: 0 }); else { if (!out.length) out.push({ d: null, n: 0 }); out.at(-1).n++; }
+  }
+  return out;
+};
+// One day's games can lie across the end of a page, and munstergaapps.ie lists the games of a day in no fixed order:
+// differently on one page and the next. So one game could come on both pages and another on neither, and a game that
+// was on the site was missing from the app (31 Dec 2026: a result was on neither page 16 nor 17 for a time; 217 of
+// the 248 fixtures were at 12:30, so every page of them ends among such games). Each day that lies across a page
+// end is therefore read again whole, in one request: a page of another size (the site gives up to 100 games a page)
+// that begins before the day and ends after it. The reply itself shows whether it did: if not (the list moved
+// meanwhile), the next size is tried, 3 at most; then the day stays as the pages gave it. If the site ever stops
+// giving pages of other sizes (fewer games than asked for, with more to come), no more are asked for on that run.
+let oneSize = false;
+async function wholeDays(feed, games, pages) {
+  if (oneSize) return;
+  let at = 0; const start = pages.map(p => { const s = at; at += p.reduce((n, x) => n + x.n, 0); return s; }); // each page's first place in the list
+  const done = new Set();
+  for (let i = 0; i + 1 < pages.length; i++) {
+    const D = pages[i].at(-1)?.d;
+    if (!D || done.has(D) || pages[i + 1][0]?.d !== D) continue;
+    done.add(D);
+    if (games.cut && D <= games.cut) continue; // a daytime read takes that day and older from the last copy
+    let j = i + 1; while (pages[j].length === 1 && pages[j + 1]?.[0]?.d === D) j++; // (a day longer than a page)
+    const a = start[i + 1] - pages[i].at(-1).n, b = start[j] + pages[j][0].n - 1; // the day's first and last places
+    let tries = 0, got = false;
+    for (let s = 100; s > b - a + 1 && tries < 3 && !got; s--) {
+      const q = Math.floor(a / s);
+      if (!(q * s < a || a === 0) || !((q + 1) * s - 1 > b)) continue; // this size has a page end inside the day
+      tries++;
+      const w = await page(feed, q, s), wd = daysOn(w.html || ''), k = wd.findIndex(x => x.d === D);
+      if (w.hasMore && wd.reduce((n, x) => n + x.n, 0) < s) { oneSize = true; console.warn(`munstergaapps.ie gave fewer games than the ${s} asked for: days that lie across two pages are kept as the pages gave them.`); return; }
+      if (k < 0 || !(k > 0 || q === 0) || !(k < wd.length - 1 || !w.hasMore)) continue; // not the whole day after all
+      const fresh = parse(w.html || '', feed === 'results').filter(g => g.d === D), had = games.filter(g => g.d === D);
+      if (fresh.length < new Set(had.map(key)).size - 1) continue; // far fewer games than the pages had: not trusted
+      const rest = games.filter(g => g.d !== D); games.length = 0; games.push(...rest, ...fresh); got = true;
+    }
+    if (!got) console.warn(`${feed}: the games on ${D} lie across two pages and couldn't be read in one piece. Kept as the pages gave them.`);
+  }
+}
 async function read(feed, stopBefore) {
-  const games = [];
+  const games = [], pages = [];
   for (let n = 0; n < 60; n++) {
     const j = await page(feed, n), gs = parse(j.html || '', feed === 'results');
-    games.push(...gs);
+    games.push(...gs); pages.push(daysOn(j.html || ''));
     const dates = [...(j.html || '').matchAll(/fix_res_date[^>]*>([^<]*)</g)].map(x => isoDate(x[1])).filter(Boolean).sort();
     // dates but no games: the site's layout has changed, so stop rather than save a copy with games missing
     if (dates.length && !/class="[^"]*\bhome_team/.test(j.html)) throw new Changed(`${feed} page ${n}: no games found. munstergaapps.ie may have changed. Last copy kept.`);
@@ -138,6 +181,7 @@ async function read(feed, stopBefore) {
     if (!j.hasMore || !dates.length) break;
     if (stopBefore && dates[0] < stopBefore) { games.cut = dates[0]; break; } // where a daytime read stopped: that day may go on to the next page
   }
+  await wholeDays(feed, games, pages);
   return games;
 }
 

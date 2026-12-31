@@ -1,6 +1,6 @@
 // Keeps the app working with no signal: everything is stored on the phone
 // after the first visit. Change VERSION whenever you upload new files.
-const VERSION = 'v33';
+const VERSION = 'v34';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'fonts/barlow-400.woff2', 'fonts/barlow-600.woff2',
@@ -9,7 +9,9 @@ const FILES = [
   'icons/apple-touch-icon.png', 'icons/favicon-32.png'
 ];
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // Each file is checked with GitHub (no-cache), not taken from the copy a phone's browser keeps for 10 minutes: a new
+  // version that arrived within 10 minutes of the app being opened stored the old page under its own name.
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION && !k.startsWith('fx-') && !k.startsWith('sc-')).map(k => caches.delete(k)))).then(() => self.clients.claim()));

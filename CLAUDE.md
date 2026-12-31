@@ -33,8 +33,8 @@ the saved Score Tracker at once, and that moves itself to /index.html: the 4 sec
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v33 → v34 …), `fixtures/sw.js` (fx-v73 → fx-v74 …) and/or
-   `schools/sw.js` (sc-v23 → sc-v24 …) for whichever app changed, so phones pick up the new files.
+1. Change `VERSION` in `sw.js` (v34 → v35 …), `fixtures/sw.js` (fx-v74 → fx-v75 …) and/or
+   `schools/sw.js` (sc-v24 → sc-v25 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
 2. Commit on the working branch, fast-forward `main` to it, push `main`.
@@ -50,9 +50,16 @@ never asked again, so a new version showed up to 10 minutes late, or only after 
 changed `VERSION` is what carries it: the page checks `sw.js` each time it opens or comes back to the screen (at most
 once a minute); the new `sw.js` fetches the page afresh as it installs (`cache: 'reload'`) and never hands over a page
 older than the one it has stored (by GitHub's `Last-Modified`); and when it takes over, the page opens itself again,
-once (`controllerchange`): at once if the app has only just come to the screen or is out of sight, else when it is
-next put away, so nobody is interrupted. So always change `VERSION`, or phones won't see the change. The Score
-Tracker doesn't do this (it must never refresh itself during a match): close it fully and open it again.
+once (`controllerchange`): at once if the app has only just come to the screen and is at the top of the page, or is out
+of sight, else when it is next put away; and never while a news story (or the Schools app's list of schools) is open
+(since 31 Dec 2026: a story opened in those first seconds was closed again). So nobody is interrupted. So always change
+`VERSION`, or phones won't see the change. The Score Tracker doesn't do this (it must never refresh itself during a
+match): close it fully and open it again. A first visit to the Fixtures or Schools app on a phone that has the Score
+Tracker is still a first visit (the Score Tracker's `sw.js` looks after the whole site until theirs takes over, so the
+page checks whose `sw.js` it has, by its address): it used to load twice.
+As it installs, each app's `sw.js` checks its other files with GitHub too (`cache: 'no-cache'`, all three apps since
+31 Dec 2026), not the copy a phone's browser keeps for 10 minutes: a logo replaced under the same file name was stored
+as the old one, and the Score Tracker could store the old page under the new version.
 
 ## Fixtures app (`fixtures/index.html`)
 
@@ -128,7 +135,13 @@ Tracker doesn't do this (it must never refresh itself during a match): close it 
   dark backgrounds, and kept for no signal (in `fixtures/sw.js`). The older `crest.png` (the white header, the News
   stand-in) is a small, soft copy: the owner found it "muddled" on this card.
 - An event with no teams (a final not yet made, Scór) shows its name once: when its title, less a leading year, is
-  the competition's name, the small line above is left out (`once` in `card()`; the owner, 30 Dec 2026).
+  the competition's name, the small line above is left out (`once` in `card()`; the owner, 30 Dec 2026), and Share
+  says the name once too (`shareText()`).
+- The page is drawn again every half minute while it is on screen, and each time it comes back to the screen
+  (31 Dec 2026). Until then that needed new data or a live game: back from the background with no signal, the app
+  kept yesterday's screen ("Tomorrow" on the day of the game, played games still under Fixtures), and a live score
+  gone quiet stayed LIVE past its 60 minutes on a phone left on screen. `setHTML()` touches nothing unless its words
+  have changed, so the reader's place is kept.
 - Home screen tip (live 30 Dec 2026): a white strip at the foot of the screen says how to add the app, until its X
   is tapped or the app is added (`mgf.tip`). Android phones that offer their own "add" box get an ADD button
   (`beforeinstallprompt`); iPhones are told how (Apple allows no button); other browsers, "from your browser's
@@ -163,7 +176,8 @@ Tracker doesn't do this (it must never refresh itself during a match): close it 
   the winner of the game between them goes ahead; otherwise score difference, then
   total scored. The owner has not yet confirmed this is Munster's rule: check with them
   before the group stages end (reminders are set for January and May 2027). The page says the rule once, under the
-  last table (`.note.tie`), not under each (the owner, 30 Dec 2026).
+  last table (`.note.tie`), not under each (the owner, 30 Dec 2026): with one competition chosen, that is above its
+  Knockout games (`TIE`).
 - Dates and times are Irish time (`dublinYmd`, `dublinMs`), so fans abroad see the
   right day.
 - Staff mode: tapping the crest five times shows the Keep score buttons and the Score
@@ -228,6 +242,16 @@ Tracker doesn't do this (it must never refresh itself during a match): close it 
   Two later-round games that both read "Winner of Quarter Final v Winner of Quarter Final" on one
   day are kept apart (numbered), in the job and in the app.
 - A page with dates but no games stops the job (the site's layout has changed), keeping the last copy.
+- One day's games can lie across the end of a page, and munstergaapps.ie lists a day's games in no fixed order,
+  differently on one page and the next: one game came on both pages and another on neither, so a game on the site was
+  missing from the app (seen 31 Dec 2026: a result on neither page 16 nor 17 for a time; 217 of the 248 fixtures were
+  at 12:30, so every page ended among such games). So each day that lies across a page end is read again whole, in one
+  request (`wholeDays()`): a page of another size (the site gives up to 100 games a page; asking for more still gives
+  100) that begins before the day and ends after it. The reply itself shows whether it did; if not (the list moved
+  meanwhile) the next size is tried, 3 at most, then the day stays as the pages gave it. About 5 more requests for the
+  fixtures, and one for each page of results read. If the site ever stops giving pages of other sizes, no more are asked
+  for on that run. Keeping a day's games from the last copy instead was turned down: later-round games taken off
+  the site would have stayed in the app. To test the job, run a copy with `SITE` pointed at a stand-in on this machine.
 - A school season runs September to August (`seasonOf`).
 - Home screen tip (live 30 Dec 2026): the same strip and code as the Fixtures app's (see there), saved as `mgs.tip`.
 - News tab (after Tables, live since 29 Dec 2026): the latest 20 stories from munstergaapps.ie/news/. Its WordPress news feed
@@ -247,6 +271,9 @@ Tracker doesn't do this (it must never refresh itself during a match): close it 
   can't be read isn't saved), so the app always opens.
 - With no signal the service worker marks its stored copy of `data.json` (`x-offline`), so the app
   shows "No signal" over the saved games. When the signal comes back, it reads them again.
+- A new day draws the page again (`newDay()`: looked at when the app comes back to the screen and once a minute while
+  it is there), so "Tomorrow" becomes "Today". Until 31 Dec 2026 that waited for new games to be read: with no signal,
+  or inside 5 minutes of the last read, it kept yesterday's screen.
 - A result with no score entered (0-0 v 0-0) shows "No score entered", often a walkover.
 - "Updated" shows when munstergaapps.ie was last checked (`checked` in `data.json`, saved on every
   run), like the Fixtures app; `at` is when a game last changed. GitHub runs the job about hourly
@@ -289,7 +316,11 @@ Tracker doesn't do this (it must never refresh itself during a match): close it 
   phase (e.g. Start 2nd half straight to Full time). Any tap in the 0.35 seconds after a dialog opens or closes is
   ignored, so a double tap can't reach through one (Which player?, a free's result, Remove a score) and add or
   remove a score. Phones count two taps within about 0.3 seconds as a double tap; a deliberate tap is slower. A second
-  tap on a Match log ✕ within half a second is ignored too (the next line moves up under the finger).
+  tap on a Match log ✕ within half a second is ignored too (the next line moves up under the finger). So is a second
+  tap on Go live / Live within 0.7 seconds (a double tap went live and straight off again) and on Undo within 0.35
+  (it took off two entries). These times are compared either way round (`Math.abs`): when a phone's clock was put
+  back 2 minutes (set by hand, or corrected by the network) every button was dead for those 2 minutes; and the match
+  clock never reads below 00:00 (31 Dec 2026).
 - Clock, goals and points, wides, frees, 65s/45s, penalties, cards, players, match log,
   photo with the score added, and sharing to X and WhatsApp. All the share texts (the result, the scorers, the match
   log) give the minute now, redrawn as each minute starts.
@@ -305,8 +336,15 @@ Tracker doesn't do this (it must never refresh itself during a match): close it 
 - Go live (only for a match opened with Keep score): staff sign in once per phone. The
   app warns if the match isn't on today, keeps the screen on, and sends the score on
   every change and every minute while a half is in play. Sign out is hidden while any match on
-  the phone is live, since signing out stops them all, and while a take-down or a full-time score is still waiting
-  for signal (it could never be sent after signing out).
+  the phone is live, since signing out stops them all, and while a take-down or a full-time score is on its way or
+  still waiting for signal (it could never be sent after signing out): a take-down counts as waiting (`mgl.del`) from
+  the moment it is asked for, not only once it has failed. Fixed 31 Dec 2026, all in the live-score path:
+  a send that lands after Live was switched off no longer clears a kept take-down or full-time score (Full time, then
+  Live off or New match within a few seconds on a slow signal, lost the result: the game stayed "in play" in the
+  Fixtures app); Cancel pressed while a sign-in is on its way leaves the phone signed in but not live (it went live
+  all the same, with whichever match was on screen by then); and if the database ever refuses a signed-in login (the
+  bar says "Sign out and use the staff login"), Sign out shows and stops the matches, and what that login can't send
+  isn't kept waiting (Sign out used to stay hidden for 3 hours).
 
 ## Live scores (Firebase)
 

@@ -847,6 +847,8 @@ function drawTables(){
  const koBox=(title,games)=>`<div class="tbl"><h3>${esc(title)}</h3>${games.map(f=>{
     const s=f.score?` <b>${scoreTxt(f.score.h)}</b> – <b>${scoreTxt(f.score.a)}</b> `:' v ';
     return`<p class="note" style="font-size:14px;color:var(--muted)"><span style="color:var(--dim)">${esc(f.round)}:</span> ${esc(name(f.home))}${s}${esc(name(f.away))}</p>`}).join('')}</div>`;
+ // how level teams are split: said once, under the last table (above the knockout games of the competition chosen), not under each
+ const TIE='<p class="note tie">Two teams level on points are split by the game between them; otherwise by score difference, then total scored.</p>';
  for(const [c,C] of Object.entries(COMPS)){
   if(sport!=='all'&&C.sport!==sport||comp&&c!==comp)continue;
   if(county&&!FX.some(f=>f.comp===c&&isMine(f)))continue;
@@ -860,10 +862,9 @@ function drawTables(){
    ${t.rows.map((r,i)=>`<tr class="${i<qual&&t.played?'q':''}${ofCounty(r.team)?' me':''}"><td>${i+1}</td><td${r.ph?' style="color:var(--dim);font-weight:400"':''}>${esc(r.team)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.diff>0?'+':''}${r.diff}</td><td>${r.pts}</td></tr>`).join('')}
    </tbody></table><p class="note">${esc(note)} ${t.played} of ${t.games} games played.</p></div>`;groups++;
   }
-  if(comp===c){const ko=FX.filter(f=>f.comp===c&&!C.groups[groupOf(f)]);if(ko.length)html+=koBox(C.name+' · Knockout',ko)}
+  if(comp===c){const ko=FX.filter(f=>f.comp===c&&!C.groups[groupOf(f)]);if(ko.length){if(groups){html+=TIE;groups=0}html+=koBox(C.name+' · Knockout',ko)}}
  }
- // how level teams are split: said once, under the last table, not under each
- if(groups)html+='<p class="note tie">Two teams level on points are split by the game between them; otherwise by score difference, then total scored.</p>';
+ if(groups)html+=TIE;
  setHTML($('list'),html||'<div class="empty">No tables for this choice.</div>');
 }
 function drawNext(){
@@ -1079,7 +1080,8 @@ function shareText(f){
  if(L&&!f.single){const sc=x=>x[0]+'-'+String(x[1]).padStart(2,'0');
   return f.compName+(f.round?' ('+f.round+')':'')+': '+name(f.home)+' '+sc(L.hs)+', '+name(f.away)+' '+sc(L.as)+'\n'+(L.ph===4?liveTxt(L):'LIVE, '+liveTxt(L))}
  const vs=f.single?f.home:name(f.home)+(f.score?' '+scoreTxt(f.score.h)+' ':' v ')+name(f.away)+(f.score?' '+scoreTxt(f.score.a):'');
- return f.compName+(f.round?' ('+f.round+')':'')+': '+vs+(f.score?'':'\n'+(f.off?'Match off (was ':'')+whenText(f,true)+(f.venue?', '+f.venue:'')+(f.off?')':''));
+ const once=f.single&&!f.round&&norm(String(f.home).replace(/^\d{4}\s+/,''))===norm(f.compName); // an event named for its competition: the name once, as on its card
+ return (once?'':f.compName+(f.round?' ('+f.round+')':'')+': ')+vs+(f.score?'':'\n'+(f.off?'Match off (was ':'')+whenText(f,true)+(f.venue?', '+f.venue:'')+(f.off?')':''));
 }
 async function share(f){
  const text=shareText(f),url=location.origin+location.pathname;
@@ -1237,18 +1239,24 @@ addEventListener('resize',()=>{if(!$('tip').hidden)showTip()}); // turned on its
 $('tipx').onclick=tipDone;
 $('tipadd').onclick=async()=>{const e=installEvt;if(!e)return;installEvt=null;try{e.prompt();await e.userChoice}catch(x){}tipDone()};
 setTimeout(showTip,2500); // once the games are on screen
-// move live minutes on every half minute
-setInterval(()=>{if(!document.hidden&&liveRows().length)draw()},30e3);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!feed||Date.now()-feed.at>15*60e3)update();pollLive(true);loadNews()}});
+// Every half minute, and when the app comes back to the screen, the page is drawn again: live minutes move on, a live score gone
+// quiet drops off, "Tomorrow" becomes "Today" and a game 3 hours old moves to Results. Until 31 Dec 2026 that waited for new data
+// (or a live game): back from the background with no signal, the app kept yesterday's screen. Nothing on the page is touched
+// unless its words have changed (setHTML), so the reader's place is kept.
+setInterval(()=>{if(!document.hidden)draw()},30e3);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){draw();if(!feed||Date.now()-feed.at>15*60e3)update();pollLive(true);loadNews()}});
 // The saved-copy helper (sw.js). A new version used to show late: GitHub lets a phone keep the page for 10 minutes, and
 // an app left open in the background never asked again. Now the helper is checked each time the app opens or comes
 // back to the screen, and when a new one has taken over, the page opens itself again, once: at once if the app has
-// only just come to the screen (or is out of sight), else when it is next put away, so nobody is interrupted.
+// only just come to the screen and is at the top of the page (or is out of sight), else when it is next put away, and
+// never while a story is open, so nobody is interrupted.
 if('serviceWorker' in navigator&&location.protocol==='https:'){
- const sw=navigator.serviceWorker;let had=!!sw.controller,shown=Date.now(),due=false,asked=Date.now();
- const again=()=>{try{if(Date.now()-(+sessionStorage.getItem('swr')||0)<6e4)return;sessionStorage.setItem('swr',Date.now())}catch(e){}location.reload()}; // (never round and round)
+ const sw=navigator.serviceWorker;let had=!!sw.controller&&/\/fixtures\/sw\.js$/.test(sw.controller.scriptURL), // (the Score Tracker's helper covers the whole site: on a phone that has it, this is still a first visit)
+  shown=Date.now(),due=false,asked=Date.now();
+ const again=()=>{if(story){due=true;return} // a story is open: wait until the app is put away with none open
+  try{if(Date.now()-(+sessionStorage.getItem('swr')||0)<6e4)return;sessionStorage.setItem('swr',Date.now())}catch(e){}location.reload()}; // (never round and round)
  sw.addEventListener('controllerchange',()=>{if(!had){had=true;return} // the first visit: there was no older version
-  if(document.hidden||Date.now()-shown<8e3)again();else due=true});
+  if(document.hidden||Date.now()-shown<8e3&&scrollY<50)again();else due=true});
  sw.register('sw.js').then(reg=>document.addEventListener('visibilitychange',()=>{
   if(document.hidden){if(due)again();return}
   shown=Date.now();if(shown-asked>6e4){asked=shown;reg.update().catch(()=>{})}})).catch(()=>{}); // back on screen: is there a new version?
