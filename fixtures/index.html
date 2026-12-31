@@ -128,7 +128,7 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 .ad div{min-width:0;display:flex;flex-direction:column;gap:3px}
 .ad small{font:600 10px/1 Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
 .ad b{font:800 23px/1.05 "Barlow Condensed",sans-serif;letter-spacing:.03em}
-.ad span{font-size:13.5px;line-height:1.25;color:var(--muted);overflow-wrap:anywhere}.ad span i{font-style:normal;color:var(--lamp);font-weight:600;white-space:nowrap}
+.ad span{font-size:13.5px;line-height:1.25;color:var(--muted);overflow-wrap:anywhere}.ad span i{font-style:normal;color:var(--lamp);font-weight:600}
 .ad:active{background:var(--panel)}
 .fx.mine{box-shadow:inset 4px 0 0 var(--lamp),inset 0 0 0 1px #f7c83c55}
 .meta{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--dim)}
@@ -141,6 +141,7 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 .next.has-sp .lbl{padding-right:var(--spw);min-height:var(--sph)} /* room for the logo, whatever its shape; the teams start below it */
 .meta>span:last-child{flex:none;white-space:nowrap;text-align:right} /* the round stays on one line, on the right; a long competition name wraps instead */
 .teams{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
+.teams.one{grid-template-columns:1fr auto} /* an event with no teams: its name, then its time */
 .t{font:800 19px/1.1 "Barlow Condensed",sans-serif}
 .t.away{text-align:right}
 .t.tbc{color:var(--dim);font-weight:600;font-size:16px}
@@ -522,8 +523,8 @@ function dublinMs(date,time){
  return guess>=lastSun(2)&&guess<lastSun(9)?guess:utc;
 }
 const today=()=>(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&qs.get('today'))||dublinYmd(); // ?today= only on a test copy
-let tab=store.get('tab','fixtures');if(tab==='live')tab='fixtures';let sport=store.get('sport','all');if(sport==='Other')sport='all';
-let county=store.get('county','');
+let tab=store.get('tab','fixtures');if(tab==='live')tab='fixtures';let sport=store.get('sport','all');if(!['Hurling','Football'].includes(sport))sport='all';
+let county=store.get('county','');if(!['Clare','Cork','Kerry','Limerick','Tipperary','Waterford'].includes(county))county=''; // a damaged save showed no games
 let comp=store.get('comp','');if(!Object.keys(COMPS).includes(comp))comp='';
 let week=store.get('week',false)===true; // Next 7 days (Fixtures) or Last 7 days (Results), every competition
 let feed=store.get('feed',null); // {at, events:[...]}
@@ -584,7 +585,7 @@ function parseEvent(e){
  }else if((m=rest.match(/^(.+?)\s+v\s+(.+)$/i)))out.teams=[m[1].trim(),m[2].trim()];
  return out;
 }
-function slim(e){return{id:e.id,title:e.title,excerpt:(e.excerpt||'').slice(0,600),url:e.url,start:e.start_date,allDay:e.all_day,
+function slim(e){return{id:e.id,title:e.title,excerpt:(typeof e.excerpt==='string'?e.excerpt:'').slice(0,600),url:e.url,start:e.start_date,allDay:e.all_day,
  venue:e.venue&&!Array.isArray(e.venue)?e.venue.venue:''}}
 
 async function fetchFeed(){
@@ -602,7 +603,7 @@ async function fetchFeed(){
  const pages=Math.min(got[0].total_pages||1,20);
  for(let i=1;i<Math.min(n,pages);i++)if(got[i] instanceof Error)throw got[i]; // (a page past the end now, a 404, is no fault)
  if(pages>n)got.push(...await Promise.all(Array.from({length:pages-n},(_,i)=>get(n+i+1)))); // more pages than last time
- return{at:Date.now(),events:got.slice(0,pages).flatMap(j=>(j.events||[]).map(slim))};
+ return{at:Date.now(),events:got.slice(0,pages).flatMap(j=>(Array.isArray(j.events)?j.events:[]).filter(e=>e&&typeof e==='object'&&typeof e.start_date==='string').map(slim))}; // an entry that isn't an event is left out
 }
 
 /* ---------- merge the published list with the feed ---------- */
@@ -803,7 +804,8 @@ function card(f,onLive){
  const level=f.score&&total(f.score.h)===total(f.score.a);
  const where=[f.off&&'<span class="tbf">Match off</span>',pend&&'<span class="tbf">Result to follow</span>',onLive&&L&&`<span class="lvtxt${L.ph===4?' ft':''}">${esc(liveTxt(L))}</span>`,level&&winnerOf(f)&&`<span>Level at the end: ${esc(winnerOf(f))} went through</span>`,f.aet&&!onLive&&'<span>After extra time</span>',f.venue&&(dir?`<a class="dir" href="${esc(dir)}" target="_blank" rel="noopener" aria-label="Directions to ${esc(f.venue)}">${ICON.pin} ${esc(f.venue)}</a>`:`<span>${ICON.pin} ${esc(f.venue)}</span>`),f.ref&&`<span class="ref">Referee: ${esc(f.ref)}</span>`].filter(Boolean).join('');
  const mid=f.off?'<div class="mid ft">OFF</div>':pend?'<div class="mid ft">–</div>':f.score||L&&L.ph===4?'<div class="mid ft">FT</div>':L?(onLive?'<div class="mid live">LIVE</div>':'<button class="mid live" data-golive aria-label="Live now. See the score on the Live tab">LIVE</button>'):`<div class="mid">${f.weekend?'TBC':esc(f.time?fmtTime(f.time):'v')}</div>`;
- const body=f.single?`<div class="t">${esc(once?f.compName:f.home)}</div>`:`<div class="teams">${teamCell(f.home,f,'home',onLive&&L)}${mid}${teamCell(f.away,f,'away',onLive&&L)}</div>`;
+ const at=f.single&&ahead&&f.time&&!f.weekend?`<div class="mid">${esc(fmtTime(f.time))}</div>`:''; // no "v" to carry its time (until 31 Dec 2026 the card gave none)
+ const body=f.single?(at?`<div class="teams one"><div class="t">${esc(once?f.compName:f.home)}</div>${at}</div>`:`<div class="t">${esc(once?f.compName:f.home)}</div>`):`<div class="teams">${teamCell(f.home,f,'home',onLive&&L)}${mid}${teamCell(f.away,f,'away',onLive&&L)}</div>`;
  const acts=`<div class="acts">
   <button data-act="share" data-id="${esc(f.id)}">${ICON.share}Share</button>
   ${tix?`<a class="btn" href="${esc(tix)}" target="_blank" rel="noopener">${ICON.tix}Tickets</a>`:''}
@@ -925,11 +927,14 @@ const NEWS_API='https://munster.gaa.ie/wp-json/wp/v2/';
 const NEWS_TAG={52:'Hurling',51:'Football',56:'Ladies Football',53:'Camogie',54:'Club',55:'Youth',61:'Handball',5:'Video'};
 const NEWS_ORDER=[52,51,56,53,54,55,61,5];
 let news=store.get('news',{});if(!news||typeof news!=='object')news={};
+const newsOk=n=>n&&typeof n==='object'&&typeof n.title==='string'&&typeof n.link==='string'&&(n.date==null||typeof n.date==='string')&&(n.cats==null||Array.isArray(n.cats)); // a damaged saved story is dropped
 delete news.Hurling;delete news.Football; // saved while News had a Hurling/Football choice
-for(const v of Object.values(news))if(v&&Array.isArray(v.items)&&v.items.some(n=>!('fm' in n)))v.stale=1; // saved before the small photos (29 Dec 2026): read again at once (keeping the time it was saved)
+for(const v of Object.values(news))if(v&&Array.isArray(v.items)&&(v.items=v.items.filter(newsOk)).some(n=>!('fm' in n)))v.stale=1; // saved before the small photos (29 Dec 2026): read again at once (keeping the time it was saved)
 const newsErr={},newsBusy={};
 // a story's title and summary come as web page text: read as plain words only (plain(), above)
 const onSite=(u,pre)=>typeof u==='string'&&u.startsWith(pre)&&!/["'<>\s]/.test(u)?u:'';
+// saved stories get the same checks as new ones: a link or photo that isn't on munster.gaa.ie is not used
+for(const v of Object.values(news))if(v&&Array.isArray(v.items))v.items=v.items.filter(n=>{n.link=onSite(n.link,'https://munster.gaa.ie/');for(const k of ['img','big'])if(k in n)n[k]=onSite(n[k],'https://munster.gaa.ie/wp-content/');if(typeof n.sum!=='string')n.sum='';return n.link});
 const newsKey=()=>'all'; // every story: News has no Hurling/Football choice
 async function loadNews(force){
  const k=newsKey(),have=news[k];
@@ -1134,7 +1139,7 @@ function beforeThrowIn(f,L){
 const okSc=a=>Array.isArray(a)&&a.length===2&&a.every(n=>Number.isInteger(n)&&n>=0&&n<100);
 const okLive=L=>!!L&&typeof L==='object'&&Number.isInteger(L.ph)&&L.ph>=0&&L.ph<=4&&okSc(L.hs)&&okSc(L.as);
 const LIVE_DB='https://munster-gaa-live-default-rtdb.europe-west1.firebasedatabase.app';
-let live=store.get('live',{}),liveTimer=0;
+let live=store.get('live',{}),liveTimer=0;if(!live||typeof live!=='object'||Array.isArray(live))live={}; // a damaged save
 function liveFor(f){
  const L=live[f.id];
  if(!okLive(L)||f.score&&!f.staff||f.single||f.off||L.ph<1||beforeThrowIn(f,L))return null;
@@ -1210,7 +1215,7 @@ draw();drawStatus(feed?'ok':'busy');pollLive(true);update().then(()=>{pollLive(t
 /* ---------- a tip to add the app to the home screen ---------- */
 // Most people don't know a website can be added like an app. A line at the foot of the screen says how, until it is
 // closed or the app is added. Not in the app once added, on a computer, or inside another app's own browser
-// (Facebook, Instagram, X…), which can't add it. The same tip is in all three apps: keep them in step.
+// (Facebook, Instagram, X…), which can't add it. The same tip is in the Schools app: keep the two in step (the Score Tracker has none).
 let installEvt=null; // an Android phone's own "add" box, kept for the Add button
 const isAdded=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const inApp=/FBAN|FBAV|FB_IAB|Instagram|Twitter|TikTok|Snapchat|LinkedInApp|Line\//i.test(navigator.userAgent);
@@ -1218,7 +1223,8 @@ const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==='
 // Where Share is depends on the iPhone's Safari, which says "Version/26" and so on (the iOS number in the same line
 // stays at 18). 26 (autumn 2025) keeps it under a ••• button. 27 (autumn 2026) has no •••: it is under the three lines
 // beside the web address. Any other iPhone or iPad browser gets both older ways in one line.
-const saf=/iPhone|iPod/.test(navigator.userAgent)&&+(/Version\/(\d+)/.exec(navigator.userAgent)||[])[1]||0;
+// Edge, DuckDuckGo, Opera and Google's app say "Version/NN" too, and keep Share elsewhere: they aren't Safari.
+const saf=/iPhone|iPod/.test(navigator.userAgent)&&!/EdgiOS|DuckDuckGo|OPT\/|OPiOS|GSA\/|YaBrowser|CriOS|FxiOS/.test(navigator.userAgent)&&+(/Version\/(\d+)/.exec(navigator.userAgent)||[])[1]||0;
 let tipShut=false; // closed on this visit, even if the phone couldn't save that
 const tipOff=()=>tipShut||!!store.get('tip',0),tipDone=()=>{tipShut=true;store.set('tip',1);showTip()};
 function showTip(){
@@ -1237,7 +1243,8 @@ addEventListener('beforeinstallprompt',e=>{if(tipOff())return;e.preventDefault()
 addEventListener('appinstalled',tipDone);
 addEventListener('resize',()=>{if(!$('tip').hidden)showTip()}); // turned on its side: the tip's height changes
 $('tipx').onclick=tipDone;
-$('tipadd').onclick=async()=>{const e=installEvt;if(!e)return;installEvt=null;try{e.prompt();await e.userChoice}catch(x){}tipDone()};
+$('tipadd').onclick=async()=>{const e=installEvt;if(!e)return;installEvt=null;let yes=false;try{e.prompt();yes=(await e.userChoice).outcome==='accepted'}catch(x){}
+ if(yes)tipDone();else showTip()}; // Cancel in the phone's box isn't the X: the tip stays (until 31 Dec 2026 it closed for good)
 setTimeout(showTip,2500); // once the games are on screen
 // Every half minute, and when the app comes back to the screen, the page is drawn again: live minutes move on, a live score gone
 // quiet drops off, "Tomorrow" becomes "Today" and a game 3 hours old moves to Results. Until 31 Dec 2026 that waited for new data
@@ -1254,7 +1261,9 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){
  const sw=navigator.serviceWorker;let had=!!sw.controller&&/\/fixtures\/sw\.js$/.test(sw.controller.scriptURL), // (the Score Tracker's helper covers the whole site: on a phone that has it, this is still a first visit)
   shown=Date.now(),due=false,asked=Date.now();
  const again=()=>{if(story){due=true;return} // a story is open: wait until the app is put away with none open
-  try{if(Date.now()-(+sessionStorage.getItem('swr')||0)<6e4)return;sessionStorage.setItem('swr',Date.now())}catch(e){}location.reload()}; // (never round and round)
+  // never round and round: once a minute at most, then when next put away. The mark is this app's own: with one mark
+  // for both, the Schools app opening itself again stopped this one doing so for a minute (one tab's storage is shared)
+  try{if(Date.now()-(+sessionStorage.getItem('swr-fx')||0)<6e4){due=true;return}sessionStorage.setItem('swr-fx',Date.now())}catch(e){}due=false;location.reload()};
  sw.addEventListener('controllerchange',()=>{if(!had){had=true;return} // the first visit: there was no older version
   if(document.hidden||Date.now()-shown<8e3&&scrollY<50)again();else due=true});
  sw.register('sw.js').then(reg=>document.addEventListener('visibilitychange',()=>{

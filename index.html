@@ -103,6 +103,8 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 /* more than one match on this phone */
 .mtoast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);z-index:20;background:var(--lamp);color:var(--navy);font:700 17px Barlow,sans-serif;padding:12px 18px;border-radius:12px;box-shadow:0 10px 30px #000a;text-align:center;width:max-content;max-width:calc(100vw - 32px);pointer-events:none}
 .mtoast[hidden]{display:none}
+.full{position:sticky;top:calc(6px + env(safe-area-inset-top));z-index:15;background:#b3261e;color:#fff;font:700 15px/1.3 Barlow,sans-serif;padding:10px 14px;border-radius:12px;margin:10px 0 0;text-align:center;box-shadow:0 6px 18px #0006}
+.full[hidden]{display:none}
 .mbox{display:flex;flex-direction:column;gap:2px}.mbox[hidden]{display:none}
 .mstrip{display:flex;gap:6px;align-items:stretch;overflow-x:auto;scrollbar-width:none}
 .mstrip .mi{flex:1 1 0;min-width:120px;flex-direction:column;align-items:stretch;gap:1px;padding:6px 10px;min-height:56px;background:var(--board);box-shadow:inset 0 0 0 1px #ffffff1a;text-align:left}
@@ -350,6 +352,7 @@ footer a{color:var(--lamp)}
 </div></header>
 <main class="wrap">
 
+<div class="full" id="full" role="alert" hidden>This phone is out of space: the score isn't being saved. Keep this app open until the match is over.</div>
 <div class="mtoast" id="mtoast" role="status" hidden></div>
 <div class="mbox" id="mbox" hidden>
  <nav class="mstrip" id="mstrip" aria-label="Your matches"></nav>
@@ -551,12 +554,15 @@ function load(saved){
 const OKEY='gaa-scoreboard-others';
 let OTHERS=[];
 let quiet=false; // true while redrawing matches read back from another copy of the app: nothing to save
+// out of space: a notice that stays at the top until a save works (the pop-up message alone showed once, for 2.5
+// seconds, and could be behind a dialog)
+function full(on){const f=$('full');if(f&&f.hidden===on)f.hidden=!on}
 function save(){if(quiet)return;const put=()=>{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(OKEY,JSON.stringify(OTHERS))};
-  try{put();save.warned=0}catch(e){
+  try{put();save.warned=0;full(false)}catch(e){
     // the phone's space for this website is full: make room by dropping the news the Fixtures and Schools apps keep
     // (they read it again), and say so if the match still can't be saved
-    try{for(const k of ['mgf.newsBody','mgs.newsBody','mgf.news','mgs.news'])localStorage.removeItem(k);put();save.warned=0}
-    catch(e){if(!save.warned){save.warned=1;flash("This phone is out of space: the score isn't being saved")}}}}
+    try{for(const k of ['mgf.newsBody','mgs.newsBody','mgf.news','mgs.news'])localStorage.removeItem(k);put();save.warned=0;full(false)}
+    catch(e){full(true);if(!save.warned){save.warned=1;flash("This phone is out of space: the score isn't being saved")}}}}
 // Two copies of the app can be open on one phone (the installed app and a browser tab opened by Keep score).
 // When the other one saves, read its matches back, so this copy never writes over them with an older list.
 function resync(){
@@ -982,14 +988,19 @@ let auth=readAuth()||null;
 let authUnsaved=false;
 const freshAuth=()=>{const a=authUnsaved?undefined:readAuth();if(a!==undefined)auth=a;return auth};
 const setAuth=a=>{auth=a;try{a?localStorage.setItem(AKEY,JSON.stringify(a)):localStorage.removeItem(AKEY);authUnsaved=false}catch(e){authUnsaved=true}};
-const LV={};
+const LV=Object.create(null); // by fixture id, which comes from a link: "__proto__" is then a name like any other
 function tfetch(url,opt,ms=10e3){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(url,{...opt,signal:c.signal}).finally(()=>clearTimeout(t))}
 const lvOf=fx=>LV[fx]||(LV[fx]={busy:false,again:false,timer:0,sent:0,err:''});
 async function token(){
   if(!freshAuth())throw new Error('signin');
   if(auth.id&&Date.now()<auth.exp-120e3)return auth.id;
-  const r=await tfetch('https://securetoken.googleapis.com/v1/token?key='+LIVE.key,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(auth.refresh)});
+  const sent=auth.refresh;
+  const r=await tfetch('https://securetoken.googleapis.com/v1/token?key='+LIVE.key,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(sent)});
   const d=await r.json().catch(()=>({}));
+  // Sign out pressed, or another login saved, while this was on its way: that stands. (Until 31 Dec 2026 the old login
+  // was saved back over a sign-out, without its email: "Signed in as undefined", and still able to send.)
+  if(!freshAuth())throw new Error('signin');
+  if(auth.refresh!==sent)return token();
   if(!r.ok){if(r.status===400||r.status===401||r.status===403){setAuth(null);throw new Error('signin')}throw new Error('net')}
   setAuth({...auth,id:d.id_token,refresh:d.refresh_token,exp:Date.now()+(+d.expires_in||3600)*1000});
   return auth.id;
@@ -1053,6 +1064,15 @@ async function liveSend(M=S){
   if(lv.again){lv.again=false;liveSend(allMatches().find(m=>m.fx===M.fx)||M)}
 }
 function liveSoon(){if(!S.live||!S.fx)return;const lv=lvOf(S.fx),M=S;clearTimeout(lv.timer);lv.timer=setTimeout(()=>liveSend(allMatches().find(m=>m.fx===M.fx)||M),400)}
+// the record as it is now (null: none). If it can't be read, nothing is taken down or sent over it unseen: it is tried
+// again (but not for a login that isn't allowed to: that never will be)
+async function liveGet(fx){
+  let g=await tfetch(livePath(fx)+await token());
+  if(g.status===401){if(freshAuth())setAuth({...auth,exp:0});g=await tfetch(livePath(fx)+await token())}
+  if(g.status===401||g.status===403)throw new Error('denied');
+  if(!g.ok)throw new Error('net');
+  return g.json();
+}
 // since: when a take-down that failed (no signal) was first asked for, on a retry
 async function liveDel(fx,since){
   const lv=lvOf(fx);clearTimeout(lv.timer);lv.again=false;
@@ -1060,11 +1080,13 @@ async function liveDel(fx,since){
   if(allMatches().some(m=>m.fx===fx&&m.live))return; // switched back on meanwhile
   const at=since||Date.now();let ok=false;
   try{
-    // a retry: if the score has been sent since (another phone took the game over), leave it alone
-    if(since){const g=await tfetch(livePath(fx)+await token());if(g.ok){const rec=await g.json();if(!rec||(rec.w?rec.w!==PHONE:!(rec.t<=since)))ok=true}} // (a record from an older copy of the app: by time)
+    // if another phone has sent the score (it took the game over), leave it alone. Until 31 Dec 2026 only a retry
+    // looked: Live off, New match or Close on the first phone took the second phone's score, or its result, down.
+    const rec=await liveGet(fx);
+    if(!rec||(rec.w?rec.w!==PHONE:since?!(rec.t<=since):false))ok=true; // (a record from an older copy of the app: by time, on a retry)
     if(!ok&&!allMatches().some(m=>m.fx===fx&&m.live)){let r=await tfetch(livePath(fx)+await token(),{method:'DELETE'});
       if(r.status===401){if(freshAuth())setAuth({...auth,exp:0});r=await tfetch(livePath(fx)+await token(),{method:'DELETE'})}
-      ok=r.ok||r.status===401||r.status===403}}catch(e){} // (a login that isn't allowed to never will be: not kept waiting)
+      ok=r.ok||r.status===401||r.status===403}}catch(e){if(e.message==='denied')ok=true} // (a login that isn't allowed to never will be: not kept waiting)
   // switched back on while this was on its way (a slow signal): the score goes up again, in case the take-down landed after it
   {const on=allMatches().find(m=>m.fx===fx&&m.live);if(on){sentMark(fx,'');liveSend(on);return}}
   // no signal: remember it, so the old score doesn't stay up in the Fixtures app; give up after 3 hours
@@ -1102,11 +1124,12 @@ async function liveFin(fx,retry){
   const d=pendingFin().find(x=>x.fx===fx);if(!d)return;
   let ok=false;
   try{
-    // a retry: if another phone has sent this game since (it took the game over), leave it alone
-    if(retry){const g=await tfetch(livePath(fx)+await token());if(g.ok){const rec=await g.json();if(rec&&(rec.w?rec.w!==PHONE:!(rec.t<=d.at)))ok=true}}
+    // if another phone has sent this game (it took the game over), leave it alone: on the first try too, as above
+    const rec=await liveGet(fx);
+    if(rec&&(rec.w?rec.w!==PHONE:retry?!(rec.t<=d.at):false))ok=true;
     if(!ok&&!allMatches().some(m=>m.fx===fx&&m.live)){const body=JSON.stringify(d.rec);let r=await tfetch(livePath(fx)+await token(),{method:'PUT',body});
       if(r.status===401){if(freshAuth())setAuth({...auth,exp:0});r=await tfetch(livePath(fx)+await token(),{method:'PUT',body})}
-      ok=r.ok||r.status===401||r.status===403}}catch(e){}
+      ok=r.ok||r.status===401||r.status===403}}catch(e){if(e.message==='denied')ok=true}
   {const on=allMatches().find(m=>m.fx===fx&&m.live);if(on){sentMark(fx,'');liveSend(on);return}} // switched back on while this was on its way: the score as it is now goes up again
   const p=pendingFin().filter(x=>x.fx!==fx);if(!ok&&Date.now()-d.at<3*36e5)p.push(d);setFin(p);drawLive();
 }
@@ -1202,7 +1225,12 @@ function readFixture(){
 function setUp(M,p){
   M.log=[];M.clock=newClock();M.players=[{},{}];M.note='';M.live=false;M.fx=p.fx;M.fxt=[p.home,p.away];$('phdel').onclick();
   M.teams[0].name=p.home;M.teams[1].name=p.away;
-  [p.home,p.away].forEach((n,i)=>{const k=n.trim().toLowerCase();if(Object.prototype.hasOwnProperty.call(COUNTY_COL,k))M.teams[i].color=COUNTY_COL[k]});
+  const cty=[p.home,p.away].map(n=>{const k=n.trim().toLowerCase();return Object.prototype.hasOwnProperty.call(COUNTY_COL,k)?COUNTY_COL[k]:''});
+  cty.forEach((c,i)=>{if(c)M.teams[i].color=c});
+  // a team from outside Munster keeps the colour that was there: if that leaves both the same (Tipperary v Galway were
+  // both blue), it takes the other starting colour
+  const same=()=>String(M.teams[0].color).toLowerCase()===String(M.teams[1].color).toLowerCase();
+  if(same()){const i=cty[1]&&!cty[0]?0:1,D=def().teams.map(t=>t.color);M.teams[i].color=D[i];if(same())M.teams[i].color=D[1-i]}
   M.title=p.match||M.title;if(p.note!=null)M.note=p.note;
   M.day=p.day||'';M.day2=p.day2||p.day||'';
 }

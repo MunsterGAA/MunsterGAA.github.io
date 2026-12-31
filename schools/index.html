@@ -386,11 +386,12 @@ let school=store.get('school',''),season='',shown=50;
 /* ---------- reading the copy ---------- */
 // one side of a game: a school, or a later-round place such as "Winner of Semi-Final"
 // or "St. Flannans College Ennis/Thurles C.B.S?" (whichever of those gets there)
+const fixed=s=>Object.prototype.hasOwnProperty.call(FIX,s)?FIX[s]:s; // (not FIX[s]: a school called "constructor" would read as a built-in)
 function side(raw){
  raw=String(raw||'').trim();
  if(/^winner of/i.test(raw))return{n:/n\/a/i.test(raw)?'To be confirmed':raw.replace(/Semi-?Final/i,'semi-final').replace(/Quarter[ -]?Final/i,'quarter-final'),team:false,parts:[]};
- const parts=raw.split('/').map(s=>s.replace(/\?/g,'').trim()).filter(Boolean).map(s=>FIX[s]||s);
- if(parts.length>1||/\?/.test(raw))return{n:parts.length>1?parts.slice(0,-1).join(', ')+' or '+parts.at(-1):parts[0],team:false,parts};
+ const parts=raw.split('/').map(s=>s.replace(/\?/g,'').trim()).filter(Boolean).map(fixed);
+ if(parts.length>1||/\?/.test(raw))return{n:parts.length>1?parts.slice(0,-1).join(', ')+' or '+parts[parts.length-1]:parts[0],team:false,parts};
  return{n:parts[0]||'To be confirmed',team:!!parts[0],parts};
 }
 function build(){
@@ -441,8 +442,8 @@ function siteTables(){
  for(const [k,ts] of byComp)ts.forEach((t,i)=>{
   // a school spelled two ways has two lines on munstergaapps.ie: add them together
   const m=new Map();
-  (Array.isArray(t.rows)?t.rows:[]).filter(x=>Array.isArray(x)&&typeof x[0]==='string').forEach(([n,...v],at)=>{const team=FIX[n]||n,r=m.get(team);
-   v=v.map(x=>Number.isFinite(+x)?+x:0); // numbers only
+  (Array.isArray(t.rows)?t.rows:[]).filter(x=>Array.isArray(x)&&typeof x[0]==='string').forEach(([n,...v],at)=>{const team=fixed(n),r=m.get(team);
+   v=Array.from({length:7},(_,j)=>Number.isFinite(+v[j])?+v[j]:0); // seven numbers, whatever came: a short line added to a full one gave "not a number", and the page then stood still sorting it
    if(r)v.forEach((x,j)=>r.v[j]+=x);else m.set(team,{team,v,at})});
   const rows=[...m.values()].map(({team,v,at})=>({team,p:v[0],w:v[1],d:v[2],l:v[3],f:v[4],a:v[5],pts:v[6],diff:v[4]-v[5],at}));
   out.push({comp:k,label:t.g||(ts.length>1?'Group '+(i+1):''),rows:ordered(rows,k)});
@@ -470,7 +471,7 @@ function ordered(rows,k){
  }
  const out=[],byPts=[...rows].sort((a,b)=>b.pts-a.pts);
  for(let i=0;i<byPts.length;){
-  let j=i;while(j<byPts.length&&byPts[j].pts===byPts[i].pts)j++;
+  let j=i+1;while(j<byPts.length&&byPts[j].pts===byPts[i].pts)j++; // (from i+1: it always moves on)
   out.push(...rank(byPts.slice(i,j).map(r=>r.team)).map(t=>by.get(t)));
   i=j;
  }
@@ -554,7 +555,7 @@ function drawTables(){
    </tbody></table></div>`;
   // the knockout games, for one competition or for my school
   const kg=ko.filter(f=>f.comp===k).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)));
-  if(kg.length)html+=`<div class="tbl"><h3>${esc(compName(k))} · Knockout</h3><p class="lvl">${esc(level(k))}</p>${kg.map(f=>{
+  if(kg.length)html+=`<div class="tbl"><h3>${esc(compName(k))} · ${kg.every(f=>f.ko)?'Knockout':'Games'}</h3><p class="lvl">${esc(level(k))}</p>${kg.map(f=>{
    const s=f.score?` <b>${scoreTxt(f.score.h)}</b> – <b>${scoreTxt(f.score.a)}</b> `:' v ';
    return`<p class="kor"><span>${esc(f.round||fmtShort(f.date))}:</span> ${esc(f.home.n)}${s}${esc(f.away.n)}</p>`}).join('')}</div>`;
  }
@@ -586,10 +587,13 @@ addEventListener('resize',fitTabs);
 /* ---------- news, from munstergaapps.ie/news/ ---------- */
 const NEWS_API='https://munstergaapps.ie/wp-json/wp/v2/'; // the PPS site lets this app read its news (unlike its games)
 let news=store.get('news',{});if(!news||typeof news!=='object')news={};
+for(const v of Object.values(news))if(v&&Array.isArray(v.items))v.items=v.items.filter(n=>n&&typeof n==='object'&&typeof n.title==='string'&&typeof n.link==='string'&&(n.date==null||typeof n.date==='string')); // a damaged saved story is dropped
 const newsErr={},newsBusy={};
 // a story's title and summary come as web page text: read as plain words only
 const plain=h=>{const d=new DOMParser().parseFromString(String(h??''),'text/html');return(d.body.textContent||'').replace(/\s+/g,' ').trim()};
 const onSite=(u,pre)=>typeof u==='string'&&u.startsWith(pre)&&!/["'<>\s]/.test(u)?u:'';
+// saved stories get the same checks as new ones: a link or photo that isn't on munstergaapps.ie is not used
+for(const v of Object.values(news))if(v&&Array.isArray(v.items))v.items=v.items.filter(n=>{n.link=onSite(n.link,'https://munstergaapps.ie/');for(const k of ['img','big'])if(k in n)n[k]=onSite(n[k],'https://munstergaapps.ie/wp-content/');if(typeof n.sum!=='string')n.sum='';return n.link});
 const newsKey=()=>'all';
 async function loadNews(force){
  const k=newsKey(),have=news[k];
@@ -772,7 +776,7 @@ addEventListener('online',()=>{if(update.err){update.at=Date.now();update()}});
 /* ---------- a tip to add the app to the home screen ---------- */
 // Most people don't know a website can be added like an app. A line at the foot of the screen says how, until it is
 // closed or the app is added. Not in the app once added, on a computer, or inside another app's own browser
-// (Facebook, Instagram, X…), which can't add it. The same tip is in all three apps: keep them in step.
+// (Facebook, Instagram, X…), which can't add it. The same tip is in the Fixtures app: keep the two in step (the Score Tracker has none).
 let installEvt=null; // an Android phone's own "add" box, kept for the Add button
 const isAdded=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const inApp=/FBAN|FBAV|FB_IAB|Instagram|Twitter|TikTok|Snapchat|LinkedInApp|Line\//i.test(navigator.userAgent);
@@ -780,7 +784,8 @@ const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==='
 // Where Share is depends on the iPhone's Safari, which says "Version/26" and so on (the iOS number in the same line
 // stays at 18). 26 (autumn 2025) keeps it under a ••• button. 27 (autumn 2026) has no •••: it is under the three lines
 // beside the web address. Any other iPhone or iPad browser gets both older ways in one line.
-const saf=/iPhone|iPod/.test(navigator.userAgent)&&+(/Version\/(\d+)/.exec(navigator.userAgent)||[])[1]||0;
+// Edge, DuckDuckGo, Opera and Google's app say "Version/NN" too, and keep Share elsewhere: they aren't Safari.
+const saf=/iPhone|iPod/.test(navigator.userAgent)&&!/EdgiOS|DuckDuckGo|OPT\/|OPiOS|GSA\/|YaBrowser|CriOS|FxiOS/.test(navigator.userAgent)&&+(/Version\/(\d+)/.exec(navigator.userAgent)||[])[1]||0;
 let tipShut=false; // closed on this visit, even if the phone couldn't save that
 const tipOff=()=>tipShut||!!store.get('tip',0),tipDone=()=>{tipShut=true;store.set('tip',1);showTip()};
 function showTip(){
@@ -799,7 +804,8 @@ addEventListener('beforeinstallprompt',e=>{if(tipOff())return;e.preventDefault()
 addEventListener('appinstalled',tipDone);
 addEventListener('resize',()=>{if(!$('tip').hidden)showTip()}); // turned on its side: the tip's height changes
 $('tipx').onclick=tipDone;
-$('tipadd').onclick=async()=>{const e=installEvt;if(!e)return;installEvt=null;try{e.prompt();await e.userChoice}catch(x){}tipDone()};
+$('tipadd').onclick=async()=>{const e=installEvt;if(!e)return;installEvt=null;let yes=false;try{e.prompt();yes=(await e.userChoice).outcome==='accepted'}catch(x){}
+ if(yes)tipDone();else showTip()}; // Cancel in the phone's box isn't the X: the tip stays (until 31 Dec 2026 it closed for good)
 setTimeout(showTip,2500); // once the games are on screen
 try{build()}catch(e){data=null;build()} // a saved copy that can't be read is dropped, so the app still opens
 draw();drawStatus(data?'ok':'busy');update().then(()=>loadNews()); // then the news, ready for when News is tapped
@@ -819,7 +825,9 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){
  const sw=navigator.serviceWorker;let had=!!sw.controller&&/\/schools\/sw\.js$/.test(sw.controller.scriptURL), // (the Score Tracker's helper covers the whole site: on a phone that has it, this is still a first visit)
   shown=Date.now(),due=false,asked=Date.now();
  const again=()=>{if(story||$('dlg').open){due=true;return} // a story or the list of schools is open: wait until the app is put away with neither open
-  try{if(Date.now()-(+sessionStorage.getItem('swr')||0)<6e4)return;sessionStorage.setItem('swr',Date.now())}catch(e){}location.reload()}; // (never round and round)
+  // never round and round: once a minute at most, then when next put away. The mark is this app's own: with one mark
+  // for both, the Fixtures app opening itself again stopped this one doing so for a minute (one tab's storage is shared)
+  try{if(Date.now()-(+sessionStorage.getItem('swr-sc')||0)<6e4){due=true;return}sessionStorage.setItem('swr-sc',Date.now())}catch(e){}due=false;location.reload()};
  sw.addEventListener('controllerchange',()=>{if(!had){had=true;return} // the first visit: there was no older version
   if(document.hidden||Date.now()-shown<8e3&&scrollY<50)again();else due=true});
  sw.register('sw.js').then(reg=>document.addEventListener('visibilitychange',()=>{

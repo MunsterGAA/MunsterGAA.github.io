@@ -33,8 +33,8 @@ the saved Score Tracker at once, and that moves itself to /index.html: the 4 sec
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v34 → v35 …), `fixtures/sw.js` (fx-v74 → fx-v75 …) and/or
-   `schools/sw.js` (sc-v24 → sc-v25 …) for whichever app changed, so phones pick up the new files.
+1. Change `VERSION` in `sw.js` (v35 → v36 …), `fixtures/sw.js` (fx-v75 → fx-v76 …) and/or
+   `schools/sw.js` (sc-v25 → sc-v26 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
 2. Commit on the working branch, fast-forward `main` to it, push `main`.
@@ -56,7 +56,9 @@ of sight, else when it is next put away; and never while a news story (or the Sc
 `VERSION`, or phones won't see the change. The Score Tracker doesn't do this (it must never refresh itself during a
 match): close it fully and open it again. A first visit to the Fixtures or Schools app on a phone that has the Score
 Tracker is still a first visit (the Score Tracker's `sw.js` looks after the whole site until theirs takes over, so the
-page checks whose `sw.js` it has, by its address): it used to load twice.
+page checks whose `sw.js` it has, by its address): it used to load twice. Each app keeps its own mark of having
+opened itself again (`swr-fx`, `swr-sc`: with one mark for both, going from one app to the other within a minute left
+the second on its old version until its next opening; now it opens again when next put away).
 As it installs, each app's `sw.js` checks its other files with GitHub too (`cache: 'no-cache'`, all three apps since
 31 Dec 2026), not the copy a phone's browser keeps for 10 minutes: a logo replaced under the same file name was stored
 as the old one, and the Score Tracker could store the old page under the new version.
@@ -98,7 +100,10 @@ as the old one, and the Score Tracker could store the old page under the new ver
   2nd", fits any two teams). It does fill a game with one side decided (a semi-final listed as "Kerry v Clare or
   Waterford", called off once Clare are through), so that game shows "Match off" and not as still on, unless a new event
   already has those two teams. An empty reply from the feed keeps the saved copy.
-  An event with no title is skipped, and a saved feed the app can't read is dropped, so it always opens.
+  An event with no title is skipped, and a saved feed the app can't read is dropped, so it always opens. Saved live
+  scores and saved news that aren't what they should be are dropped too, a saved story gets the same link and photo
+  checks as a new one, and a saved Hurling/Football or county choice that isn't one of the real ones is ignored
+  (31 Dec 2026: a damaged save left a blank app, or one with no games).
   A Details link must be on munster.gaa.ie. When the signal comes back after a failed read (the app opened with
   none), the feed and live scores are read again.
 - News tab (after Tables, live since 29 Dec 2026): the latest 20 stories from munster.gaa.ie/news/ (WordPress
@@ -127,7 +132,8 @@ as the old one, and the Score Tracker could store the old page under the new ver
   games, after the first day's games (after the last game when there is only one day's), on Fixtures, Results and
   Next 7 days; not on Live, Tables or News, nor when there are no games to list. Until an advert is sold it shows the
   crest, a small "Advertisement" label, "ADVERTISE HERE" in capitals and "Contact info.munster@gaa.ie" (`adCard()`,
-  `AD_MAIL`, `.ad`: all the owner's choices), and tapping it starts an email to that address. A sold advert would be
+  `AD_MAIL`, `.ad`: all the owner's choices), and tapping it starts an email to that address (which may break over two
+  lines on a small phone set to very big text, rather than run past the card). A sold advert would be
   the sponsor's image and link in the same card, keeping the "Advertisement" label: no ad network (it would need a
   cookie banner and put another company's code where the staff login is kept). GitHub Pages allows some promotion but
   not a site that is mainly commercial: read its rules again before adding more than this. Its crest is
@@ -136,7 +142,8 @@ as the old one, and the Score Tracker could store the old page under the new ver
   stand-in) is a small, soft copy: the owner found it "muddled" on this card.
 - An event with no teams (a final not yet made, Scór) shows its name once: when its title, less a leading year, is
   the competition's name, the small line above is left out (`once` in `card()`; the owner, 30 Dec 2026), and Share
-  says the name once too (`shareText()`).
+  says the name once too (`shareText()`). An event with no teams shows its start time on the right of its card, as a
+  game's shows between the teams (`.teams.one`; until 31 Dec 2026 only the Next match box gave it).
 - The page is drawn again every half minute while it is on screen, and each time it comes back to the screen
   (31 Dec 2026). Until then that needed new data or a live game: back from the background with no signal, the app
   kept yesterday's screen ("Tomorrow" on the day of the game, played games still under Fixtures), and a live score
@@ -148,7 +155,9 @@ as the old one, and the Score Tracker could store the old page under the new ver
   menu". Where Share is depends on the iPhone's Safari (`saf`, from "Version/27" and so on; the iOS number in the same line
   stays at 18): iOS 26 (autumn 2025) keeps it under a ••• button; iOS 27 (autumn 2026) has no ••• and keeps it under the
   three lines beside the web address (seen on a real iPhone, 31 Dec 2026: until then the tip told it to tap •••). Any
-  other iPhone or iPad browser reads "tap Share (or ••• first)". All say to scroll down to "Add to Home Screen". Check
+  other iPhone or iPad browser reads "tap Share (or ••• first)": Chrome, Firefox, Edge, DuckDuckGo, Opera, the Google
+  app and Yandex have "Safari" in their name line too, and are told apart by their own word in it. ADD, then Cancel in
+  the phone's own box, keeps the tip (only X, or adding the app, closes it). All say to scroll down to "Add to Home Screen". Check
   the steps again when a new iPhone version comes out each September. Not shown in the added app, on a
   computer, or inside Facebook's, Instagram's or X's own browser, which can't add it. A message (toast) shows above
   it, and the foot of the page keeps clear of it (`--tiph`, its height as measured). The Schools app has the same tip
@@ -222,7 +231,9 @@ as the old one, and the Score Tracker could store the old page under the new ver
   pages only and keeps everything from the day it stopped at, and older, from the last copy (until 30 Dec 2026 it kept
   from the oldest school game it had read: on the first match day after a break that was the day itself, and its results
   were dropped until the night). The save step runs even after a
-  failed run (so the miss count is kept), and checks the copy is whole first. The job gives up after 7 minutes.
+  failed run (so the miss count is kept), and checks the copy is whole first. The job gives up after 7 minutes, checked
+  before every page (until 31 Dec 2026 only after a failed page: a site that crawled but still answered was never
+  stopped, and GitHub ended the run with nothing saved and no miss counted).
   GitHub turns off scheduled jobs in a public repository after 60 days with no activity, so the job's
   `keepalive` part switches it on again each night (and when started by hand) through GitHub's API, with no commits
   (added 29 Dec 2026, the owner's wish). If the app's "Updated" date still goes stale, check the Actions tab and
@@ -265,7 +276,13 @@ as the old one, and the Score Tracker could store the old page under the new ver
   the app re-orders level schools by the Munster PPS rules (head-to-head points, difference, scores,
   goals for, fewest goals against; then overall difference, then scores), using the head-to-head
   games only when all of them are known. Schools are ranked by the games among all those level;
-  only schools still level after that are compared again among themselves.
+  only schools still level after that are compared again among themselves. A table line is read as a name and seven
+  numbers whatever comes (a short line added to a full one gave "not a number", and the Tables tab then stood still).
+  Under the tables, a competition's other games are headed "Knockout", or "Games" when some are group games (a
+  competition with groups but no table on munstergaapps.ie).
+- `fixed()` gives a school's one spelling from `FIX`: only names listed there (a school named like a part of the
+  language itself, "constructor", is just a name). No `.at()` in the page: iPhones before iOS 15.4 don't have it, and
+  showed no games at all (31 Dec 2026).
 - A game in `data.json` with no date (or a date that isn't text), competition or teams is left out, a score must be two whole numbers, and a
   Details link must be a path on munstergaapps.ie; a saved copy the app can't read is dropped (and a new one that
   can't be read isn't saved), so the app always opens.
@@ -291,8 +308,11 @@ as the old one, and the Score Tracker could store the old page under the new ver
   Keep score for another game asks before replacing a match that has players typed, is live, or was opened for
   another game. A take-down (switching live off, New match, Close or Replace) that fails for want of signal is
   kept (`mgl.del`, with the time it was asked for) and tried again every minute and when the signal returns, for up
-  to 3 hours. A retry first reads the record and leaves it if another phone has sent it since (by `w`, the phone that
-  sent it; by time for a record from an older copy of the app). At full time the score stays up as the result: taking
+  to 3 hours. A take-down first reads the record (`liveGet()`) and leaves it if another phone has sent it (by `w`, the
+  phone that sent it; on a retry, by time for a record from an older copy of the app): a second phone that took the
+  game over keeps its score, and its result. Until 31 Dec 2026 only a retry looked, so Live off, New match or Close on
+  the first phone took the second phone's score down. A record that can't be read is not touched: it is tried again.
+  The full-time score sent when Live goes off does the same. At full time the score stays up as the result: taking
   Live off then sends it once more as it stands (`endLive`), and if that fails (no signal at the final whistle) it is
   kept (`mgl.fin`) and tried again the same way. Each send is built before the login refresh, so New match pressed
   meanwhile can't send the emptied match. If the phone can't save the login (storage full), the one in memory is kept.
@@ -303,7 +323,11 @@ as the old one, and the Score Tracker could store the old page under the new ver
   again once 3 hours have passed (each send counts as new for 3 hours in the Fixtures app): not when the app is opened
   next day, nor by New match, Close or Replace. Within the 3 hours nothing has changed. Go live always sends.
   If it can't save a match (storage full), it drops the news the Fixtures and Schools apps keep and tries again, and
-  says "This phone is out of space" if it still can't; while it can't, it doesn't read the older saved copy back over the match on screen. With the clock paused, "Paused" shows under the half.
+  says "This phone is out of space" if it still can't, in a red notice at the top that stays until a save works
+  (`#full`; the pop-up message alone showed for 2.5 seconds and could be behind a dialog); while it can't, it doesn't read the older saved copy back over the match on screen. With the clock paused, "Paused" shows under the half.
+- Keep score gives Munster counties their own colours (`COUNTY_COL`); a team from outside Munster keeps the colour
+  that was there, unless that leaves both teams the same (Tipperary v Galway were both blue): it then takes the other
+  starting colour.
 - A score entered at half-time (catching up) counts in the 1st half. Team colours that aren't colours (a
   damaged save, or a crafted link like ?home=constructor) are put back to the defaults.
 - Extra time: pressing Full time with the scores level asks "Extra time?", with the length of each half of it
@@ -344,7 +368,8 @@ as the old one, and the Score Tracker could store the old page under the new ver
   Fixtures app); Cancel pressed while a sign-in is on its way leaves the phone signed in but not live (it went live
   all the same, with whichever match was on screen by then); and if the database ever refuses a signed-in login (the
   bar says "Sign out and use the staff login"), Sign out shows and stops the matches, and what that login can't send
-  isn't kept waiting (Sign out used to stay hidden for 3 hours).
+  isn't kept waiting (Sign out used to stay hidden for 3 hours). A login refresh that comes back after Sign out is
+  not saved (`token()`; it was: "Signed in as undefined", and still able to send).
 
 ## Live scores (Firebase)
 
@@ -386,6 +411,10 @@ as the old one, and the Score Tracker could store the old page under the new ver
 - Live-score checks need the browser clock set to match day, because scores sent
   before throw-in are ignored.
 - Quick syntax check: extract the main `<script>` block and run `node --check` on it.
+- In a Score Tracker test, wait half a second after a dialog opens before tapping in it (taps in the first 0.35
+  seconds are ignored on purpose).
+- Two conversations did a full code check on the same evening (31 Dec 2026) and fixed some of the same faults in
+  different ways: the second to publish kept the first's fix wherever both had one, and added only what was missing.
 - `?today=YYYY-MM-DD` sets the date in the Fixtures and Schools apps on a test copy (localhost) only, not on the
   live site.
 
@@ -425,7 +454,9 @@ as the old one, and the Score Tracker could store the old page under the new ver
   half length were smaller): iPhones zoom in on anything smaller when it's tapped.
 - Visitor counts: GoatCounter (`munstergaa`), no cookies. Paths `/score-tracker`, `/fixtures` and `/schools`.
   The counting script is a copy kept on the site (`goatcounter.js`, GoatCounter's own, ISC licence), not
-  loaded from gc.zgo.at, so no other website's code runs on the pages where the staff login is stored.
+  loaded from gc.zgo.at, so no other website's code runs on the pages where the staff login is stored. One part of
+  it is taken out (31 Dec 2026): a web address ending `#toggle-goatcounter` switched counting off on that phone for
+  good, in all three apps, so a link sent round could have hidden visitors from the counts.
 - Fonts: Barlow and Barlow Condensed, SIL Open Font License.
 
 ## Waiting on the owner

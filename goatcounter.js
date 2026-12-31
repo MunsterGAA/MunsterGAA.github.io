@@ -1,6 +1,8 @@
 // Munster GAA: a copy of GoatCounter's own counting script (https://github.com/arp242/goatcounter, public/count.js),
 // kept on this site so that no code from another website runs on the apps' pages (where the staff login is kept).
 // It is GoatCounter's work, not Munster GAA's, under its own licence (ISC), below.
+// One part is taken out (31 Dec 2026): a web address ending #toggle-goatcounter switched counting off on that phone
+// for good, for all three apps, so a link sent round could have hidden visitors from the counts.
 // GoatCounter: https://www.goatcounter.com
 // This file is released under the ISC license: https://opensource.org/licenses/ISC
 ;(function() {
@@ -120,8 +122,6 @@
 			return 'localhost'
 		if (!goatcounter.allow_local && location.protocol === 'file:')
 			return 'localfile'
-		if (localStorage && localStorage.getItem('skipgc') === 't')
-			return 'disabled with #toggle-goatcounter'
 		return false
 	}
 
@@ -235,18 +235,6 @@
 				return warn('visit_count: element to append to not found: ' + opt.append)
 			p.appendChild(d)
 		})
-	}
-
-	// Make it easy to skip your own views.
-	if (location.hash === '#toggle-goatcounter') {
-		if (localStorage.getItem('skipgc') === 't') {
-			localStorage.removeItem('skipgc', 't')
-			alert('GoatCounter tracking is now ENABLED in this browser.')
-		}
-		else {
-			localStorage.setItem('skipgc', 't')
-			alert('GoatCounter tracking is now DISABLED in this browser until ' + location + ' is loaded again.')
-		}
 	}
 
 	if (!goatcounter.no_onload)

@@ -105,6 +105,9 @@ function siteChanged(e) {
 const why = e => e.cause ? `${e.message} (${e.cause.code || e.cause.message})` : e.message;
 const DEADLINE = Date.now() + 7 * 60e3; // GitHub stops the job at 10 minutes: give up in good time if the site is crawling
 async function page(feed, n, size = 50) {
+  // checked before every page: a site that crawled but still answered each page never reached the check further down,
+  // and GitHub stopped the job at 10 minutes with nothing saved and no miss counted (found 31 Dec 2026)
+  if (Date.now() > DEADLINE) throw new Unreachable(`${feed} page ${n}: munstergaapps.ie is answering too slowly`);
   const url = `${SITE}/fixtures-results/?ajax=1&feed_type=${feed}&page=${n}&size=${size}`;
   for (let i = 0; ; i++) {
     try {
