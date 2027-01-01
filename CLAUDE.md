@@ -281,6 +281,14 @@ as the old one, and the Score Tracker could store the old page under the new ver
   numbers whatever comes (a short line added to a full one gave "not a number", and the Tables tab then stood still).
   Under the tables, a competition's other games are headed "Knockout", or "Games" when some are group games (a
   competition with groups but no table on munstergaapps.ie).
+- munstergaapps.ie keeps its tables by the calendar year, not the school season: on 1 Jan 2027 its Tables tab went
+  empty, with the knockout games the tables decide still to play, and the job saved "no tables" over the 28 it had (the
+  app's Tables tab was empty all that day). So once the site stops listing a competition, the job keeps its last tables
+  for the rest of the school season, September to August (`tsea` in `data.json`: the season its tables are of). A
+  competition the site does list is taken from the site, all its groups. The last tables known are the last copy's or,
+  when that has none, the spare copy's (`schools/data.json`): that is how the 28 came back. A kept table no longer
+  changes (a group result entered late won't count), and a table the site took off because it was wrong stays too: name
+  its competition in `NOKEEP` in `schools/update.mjs` to drop it.
 - `fixed()` gives a school's one spelling from `FIX`: only names listed there (a school named like a part of the
   language itself, "constructor", is just a name). No `.at()` in the page: iPhones before iOS 15.4 don't have it, and
   showed no games at all (31 Dec 2026).

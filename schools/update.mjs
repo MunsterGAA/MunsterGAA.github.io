@@ -277,8 +277,26 @@ const uuids = new Map([...fixtures, ...results].filter(g => typeof g.u === 'numb
 // and fail the run (after saving) so the owner hears of it: the first time, then about once a day (every 24th
 // run, counted in tfail) while it lasts, not on every run
 // The page not answering (counted in tmiss) fails the run after about a day of it, then about once a day.
+// munstergaapps.ie keeps its tables by the calendar year: on 1 Jan 2027, half-way through the school season, its Tables
+// tab went empty and every table was lost from the app, with the knockout games they decide still to play. So once the
+// site stops listing a competition, its last tables are kept for the rest of the school season (September to August).
+// The last tables known are the last copy's or, if it has none, those of the spare copy shipped with the app
+// (schools/data.json). `tsea` in the copy: the season its tables are of (a copy from before this, by when it was read).
+// NOKEEP: competitions whose tables are not to be kept that way (a table the site took off because it was wrong).
+const NOKEEP = [];
+const seasonOf = d => +d.slice(0, 4) - (+d.slice(5, 7) >= 9 ? 0 : 1), seasonNow = seasonOf(day);
+const tseaOf = c => Number.isInteger(c?.tsea) ? c.tsea : typeof c?.checked === 'string' ? seasonOf(c.checked) : null;
+function lastTables() {
+  let src = old; const spare = fileURLToPath(new URL('data.json', import.meta.url));
+  if (!old?.tables?.length && existsSync(spare)) try { src = JSON.parse(readFileSync(spare, 'utf8')); } catch { src = old; }
+  return tseaOf(src) === seasonNow && Array.isArray(src.tables) ? src.tables.filter(t => t && typeof t.c === 'string' && Array.isArray(t.rows) && !NOKEEP.includes(t.c)) : [];
+}
 let tables, tablesChanged = '', tablesMissed = '';
-try { tables = await readTables(uuids); } catch (e) {
+try {
+  tables = await readTables(uuids);
+  const listed = new Set(tables.map(t => t.c)), kept = lastTables().filter(t => !listed.has(t.c));
+  if (kept.length) { tables = tables.concat(kept); console.log(`The Tables page no longer lists ${[...new Set(kept.map(t => t.c))].join(', ')}: last tables kept for the rest of the school season.`); }
+} catch (e) {
   if (e instanceof Changed) tablesChanged = e.message; else tablesMissed = e.message.startsWith('Tables page') ? e.message : 'Tables page: ' + why(e);
   console.warn((tablesChanged || tablesMissed) + '. Last tables kept.'); tables = old?.tables || [];
 }
@@ -290,7 +308,8 @@ const now = new Date().toISOString();
 const same = old && JSON.stringify({ links: old.links, tables: old.tables, fixtures: old.fixtures, results: old.results }) === JSON.stringify(data);
 const tfail = tablesChanged ? (old?.tfail || 0) + 1 : tablesMissed ? old?.tfail || 0 : 0; // a page that didn't answer says nothing of its layout
 const tmiss = tablesMissed ? (old?.tmiss || 0) + 1 : 0;
-writeFileSync(file, JSON.stringify({ at: same && old.at || now, checked: now, ...(tfail ? { tfail } : {}), ...(tmiss ? { tmiss } : {}), ...data }));
+const tsea = tablesChanged || tablesMissed ? tseaOf(old) : seasonNow; // tables kept because the page failed are still of the season they were read in
+writeFileSync(file, JSON.stringify({ at: same && old.at || now, checked: now, ...(tfail ? { tfail } : {}), ...(tmiss ? { tmiss } : {}), ...(tsea === null ? {} : { tsea }), ...data }));
 if (tablesChanged) {
   const msg = `${tablesChanged}: munstergaapps.ie may have changed (${tfail} check${tfail > 1 ? 's' : ''} in a row). Games saved, last tables kept.`;
   if (tfail % 24 === 1 || byHand) { console.error(msg); process.exit(1); }
