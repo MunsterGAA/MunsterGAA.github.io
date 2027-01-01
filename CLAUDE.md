@@ -33,7 +33,7 @@ the saved Score Tracker at once, and that moves itself to /index.html: the 4 sec
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v35 → v36 …), `fixtures/sw.js` (fx-v75 → fx-v76 …) and/or
+1. Change `VERSION` in `sw.js` (v36 → v37 …), `fixtures/sw.js` (fx-v76 → fx-v77 …) and/or
    `schools/sw.js` (sc-v25 → sc-v26 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
@@ -191,7 +191,8 @@ as the old one, and the Score Tracker could store the old page under the new ver
   right day.
 - Staff mode: tapping the crest five times shows the Keep score buttons and the Score
   Tracker link on that phone only. Keep score opens the tracker with
-  `?home&away&match&note&fx&day&day2`.
+  `?home&away&match&note&fx&day&day2`, and `tv` (the game's channels in `TV`) and `sp` (its sponsor's file name, from
+  `SPONSORS`), which tick "Live on" and "Sponsor" for the tracker's photo.
 - A game counts as played 3 hours after its throw-in time (unless a live score says it's still on): it leaves
   Fixtures and Next match, and with no result yet it shows "Result to follow" in Results (no TV line).
 - Live scores are fetched as soon as the app opens (not after the whole feed has loaded), so an old saved
@@ -348,9 +349,23 @@ as the old one, and the Score Tracker could store the old page under the new ver
 - Clock, goals and points, wides, frees, 65s/45s, penalties, cards, players, match log,
   photo with the score added, and sharing to X and WhatsApp. All the share texts (the result, the scorers, the match
   log) give the minute now, redrawn as each minute starts.
-- Photo with the score: a top banner with the match name, and a bottom banner with the crest,
-  both teams and scores on one line, and the half and minute on the right (`PSTYLE='line'`,
-  the owner's choice). The crest is `CREST_DARK`, cut from the munster.gaa.ie logo. The photo belongs to the match it
+- Photo with the score (the owner's layout, 2 Jan 2027; until then a second banner along the bottom held the score):
+  a top banner with the match name. Under it, from the left and straight on the photo with no backing: the crest, both
+  teams and scores, then the half over the minute. Each letter has a dark edge and a soft shadow, so it reads on a pale
+  photo too; the letters are 4 units tall (a unit is a hundredth of the photo's width), the owner's choice over 4.6.
+  On the right of that row, "Live on" and the logos of the channels ticked, on a dark backing that fades away into the
+  photo (the owner's pick of three looks; with no backing the RTÉ logo is hard to read on grass). When the two don't
+  fit on one row (long club names, several channels on an upright photo) "Live on" drops under the score. The sponsor's
+  logo, if ticked, is bottom right. "Live on" is left off at full time (the game is no longer live); the sponsor stays.
+- The ticks: two rows under Share the result, above Take photo. "Sponsor" (one at a time: `SPC`, saved with the match as
+  `sp`) and "Live on" (any number: `TVC`, saved as `tv`). Keep score ticks both from the Fixtures app's lists. Spórt TG4
+  and YouTube are separate ticks (the owner's wish): the Fixtures app's "sporttg4", Spórt TG4 on YouTube, ticks both.
+  The logos are copies of the Fixtures app's, in `tv/` and `sponsors/` at the top of the site and listed in `sw.js`, so
+  the Score Tracker has them with no signal (its `sw.js` leaves `/fixtures/` alone): a new logo goes in both folders and
+  both lists. `tv/sporttg4.png` and `tv/youtube.png` are the two halves of the Fixtures app's joined logo, with the
+  YouTube word turned white, as YouTube's own logo is on a dark background. The ticks are marked `data-pick`: `data-k`
+  is the scoring buttons', and a tick marked that way was taken for a score.
+- The crest on the photo is `CREST_DARK`, cut from the munster.gaa.ie logo. The photo belongs to the match it
   was added in: switching match, New match, Close or a Keep score link takes it away (it used to be redrawn with the
   other match's teams and score). A file that can't be opened says so in the pop-up message at the bottom.
 - Tapping a team's score lists its goals and points so one can be removed (disallowed scores).
@@ -465,6 +480,7 @@ as the old one, and the Score Tracker could store the old page under the new ver
 - The official crest as a large file, the version for a white background, to sharpen the crest in the two apps'
   white headers (asked 31 Dec 2026).
 - Sponsors' logos for the McGrath Cup and the Munster senior hurling and football championships, if they get sponsors.
+- "One or two more" sponsors' logos for the Score Tracker's photo (the owner, 2 Jan 2027): a tick is added for each.
 - Confirming the head-to-head tie-break rule.
 - Fixtures tab without the Next match box (it repeats the first game in the list), its countdown ("In 3 days",
   "Today") moved to the day's heading: mocked up 30 Dec 2026 (commit 64ea75a has it), the owner is still deciding.

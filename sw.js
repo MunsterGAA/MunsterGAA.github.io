@@ -1,12 +1,17 @@
 // Keeps the app working with no signal: everything is stored on the phone
 // after the first visit. Change VERSION whenever you upload new files.
-const VERSION = 'v35';
+const VERSION = 'v36';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'fonts/barlow-400.woff2', 'fonts/barlow-600.woff2',
   'fonts/barlow-condensed-600.woff2', 'fonts/barlow-condensed-800.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
-  'icons/apple-touch-icon.png', 'icons/favicon-32.png'
+  'icons/apple-touch-icon.png', 'icons/favicon-32.png',
+  // "Live on" logos for the photo (tv/ and sponsors/ hold copies of the Fixtures app's files: keep them in step)
+  'tv/streamsport.png', 'tv/tg4.png', 'tv/sporttg4.png', 'tv/youtube.png', 'tv/gaaplus.png', 'tv/rte.png',
+  // sponsors' logos for the photo
+  'sponsors/coop.png', 'sponsors/aib-club.png', 'sponsors/fulfil-u20-hurling.png', 'sponsors/dalata-u20-football.png',
+  'sponsors/electric-ireland-minor-hurling.png', 'sponsors/electric-ireland-minor-football.png'
 ];
 self.addEventListener('install', e => {
   // Each file is checked with GitHub (no-cache), not taken from the copy a phone's browser keeps for 10 minutes: a new

@@ -260,6 +260,11 @@ dialog .row{justify-content:flex-end}
 .chk{display:flex;gap:10px;align-items:center;margin-bottom:14px;color:var(--muted)}.chk input{min-height:0;width:20px;height:20px;accent-color:var(--lamp)}
 
 /* photo */
+.pick{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.pick span{color:var(--dim);font-size:14px;flex:1 0 100%}
+.pick button{min-height:40px;padding:0 10px;border-radius:999px;font-size:14px;background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
+.pick button[aria-pressed=true]{background:var(--lamp);color:var(--navy);box-shadow:none}
+.pick button[aria-pressed=true]::before{content:"✓";font-weight:800}
 .phadd{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .addph{width:100%;background:transparent;box-shadow:inset 0 0 0 1px #f7c83c80;color:var(--lamp)}
 .phbox{display:flex;flex-direction:column;gap:8px}
@@ -395,6 +400,8 @@ footer a{color:var(--lamp)}
   <a class="btn wa" id="walink" href="#" target="_blank" rel="noopener">WhatsApp</a>
  </div>
  <span class="copied" id="copied" aria-live="polite"></span>
+ <div class="pick" id="sppick" role="group" aria-labelledby="splab"><span id="splab">Sponsor (goes on the photo)</span></div>
+ <div class="pick" id="tvpick" role="group" aria-labelledby="tvlab"><span id="tvlab">Live on (goes on the photo)</span></div>
  <div class="phadd">
   <label class="btn addph" for="phcam"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Take photo</label>
   <label class="btn addph" for="phfile"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m20.5 16-5-5-8.5 8.5"/></svg>Choose photo</label>
@@ -525,7 +532,7 @@ const PHASES=['Before throw-in','1st half','Half-time','2nd half','Full time','E
 const inPlayPh=p=>p===1||p===3||p===6||p===8;
 const etLen=()=>S.etLen||10; // minutes in each half of extra time
 const newClock=()=>({phase:0,run:false,acc:0,since:0,hist:[]});
-const def=()=>({v:2,title:'',note:'',logo:'',ask:true,players:[{},{}],len:35,etLen:10,wa:'',teams:[{name:'Team A',color:'#d4232b'},{name:'Team B',color:'#1d5fbf'}],log:[],clock:newClock()});
+const def=()=>({v:2,title:'',note:'',logo:'',ask:true,players:[{},{}],len:35,etLen:10,wa:'',tv:[],sp:'',teams:[{name:'Team A',color:'#d4232b'},{name:'Team B',color:'#1d5fbf'}],log:[],clock:newClock()});
 let S;
 
 function migrate(x){
@@ -543,9 +550,35 @@ function migrate(x){
   }
   return {...def(),teams:x.teams,log,clock:{...newClock(),phase:half===2?2:0}};
 }
+// "Live on" on the photo: where the match is shown, ticked under Share the result (Keep score ticks it from the
+// Fixtures app's list). The logos are the Fixtures app's (fixtures/tv/), kept in tv/ as well so that this app has them
+// with no signal; Spórt TG4 and YouTube are the two halves of its joined logo, and the YouTube word is white here, as
+// YouTube's own logo is on a dark background. s: a logo drawn smaller than the rest.
+const TVC={
+ streamsport:{name:'StreamSport',src:'tv/streamsport.png'},
+ tg4:{name:'TG4',src:'tv/tg4.png'},
+ sporttg4:{name:'Spórt TG4',src:'tv/sporttg4.png'},
+ youtube:{name:'YouTube',src:'tv/youtube.png',s:.78},
+ gaaplus:{name:'GAA+',src:'tv/gaaplus.png'},
+ rte:{name:'RTÉ',src:'tv/rte.png',s:.9},
+};
+// only channels the app has a logo for, each once, in the list's order
+const tvList=v=>Array.isArray(v)?Object.keys(TVC).filter(k=>v.includes(k)):[];
+// The sponsor's logo on the photo: one at a time, ticked the same way (Keep score ticks the competition's). The
+// Fixtures app's files (fixtures/sponsors/), kept in sponsors/ as well; a key is the file's name.
+const SPC={
+ 'coop':'Co-Op',
+ 'aib-club':'AIB Club',
+ 'fulfil-u20-hurling':'Fulfil U20H',
+ 'dalata-u20-football':'Dalata U20F',
+ 'electric-ireland-minor-hurling':'Electric Ireland MH',
+ 'electric-ireland-minor-football':'Electric Ireland MF',
+};
+const spKey=v=>typeof v==='string'&&Object.prototype.hasOwnProperty.call(SPC,v)?v:'';
+const SPAREA=56; // how much of the photo a sponsor's logo covers, in the photo's own units squared (a "Live on" logo covers about as much)
 const isCol=c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c);
 // a colour that isn't a colour (a damaged save) would stop the app drawing: put the default back
-function cleanCols(m){const d=def().teams;(m.teams||[]).forEach((t,i)=>{if(t&&!isCol(t.color))t.color=(d[i]||d[1]).color});return m}
+function cleanCols(m){const d=def().teams;(m.teams||[]).forEach((t,i)=>{if(t&&!isCol(t.color))t.color=(d[i]||d[1]).color});m.tv=tvList(m.tv);m.sp=spKey(m.sp);return m}
 function load(saved){
   if(saved&&saved.teams)return cleanCols(migrate(saved));
   try{return cleanCols(migrate(JSON.parse(localStorage.getItem(KEY))))}catch(e){return def()}
@@ -861,6 +894,21 @@ const logoSrc=()=>CREST;
 function drawLogo(){$('logobtn').src=CREST}
 
 /* ---------- photo with score strip ---------- */
+const LOGO={};
+async function logo(src){if(!LOGO[src])LOGO[src]=await loadImg(src).catch(()=>null);return LOGO[src]} // one that didn't load is tried again next time
+const tvLoad=async k=>{const img=await logo(TVC[k].src);return img&&{img,s:TVC[k].s||1}};
+const chips=(id,names)=>$(id).insertAdjacentHTML('beforeend',Object.keys(names).map(k=>`<button type="button" data-pick="${k}" aria-pressed="false">${esc(names[k])}</button>`).join(''));
+chips('sppick',SPC);chips('tvpick',Object.fromEntries(Object.keys(TVC).map(k=>[k,TVC[k].name])));
+function drawTv(){
+  for(const b of $('tvpick').querySelectorAll('button'))b.setAttribute('aria-pressed',S.tv.includes(b.dataset.pick));
+  for(const b of $('sppick').querySelectorAll('button'))b.setAttribute('aria-pressed',S.sp===b.dataset.pick);
+}
+$('tvpick').onclick=$('sppick').onclick=ev=>{
+  const b=ev.target.closest('button');if(!b)return;const k=b.dataset.pick;
+  if(ev.currentTarget.id==='sppick')S.sp=S.sp===k?'':spKey(k);                  // one sponsor: another tick takes its place
+  else S.tv=S.tv.includes(k)?S.tv.filter(t=>t!==k):tvList([...S.tv,k]);
+  drawTv();save();if(photo)queuePhoto();
+};
 let photo=null,crestImg=null,crestSrc='',blob=null,phTimer=0,phRun=0;
 const phName=()=>`${nm(0)} v ${nm(1)} ${tagText()||'score'}`.replace(/[^\w\- ]+/g,'').replace(/\s+/g,'-').toLowerCase()+'.jpg';
 const canShareFiles=()=>{try{return !!navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'],{type:'image/jpeg'})],'t.jpg',{type:'image/jpeg'})]})}catch(e){return false}};
@@ -880,14 +928,16 @@ $('phcam').onchange=$('phfile').onchange=async ev=>{
 $('phdel').onclick=()=>{photo=null;blob=null;$('phbox').hidden=true;$('phimg').removeAttribute('src');$('phmsg').textContent=''};
 function queuePhoto(){clearTimeout(phTimer);phTimer=setTimeout(drawPhoto,250)}
 function fit(x,txt,font,max){let sz=font[1];do{x.font=`${font[0]} ${sz}px ${font[2]}`;if(x.measureText(txt).width<=max)break;sz*=.94}while(sz>8);return sz}
-// The photo gets two banners: the match name across the top, and along the bottom the crest,
-// both teams and scores, and the half and minute on the right.
-const PSTYLE='line'; // 'line': both teams on one line (chosen by Munster GAA); 'board': teams on two rows, like a scoreboard
+// The photo gets the match name in a banner across the top. Under it, straight on the photo (the owner's layout,
+// 2 Jan 2027; until then a second banner along the bottom held them): the crest, both teams and scores, then the half
+// over the minute; "Live on" on the right; and the sponsor's logo bottom right.
 async function drawPhoto(){
   if(!photo)return;const run=++phRun;
   try{await Promise.all([document.fonts.load('800 40px "Barlow Condensed"'),document.fonts.load('600 20px Barlow'),document.fonts.load('600 20px "Barlow Condensed"')])}catch(e){}
   const src=logoSrc()===CREST?CREST_DARK:logoSrc();
   if(src!==crestSrc){crestSrc=src;crestImg=src?await loadImg(src).catch(()=>null):null}
+  const marks=S.clock.phase===4?[]:(await Promise.all(S.tv.map(tvLoad))).filter(Boolean); // not at full time: the game is no longer live
+  const spImg=S.sp?await logo('sponsors/'+S.sp+'.png'):null;
   if(run!==phRun||!photo)return;
   const pw=photo.width,ph=photo.height,W=Math.min(pw,1600),H=Math.round(ph*W/pw);
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
@@ -903,59 +953,65 @@ async function drawPhoto(){
     const sz=fit(x,title,['600',u*4.4,'Barlow, sans-serif'],W-pad*2);
     x.font=`600 ${sz}px Barlow, sans-serif`;x.fillStyle='#fff';x.textAlign='center';x.fillText(title,W/2,(th-line)/2+u*.2);x.textAlign='left';
   }
-  // bottom banner
-  const board=PSTYLE==='board',bh=u*(board?20:15),y0=H-bh;
-  navy(y0,H,false);x.fillStyle='#f7c83c';x.fillRect(0,y0,W,line);
-  const top=y0+line,inner=bh-line;
-  let left=pad;
-  if(crestImg){
-    const ch=inner*.8,cw=ch*crestImg.width/crestImg.height,cy=top+(inner-ch)/2;
-    x.save();x.shadowColor='rgba(0,0,0,.5)';x.shadowBlur=u*1.2;x.shadowOffsetY=u*.25;
-    x.drawImage(crestImg,pad,cy,cw,ch);x.restore();left=pad+cw+u*3}
-  // right: the half, and the minute under it
-  const p=S.clock.phase,min=minuteNow();
-  const t1=['','1st half','Half-time','2nd half','Full time','Extra time next','ET 1st half','ET half-time','ET 2nd half'][p]||'';
-  const t2=inPlayPh(p)&&min?`${min} min${min==='1'?'':'s'}`:p===4&&S.clock.et?'AET':'';
-  let right=W-pad;
-  if(t1){
-    const s1=u*(t2?3.4:4.2),s2=u*5;
-    x.font=`600 ${s1}px "Barlow Condensed", sans-serif`;let tw=x.measureText(t1.toUpperCase()).width;
-    if(t2){x.font=`800 ${s2}px "Barlow Condensed", sans-serif`;tw=Math.max(tw,x.measureText(t2).width)}
-    const cx=W-pad-tw/2,mid=top+inner/2;x.textAlign='center';
-    if(t2){
-      x.font=`600 ${s1}px "Barlow Condensed", sans-serif`;x.fillStyle='#cfe0f0';x.fillText(t1.toUpperCase(),cx,mid-s2*.55);
-      x.font=`800 ${s2}px "Barlow Condensed", sans-serif`;x.fillStyle='#f7c83c';x.fillText(t2,cx,mid+s1*.55);
-    }else{x.font=`600 ${s1}px "Barlow Condensed", sans-serif`;x.fillStyle='#f7c83c';x.fillText(t1.toUpperCase(),cx,mid)}
-    x.textAlign='left';
-    right=W-pad-tw-u*3;x.fillStyle='rgba(255,255,255,.25)';x.fillRect(right+u*1.5-u*.15,top+inner*.2,u*.3,inner*.6);
+  const ty=title?u*9.5:0;                                // where the top banner ends
+  const cph=S.clock.phase,min=minuteNow();
+  const t1=(['','1st half','Half-time','2nd half','Full time','Extra time next','ET 1st half','ET half-time','ET 2nd half'][cph]||'').toUpperCase();
+  const t2=inPlayPh(cph)&&min?`${min} min${min==='1'?'':'s'}`:cph===4&&S.clock.et?'AET':'';
+  const T=[tally(0),tally(1)],parts=[0,1].map(i=>({name:stripName(nm(i)).toUpperCase(),sc:T[i].sc,col:S.teams[i].color}));
+  const f8=sz=>`800 ${sz}px "Barlow Condensed", sans-serif`,f6=sz=>`600 ${sz}px "Barlow Condensed", sans-serif`;
+  const wd=(font,t)=>{x.font=font;return x.measureText(t).width};
+  const ca=crestImg?crestImg.width/crestImg.height:0;
+  // "Live on": how wide it is (several logos on an upright photo: all a little smaller)
+  let k=1,lw=0;const lab='LIVE ON',lsize=()=>lw=u*k*2.4+wd(f6(u*2.7*k),lab)+marks.reduce((w,m)=>w+u*k*1.6+u*k*3.8*m.s*m.img.width/m.img.height,0)+u*k*2.4;
+  if(marks.length&&lsize()>W*.72){k=W*.72/lw;lsize()}
+  // The score, under the top banner from the left: the crest, both teams and scores, then the half over the minute.
+  // No backing (the owner's choice): each letter has a dark edge and a soft shadow, so it reads on a pale photo too.
+  // z: its size (1 is full size: letters 4 units tall, the owner's choice over 4.6).
+  const sh=u*8.6;
+  const need=z=>{const ts=u*4*z;let w=pad+(crestImg?sh*.76*ca+u*2*z:0);
+    parts.forEach((q,i)=>{w+=(i?u*2.8*z:0)+u*2*z+wd(f8(ts),q.name)+u*1.1*z+wd(f8(ts),q.sc)});
+    if(t1)w+=u*4*z+Math.max(wd(f6(u*(t2?2.5:3.2)*z),t1),t2?wd(f8(u*3.7*z),t2):0);
+    return w+u*2.4*z};
+  // beside "Live on" when both fit on one row (a little smaller if need be); if not, the row to itself and "Live on" under it
+  let z=1,below=false;const room=marks.length?W-lw-u*2:W;
+  while(need(z)>room&&z>.3)z*=.98;
+  if(marks.length&&z<.82){below=true;z=1;while(need(z)>W&&z>.3)z*=.98}
+  {
+    x.save();x.shadowColor='rgba(0,0,0,.8)';x.shadowBlur=u*.9;x.shadowOffsetY=u*.18;x.lineJoin='round';x.strokeStyle='rgba(3,22,40,.8)';
+    const put=(t,sz,px,py,col,f=f8)=>{x.font=f(sz);x.lineWidth=sz*.13;x.strokeText(t,px,py);x.fillStyle=col;x.fillText(t,px,py);return x.measureText(t).width}; // draws it, and says how wide it was
+    let cx=pad;const my=ty+sh/2,ts=u*4*z;x.textAlign='left';
+    if(crestImg){const ch=sh*.76,cw=ch*ca;x.save();x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=u;x.shadowOffsetY=u*.2;x.drawImage(crestImg,cx,my-ch/2,cw,ch);x.restore();cx+=cw+u*2*z}
+    parts.forEach((q,i)=>{
+      if(i)cx+=u*2.8*z;
+      x.fillStyle=q.col;x.fillRect(cx,my-ts*.36,u*1.1*z,ts*.72);cx+=u*2*z;
+      cx+=put(q.name,ts,cx,my+ts*.04,'#fff')+u*1.1*z;
+      cx+=put(q.sc,ts,cx,my+ts*.04,'#f7c83c');
+    });
+    if(t1){
+      cx+=u*2*z;x.fillStyle='rgba(255,255,255,.28)';x.fillRect(cx-u*.12,ty+sh*.24,u*.24,sh*.52);cx+=u*2*z;
+      const s1=u*(t2?2.5:3.2)*z,s2=u*3.7*z,bw=Math.max(wd(f6(s1),t1),t2?wd(f8(s2),t2):0),mx=cx+bw/2;x.textAlign='center';
+      if(t2){put(t1,s1,mx,my-s2*.5,'#fff',f6);put(t2,s2,mx,my+s1*.66,'#f7c83c')}
+      else put(t1,s1,mx,my,'#f7c83c',f6);
+      x.textAlign='left';
+    }
+    x.restore();
   }
-  // middle: the teams and scores
-  const T=[tally(0),tally(1)];
-  const parts=[0,1].map(i=>({name:stripName(nm(i)).toUpperCase(),sc:T[i].sc,col:S.teams[i].color}));
-  const avail=right-left,bar=u*1.5,gap=u*1.4;
-  const f=sz=>`800 ${sz}px "Barlow Condensed", sans-serif`;
-  if(board){
-    // two rows: colour, name, then the score lined up on the right
-    let sz=u*6.4;const need=sz=>{x.font=f(sz);const sw=Math.max(...parts.map(q=>x.measureText(q.sc).width));return Math.max(...parts.map(q=>x.measureText(q.name).width))+bar+gap+u*3+sw};
-    while(need(sz)>avail&&sz>8)sz*=.95;
-    x.font=f(sz);const sw=Math.max(...parts.map(q=>x.measureText(q.sc).width));
-    parts.forEach((q,i)=>{
-      const ly=top+inner*(i?.71:.29)+sz*.04;
-      x.fillStyle=q.col;x.fillRect(left,ly-sz*.36,bar,sz*.72);
-      x.fillStyle='#fff';x.fillText(q.name,left+bar+gap,ly);
-      x.fillStyle='#f7c83c';x.textAlign='right';x.fillText(q.sc,left+avail,ly);x.textAlign='left';
-    });
-  }else{
-    // one line, centred: colour, name, score, then the other team
-    const measure=sz=>{let w=0;x.font=f(sz);for(const q of parts)w+=bar+gap+x.measureText(q.name).width+u*1.6+x.measureText(q.sc).width;return w+u*4};
-    let sz=u*6.4;while(measure(sz)>avail&&sz>8)sz*=.95;
-    let cx=left+(avail-measure(sz))/2;x.font=f(sz);const ly=top+inner/2+sz*.04;
-    parts.forEach((q,i)=>{
-      if(i)cx+=u*4;
-      x.fillStyle=q.col;x.fillRect(cx,ly-sz*.36,bar,sz*.72);cx+=bar+gap;
-      x.fillStyle='#fff';x.fillText(q.name,cx,ly);cx+=x.measureText(q.name).width+u*1.6;
-      x.fillStyle='#f7c83c';x.fillText(q.sc,cx,ly);cx+=x.measureText(q.sc).width;
-    });
+  const ly=below?ty+sh:ty,lh0=below?u*k*6.4:sh;          // "Live on": on the score's row, as tall as it; or under it
+  // "Live on" and the logos ticked: small, on the right, on a dark backing that fades away into the photo on its left
+  // (the owner's choice of three looks, 1 Jan 2027; with no backing the RTÉ logo is hard to read on grass)
+  if(marks.length){
+    const x0=W-lw,my=ly+lh0/2,lead=u*k*9;
+    const g=x.createLinearGradient(x0-lead,0,W,0);g.addColorStop(0,'rgba(3,22,40,0)');g.addColorStop(lead/(lw+lead),'rgba(3,22,40,.66)');g.addColorStop(1,'rgba(3,22,40,.84)');
+    x.fillStyle=g;x.fillRect(x0-lead,ly,lw+lead,lh0);
+    let cx=x0+u*k*2.4;x.font=f6(u*2.7*k);x.fillStyle='#fff';x.textAlign='left';x.fillText(lab,cx,my+u*k*.15);cx+=x.measureText(lab).width;
+    for(const m of marks){cx+=u*k*1.6;const lh=u*k*3.8*m.s,mw=lh*m.img.width/m.img.height;x.drawImage(m.img,cx,my-lh/2,mw,lh);cx+=mw}
+  }
+  // the sponsor's logo ticked: bottom right. The logos are wide ones and tall badges: each is drawn to cover about the
+  // same area, so none looks bigger than the rest (a tall badge a little more: its lettering is smaller)
+  if(spImg){
+    const a=spImg.width/spImg.height,h=u*Math.sqrt((a<1?SPAREA*1.3:SPAREA)/a),w=h*a;
+    x.save();x.shadowColor='rgba(0,0,0,.55)';x.shadowBlur=u*1.2;x.shadowOffsetY=u*.25;
+    x.drawImage(spImg,W-pad-w,H-pad-h,w,h);x.restore();
   }
   blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));
   if(run!==phRun)return;
@@ -1220,7 +1276,7 @@ function readFixture(){
   const q=new URLSearchParams(location.search),home=q.get('home'),away=q.get('away');
   if(!home||!away)return null;
   history.replaceState(null,'',location.pathname);
-  return {home,away,match:q.get('match')||'',note:q.has('note')?q.get('note'):null,fx:q.get('fx')||'',day:q.get('day')||'',day2:q.get('day2')||''};
+  return {home,away,match:q.get('match')||'',note:q.has('note')?q.get('note'):null,fx:q.get('fx')||'',day:q.get('day')||'',day2:q.get('day2')||'',tv:(q.get('tv')||'').split(','),sp:q.get('sp')||''};
 }
 function setUp(M,p){
   M.log=[];M.clock=newClock();M.players=[{},{}];M.note='';M.live=false;M.fx=p.fx;M.fxt=[p.home,p.away];$('phdel').onclick();
@@ -1233,6 +1289,8 @@ function setUp(M,p){
   if(same()){const i=cty[1]&&!cty[0]?0:1,D=def().teams.map(t=>t.color);M.teams[i].color=D[i];if(same())M.teams[i].color=D[1-i]}
   M.title=p.match||M.title;if(p.note!=null)M.note=p.note;
   M.day=p.day||'';M.day2=p.day2||p.day||'';
+  M.tv=tvList(p.tv.includes('sporttg4')?[...p.tv,'youtube']:p.tv); // the Fixtures app's "sporttg4" is Spórt TG4 on YouTube: both ticks
+  M.sp=spKey(p.sp);
 }
 const allMatches=()=>[S,...OTHERS].sort((a,b)=>(a.id||0)-(b.id||0));
 const matchName=M=>withS(M,()=>nm(0)+' v '+nm(1));
@@ -1297,7 +1355,7 @@ function nowScoring(){
 }
 function redrawAll(){
   drawTeams();drawCtl();drawLogo();
-  $('title').value=S.title;drawLen();$('note').value=S.note;
+  $('title').value=S.title;drawLen();$('note').value=S.note;drawTv();
   render();drawLive();drawStrip();
 }
 const stripName=n=>n.replace(/\s*\(.*?\)\s*/g,' ').trim();

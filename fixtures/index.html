@@ -1096,6 +1096,8 @@ async function share(f){
 function keepScore(f){
  const when=f.weekend?weekendLabel(f.date):fmtShort(f.date)+(f.time?', '+fmtTime(f.time):'');
  const q=new URLSearchParams({home:name(f.home),away:name(f.away),match:f.compName+(f.round?' – '+f.round:''),note:when+(f.venue?', '+f.venue:''),fx:f.id,day:f.weekend?addDays(f.date,-1):f.date,day2:f.date});
+ if(TV[f.id])q.set('tv',TV[f.id].join(',')); // "Live on" for the Score Tracker's photo
+ const sp=sponsorOf(f.compName);if(sp)q.set('sp',sp.src.replace(/^sponsors\/|\.png$/g,'')); // and the sponsor's logo: the file's name
  location.href='../index.html?'+q;
 }
 document.addEventListener('click',e=>{
