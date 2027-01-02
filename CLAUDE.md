@@ -195,9 +195,9 @@ own, so the phone's browser could hand back its 10-minute-old copy of the page, 
   carries it (not the description, `custom_fields` or `/wp/v2/tribe_events`), and the web pages send no permission for
   another site's app to read them: so a phone can't pick it up. The job `.github/workflows/referees.yml` runs
   `fixtures/refs.mjs` every hour (7am–10pm UTC) and once at night. It reads the feed for the games from yesterday to
-  28 days ahead, then at most 8 Details pages (`PER_RUN`): first those of games whose "last changed" time in the feed
+  28 days ahead, then at most 6 Details pages (`PER_RUN`): first those of games whose "last changed" time in the feed
   has moved since the page was last read (adding a referee moves it: so it was for all 15 named on 2 Jan 2027), then
-  those last read over 12 hours ago (`AGAIN`), the longest ago first. They are read one at a time, 2 seconds apart,
+  those last read over 12 hours ago (`AGAIN`), the longest ago first. They are read one at a time, 4 seconds apart,
   and the run stops at the first page that doesn't answer; what wasn't read comes first on the next run. The reason:
   munster.gaa.ie stops answering a machine that asks for too much at once. The job's first two runs on GitHub (2 Jan
   2027, every page at once) got 17 pages, then 14, and then no connection at all for a while ("fetch failed"); all 19

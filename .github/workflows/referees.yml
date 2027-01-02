@@ -5,7 +5,7 @@
 # not read the pages themselves. The copy is kept on its own branch, "referees-data", so it never gets in the
 # way of changes to the apps. The Fixtures app reads it from raw.githubusercontent.com.
 # A run reads only the pages of games the website has changed since, then those last read over 12 hours ago:
-# 8 pages at most, one at a time and 2 seconds apart (the website stops answering a machine that asks for more
+# 6 pages at most, one at a time and 4 seconds apart (the website stops answering a machine that asks for more
 # at once); see fixtures/refs.mjs.
 # If munster.gaa.ie doesn't answer, the run ends quietly and keeps the last copy; after 12 hours of that it fails
 # (GitHub then emails the owner), then about once a day. If the website has changed so that the referees can't
