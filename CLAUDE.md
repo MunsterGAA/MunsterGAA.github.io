@@ -33,7 +33,7 @@ the saved Score Tracker at once, and that moves itself to /index.html: the 4 sec
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v41 → v42 …), `fixtures/sw.js` (fx-v81 → fx-v82 …) and/or
+1. Change `VERSION` in `sw.js` (v41 → v42 …), `fixtures/sw.js` (fx-v82 → fx-v83 …) and/or
    `schools/sw.js` (sc-v26 → sc-v27 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
@@ -136,7 +136,9 @@ own, so the phone's browser could hand back its 10-minute-old copy of the page, 
   embedded pages or forms; a YouTube video becomes a link). Back (the phone's or the app's) closes it; Share sends
   the munster.gaa.ie link. With Live showing there are five tabs: a small phone set to bigger text gets smaller tab
   words (`fitActs()`).
-- `MANUAL`: results typed in by hand, for games munster.gaa.ie never posts a result for.
+- `MANUAL`: results typed in by hand, for games munster.gaa.ie never posts a result for, or hasn't yet: by fixture id, or for a
+  club game by the website's event number (`ev94762`, Canovee 0-14 Ardagh 1-10, from the owner on 2 Jan 2027). The
+  website's own result always comes first once it is there.
 - Advert card (live 31 Dec 2026, the owner's wish; the Fixtures app only): one space for an advert in the list of
   games, after the first day's games (after the last game when there is only one day's), on Fixtures, Results and
   Next 7 days; not on Live, Tables or News, nor when there are no games to list. Until an advert is sold it shows the

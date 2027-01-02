@@ -477,10 +477,12 @@ const CHANNELS={
  sporttg4:{name:'Spórt TG4 on YouTube',src:'tv/sporttg4-youtube.png',h:18},
  rte:{name:'RTÉ',src:'tv/rte.png',h:14},
 };
-/* Results typed in by hand, for a game munster.gaa.ie never posts a result for.
-   By fixture id: 'mhl-a1':{h:[1,20],a:[0,18]} means home 1-20, away 0-18.
-   For a level knockout game add winner:'Team name'. */
+/* Results typed in by hand, for a game munster.gaa.ie never posts a result for, or hasn't yet.
+   By fixture id: 'mhl-a1':{h:[1,20],a:[0,18]} means home 1-20, away 0-18; a club game by its munster.gaa.ie
+   event number ('ev94762'). For a level knockout game add winner:'Team name'.
+   A result on munster.gaa.ie always comes first: one typed here shows only until the website has its own. */
 const MANUAL={
+ 'ev94762':{h:[0,14],a:[1,10]}, // Canovee (Cork) 0-14 Ardagh (Mayo) 1-10, All-Ireland Junior Club Football semi-final, 2 Jan 2027 (from the owner, before the website had it)
 };
 const TV={
  // McGrath Cup: group games on StreamSport, final on TG4
