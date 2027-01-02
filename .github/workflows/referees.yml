@@ -4,7 +4,8 @@
 # The website names the referee on the game's page but leaves it out of the feed the app reads, and a phone may
 # not read the pages themselves. The copy is kept on its own branch, "referees-data", so it never gets in the
 # way of changes to the apps. The Fixtures app reads it from raw.githubusercontent.com.
-# An hourly run reads only the pages of games the website has changed since; see fixtures/refs.mjs.
+# An hourly run reads only the pages of games the website has changed since, and those last read over 6 hours
+# ago, one at a time and a second apart; see fixtures/refs.mjs.
 # If munster.gaa.ie doesn't answer, the run ends quietly and keeps the last copy; after 12 hours of that it fails
 # (GitHub then emails the owner), then about once a day. If the website has changed so that the referees can't
 # be read, it fails at once, then about once a day. The copy is saved even when a run fails.

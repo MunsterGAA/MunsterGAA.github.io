@@ -7,9 +7,10 @@
 //   node fixtures/refs.mjs [file] [--full]
 //
 // Each run reads the website's feed for the games from yesterday to 28 days ahead, then the Details page of each
-// game whose "last changed" time in the feed has moved since its page was last read (adding a referee moves it).
-// Every page is read again when the last full read is over 6 hours old, at night, and with --full.
-// A referee once read is kept for the season, so it still shows on the result.
+// game whose "last changed" time in the feed has moved since its page was last read (adding a referee moves it),
+// and of each game whose page was last read over 6 hours ago. With --full (at night) every page is read.
+// The pages are read one at a time, a second apart; if two in a row don't answer the run stops there, and the
+// pages not read come first on the next run. A referee once read is kept for the season, so it still shows on the result.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 
 const SITE = 'https://munster.gaa.ie';
@@ -33,8 +34,8 @@ let old = null;
 try { if (existsSync(file)) old = JSON.parse(readFileSync(file, 'utf8')); } catch { console.log('::warning::The last copy could not be read: starting again from the website.'); }
 const had = old && typeof old === 'object' && !Array.isArray(old);
 const last = { refs: map(had && old.refs, isName), days: map(had && old.days, isDay), seen: map(had && old.seen, s => typeof s === 'string' && s.length < 40),
-  full: had && typeof old.full === 'string' ? old.full : '', trouble: had && old.trouble && typeof old.trouble === 'object' ? old.trouble : null };
-const full = args.includes('--full') || hoursSince(last.full) > 6;
+  at: map(had && old.at, s => typeof s === 'string' && s.length < 30), trouble: had && old.trouble && typeof old.trouble === 'object' ? old.trouble : null };
+const full = args.includes('--full');
 
 // ---------- reading the website ----------
 class Unreachable extends Error {} // munster.gaa.ie didn't answer: a fault there, or on the way
@@ -86,14 +87,14 @@ function referee(html) {
 }
 async function readPage(g) {
   try { return referee(await get(g.url)); }
-  catch (e) { return { fail: e.message }; } // no answer, or the page has gone (the game taken off the website since the feed was read)
+  catch (e) { return { fail: e.message, gone: e instanceof Changed }; } // no answer; or the page has gone (the game taken off the website since the feed was read)
 }
 
 // ---------- saving, and when a run fails (GitHub then emails the owner) ----------
 function save(s) {
   const refs = {}, days = {}, gone = plus(today, -KEEP);
   for (const id of Object.keys(s.refs).sort((a, b) => a - b)) if (!(s.days[id] < gone)) { refs[id] = s.refs[id]; if (s.days[id]) days[id] = s.days[id]; }
-  const out = { checked: s.checked, full: s.full, refs, days, seen: s.seen };
+  const out = { checked: s.checked, refs, days, seen: s.seen, at: s.at };
   if (s.trouble) out.trouble = s.trouble;
   writeFileSync(file, JSON.stringify(out) + '\n');
 }
@@ -109,7 +110,7 @@ function trouble(kind, msg, state) {
 }
 
 // ---------- the run ----------
-const keep = { checked: had && typeof old.checked === 'string' ? old.checked : '', full: last.full, refs: last.refs, days: last.days, seen: last.seen };
+const keep = { checked: had && typeof old.checked === 'string' ? old.checked : '', refs: last.refs, days: last.days, seen: last.seen, at: last.at };
 let games;
 try { games = await readFeed(); }
 catch (e) {
@@ -117,16 +118,26 @@ catch (e) {
   else trouble('miss', `munster.gaa.ie didn't answer (${e.message}).`, keep);
   process.exit();
 }
-const todo = games.filter(g => full || !g.mod || last.seen[g.id] !== g.mod);
-const res = new Map(); let cut = false;
+// the pages to read: first those the website has changed since they were read (or never read), then those last
+// read over 6 hours ago, the longest ago first
+const moved = g => full || !g.mod || last.seen[g.id] !== g.mod, age = g => hoursSince(last.at[g.id]);
+const todo = [...games.filter(moved), ...games.filter(g => !moved(g) && age(g) > 6).sort((a, b) => (age(b) === age(a) ? 0 : age(b) > age(a) ? 1 : -1))];
+const res = new Map(); let cut = '', dead = 0;
 for (const g of todo) {
-  if (Date.now() - began > LIMIT) { cut = true; break; }
-  if (res.size) await sleep(300); // one page at a time, with a pause: no load on the website
-  res.set(g.id, await readPage(g));
+  if (Date.now() - began > LIMIT) { cut = 'Out of time'; break; }
+  if (dead >= 2) { cut = 'Two pages in a row did not answer, so the run stopped there'; break; } // the website has had enough, or is down: no more is asked of it
+  if (res.size) await sleep(1000); // one page at a time, a second apart: no load on the website
+  const r = await readPage(g); res.set(g.id, r);
+  if (r.fail) console.log(`Game ${g.id}: its Details page ${r.gone ? 'has gone' : "didn't answer"} (${r.fail}).`);
+  dead = r.fail && !r.gone ? dead + 1 : 0;
 }
 const got = [...res.values()], answered = got.filter(r => !r.fail);
-const state = { checked: stamp, full: last.full, refs: { ...last.refs }, days: { ...last.days }, seen: {} };
-for (const g of games) { if (last.seen[g.id] !== undefined) state.seen[g.id] = last.seen[g.id]; if (state.refs[g.id]) state.days[g.id] = g.day; }
+const state = { checked: stamp, refs: { ...last.refs }, days: { ...last.days }, seen: {}, at: {} };
+for (const g of games) {
+  if (last.seen[g.id] !== undefined) state.seen[g.id] = last.seen[g.id];
+  if (last.at[g.id] !== undefined) state.at[g.id] = last.at[g.id];
+  if (state.refs[g.id]) state.days[g.id] = g.day;
+}
 
 if (todo.length && !answered.length) { // the feed answered, but not one page did
   trouble('miss', `munster.gaa.ie's pages didn't answer (${got[0] ? got[0].fail : 'out of time'}).`, { ...state, checked: keep.checked });
@@ -146,19 +157,21 @@ else if (lost.length && !proof) {
 const odd = todo.filter(g => res.get(g.id)?.odd), added = [], dropped = [];
 for (const g of todo) {
   const r = res.get(g.id);
-  if (!r || r.fail || r.notgame || r.odd) { delete state.seen[g.id]; continue; } // not read: the last referee is kept, and the page is read again on the next run
-  if (r.none && layout) continue;                   // (kept too, until the job can read the pages again)
+  // not read, or not readable: the last referee is kept, and the page is read again on the next run, ahead of the others
+  if (!r || r.fail || r.odd) { delete state.seen[g.id]; if (!r || r.fail) delete state.at[g.id]; continue; }
+  // the layout has changed: kept too, and looked at again in 6 hours (or when the website changes the page)
+  if (r.notgame || r.none && layout) { state.at[g.id] = stamp; continue; }
   if (r.ref) { if (state.refs[g.id] !== r.ref) added.push(`${r.ref} (game ${g.id}, ${g.day})`); state.refs[g.id] = r.ref; state.days[g.id] = g.day; }
   else if (state.refs[g.id]) { dropped.push(`${state.refs[g.id]} (game ${g.id})`); delete state.refs[g.id]; delete state.days[g.id]; }
-  state.seen[g.id] = g.mod;
+  state.seen[g.id] = g.mod; state.at[g.id] = stamp;
 }
 const whole = full && !cut && !got.some(r => r.fail || r.notgame);
-if (whole) state.full = stamp;
-console.log(`${games.length} games from ${from} to ${to}; ${res.size} Details page${res.size === 1 ? '' : 's'} read${full ? ' (all of them)' : ''}; ${games.filter(g => state.refs[g.id]).length} of these games have a referee.`);
+const readOK = got.filter(r => !r.fail).length;
+console.log(`${games.length} games from ${from} to ${to}; ${readOK} Details page${readOK === 1 ? '' : 's'} read${whole ? ' (all of them)' : ''}; ${games.filter(g => state.refs[g.id]).length} of these games have a referee.`);
 if (added.length) console.log('New or changed: ' + added.join('; '));
 if (dropped.length) console.log('No longer named: ' + dropped.join('; '));
-if (cut) console.log('::warning::Out of time: the pages not reached are read on the next run.');
-const failed = got.filter(r => r.fail).length;
+const failed = got.filter(r => r.fail).length, left = todo.length - res.size;
+if (cut) console.log(`::warning::${cut}: ${left} page${left === 1 ? '' : 's'} not reached, read first on the next run.`);
 if (failed) console.log(`::warning::${failed} Details page${failed > 1 ? 's' : ''} didn't answer: read again on the next run.`);
 
 if (layout) trouble('pages', `munster.gaa.ie's Details pages have changed (${layout}): the referees already read are kept, but new ones can't be read until the job is put right.`, state);

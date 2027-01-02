@@ -196,12 +196,15 @@ own, so the phone's browser could hand back its 10-minute-old copy of the page, 
   another site's app to read them: so a phone can't pick it up. The job `.github/workflows/referees.yml` runs
   `fixtures/refs.mjs` every hour (7am–10pm UTC) and once at night. It reads the feed for the games from yesterday to
   28 days ahead, then the Details page of each game whose "last changed" time in the feed has moved since its page was
-  last read (adding a referee moves it: so it was for all 15 named on 2 Jan 2027), one page at a time with a pause; and
-  every page again when the last full read is over 6 hours old, at night and when started by hand. It force-pushes
-  `refs.json` as a one-commit `referees-data` branch, as the Schools job does, with its own `keepalive` part: `refs`,
-  the referee by the website's event number; `days`, that game's day (a played game keeps its referee for 400 days, so
-  it still shows on the result); `seen`, each page's "last changed" time when read; `full`, `checked`; and `trouble`,
-  a fault under way.
+  last read (adding a referee moves it: so it was for all 15 named on 2 Jan 2027), then each page last read over 6
+  hours ago; every page at night and when started by hand (`--full`). The pages are read one at a time, a second
+  apart. If two in a row don't answer, the run stops there, and the pages not read come first on the next run (the
+  job's first run on GitHub, 2 Jan 2027: the last 2 of 19 pages didn't answer GitHub's machine, though all 19 answer
+  here; as first written every page would have been asked for again each hour). It force-pushes `refs.json` as a
+  one-commit `referees-data` branch, as the Schools job does, with its own `keepalive` part: `refs`, the referee by
+  the website's event number; `days`, that game's day (a played game keeps its referee for 400 days, so it still shows
+  on the result); `seen`, each page's "last changed" time when read, and `at`, when it was read; `checked`; and
+  `trouble`, a fault under way.
   The app reads it from raw.githubusercontent.com with the fixtures (`loadRefs()`, saved as `mgf.refs`) and puts the
   website's referee on whichever game that event is (`evId`, `refOf()`): a club game, or one of `BASE`'s, where it
   comes before the referee typed in `BASE`, so a change on the website shows (an apostrophe is shown curly, as `BASE`
@@ -216,8 +219,9 @@ own, so the phone's browser could hand back its 10-minute-old copy of the page, 
   job can still read a referee somewhere: on that run, or on one more page that had one, read to be sure. If not, or
   when two or more go at once and none can be read, the pages' layout has changed: every referee is kept and the run
   fails, then about once a day. "Referee:" with no name the job can read after it fails the same way, and that game
-  keeps the referee it had; "TBC" is no referee. A page that doesn't answer, or has gone, is read again on the next
-  run. A run started by hand always fails on a fault. The job gives up after 5 minutes, checked before every page.
+  keeps the referee it had; "TBC" is no referee. A page that doesn't answer, or has gone (404), is read again on the
+  next run, and the log names it with the reason. A run started by hand always fails on a fault. The job gives up
+  after 5 minutes, checked before every page.
   To run it here: `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node fixtures/refs.mjs out.json`.
   To test it, run a copy with `SITE` pointed at a stand-in on this machine. Not taken up: asking the website's keeper
   to put the referee in the feed (the app would then need no job). A game's date, time and venue still come from the
