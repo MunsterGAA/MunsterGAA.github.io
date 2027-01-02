@@ -1,6 +1,6 @@
 // Keeps the app working with no signal: everything is stored on the phone
 // after the first visit. Change VERSION whenever you upload new files.
-const VERSION = 'v38';
+const VERSION = 'v39';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'fonts/barlow-400.woff2', 'fonts/barlow-600.woff2',
@@ -21,6 +21,8 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION && !k.startsWith('fx-') && !k.startsWith('sc-')).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
+// when GitHub published a page (it says so with each one)
+const when = r => Date.parse(r.headers.get('last-modified') || '') || 0;
 // The page itself: try the internet first so updates show, fall back to the stored copy.
 // Everything else: stored copy first.
 self.addEventListener('fetch', e => {
@@ -34,7 +36,17 @@ self.addEventListener('fetch', e => {
     // only a good copy of the app itself is stored: not an error page, nor another file opened in the browser
     const app = path === '/' || path === '/index.html';
     // wait for the whole of it: on a weak signal half a page can arrive, and half a page shows blank
-    const net = fetch(req).then(async r => { if (app && r.ok) { const copy = r.clone(); await r.clone().arrayBuffer(); caches.open(VERSION).then(c => c.put('index.html', copy)); } return r; });
+    // A phone's browser may hand back the page it kept (for 10 minutes), above all for a Keep score link, which is an
+    // address of its own: if the stored copy is newer, that one opens and stays stored (as in the Fixtures app).
+    const net = fetch(req).then(async r => {
+      if (app && r.ok) {
+        await r.clone().arrayBuffer();
+        const saved = await caches.match('index.html');
+        if (saved && when(r) && when(r) < when(saved)) return saved;
+        const copy = r.clone(); caches.open(VERSION).then(c => c.put('index.html', copy));
+      }
+      return r;
+    });
     net.catch(() => {});
     // an error page from GitHub (a fault there, or a deploy under way): open the stored app instead, if there is one
     const good = app ? net.then(r => r.ok ? r : caches.match('index.html').then(hit => hit || r)) : net;

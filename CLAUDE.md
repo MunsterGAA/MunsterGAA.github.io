@@ -33,8 +33,8 @@ the saved Score Tracker at once, and that moves itself to /index.html: the 4 sec
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v38 → v39 …), `fixtures/sw.js` (fx-v76 → fx-v77 …) and/or
-   `schools/sw.js` (sc-v25 → sc-v26 …) for whichever app changed, so phones pick up the new files.
+1. Change `VERSION` in `sw.js` (v39 → v40 …), `fixtures/sw.js` (fx-v77 → fx-v78 …) and/or
+   `schools/sw.js` (sc-v26 → sc-v27 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
 2. Commit on the working branch, fast-forward `main` to it, push `main`.
@@ -61,7 +61,9 @@ opened itself again (`swr-fx`, `swr-sc`: with one mark for both, going from one 
 the second on its old version until its next opening; now it opens again when next put away).
 As it installs, each app's `sw.js` checks its other files with GitHub too (`cache: 'no-cache'`, all three apps since
 31 Dec 2026), not the copy a phone's browser keeps for 10 minutes: a logo replaced under the same file name was stored
-as the old one, and the Score Tracker could store the old page under the new version.
+as the old one, and the Score Tracker could store the old page under the new version. The Score Tracker's `sw.js`,
+like the other two, never stores a page older than the one it has (2 Jan 2027: a Keep score link is an address of its
+own, so the phone's browser could hand back its 10-minute-old copy of the page, and that was stored for no signal).
 
 ## Fixtures app (`fixtures/index.html`)
 
@@ -99,10 +101,15 @@ as the old one, and the Score Tracker could store the old page under the new ver
   event never fills a game with both sides undecided unless its title names the round (a round-robin final, "1st v
   2nd", fits any two teams). It does fill a game with one side decided (a semi-final listed as "Kerry v Clare or
   Waterford", called off once Clare are through), so that game shows "Match off" and not as still on, unless a new event
-  already has those two teams. An empty reply from the feed keeps the saved copy.
+  already has those two teams. One game of a group has both sides undecided: Phase 2 Round 2 of the Under 20 and Minor
+  football ("Phase 1 winners v Phase 1 runners-up", two teams that have already met in Phase 1). Called off, it is taken
+  by its own "Match Off" event, which is dated after the two teams' last game still on (`latest`, `own`): until
+  2 Jan 2027 their Phase 1 game counted as its refixture, and the game showed as still on, with Tickets. A called-off
+  game takes no score from a scorer's full-time record either (abandoned after Full time was pressed, it showed that
+  score as its result and counted in the table). An empty reply from the feed keeps the saved copy.
   An event with no title is skipped, and a saved feed the app can't read is dropped, so it always opens. Saved live
   scores and saved news that aren't what they should be are dropped too, a saved story gets the same link and photo
-  checks as a new one, and a saved Hurling/Football or county choice that isn't one of the real ones is ignored
+  checks as a new one, and a saved tab, Hurling/Football or county choice that isn't one of the real ones is ignored
   (31 Dec 2026: a damaged save left a blank app, or one with no games).
   A Details link must be on munster.gaa.ie. When the signal comes back after a failed read (the app opened with
   none), the feed and live scores are read again.
@@ -122,7 +129,9 @@ as the old one, and the Score Tracker could store the old page under the new ver
   (`/posts?include=…&_fields=id,modified,content`, about 120 KB the first time, then only new or changed ones, by
   `modified`) and saved (`newsBody`, only for stories in the saved lists, newest first, at most about 1 MB in all and
   none over 150,000 letters, so the news never fills the space the Score Tracker's matches share), so a story opens
-  at once. The top story's headline shows in full; the rows' are cut at 3 lines.
+  at once. A story too long to save, or one there was no room for, is noted with no text (`big`) and read when it is
+  opened: until 2 Jan 2027 it wasn't noted, and was read again every time the app opened. The top story's headline
+  shows in full; the rows' are cut at 3 lines.
   `cleanStory()` keeps only words, headings, lists, tables, quotes, links and munster.gaa.ie photos (no scripts,
   embedded pages or forms; a YouTube video becomes a link). Back (the phone's or the app's) closes it; Share sends
   the munster.gaa.ie link. With Live showing there are five tabs: a small phone set to bigger text gets smaller tab
@@ -197,7 +206,9 @@ as the old one, and the Score Tracker could store the old page under the new ver
   Fixtures and Next match, and with no result yet it shows "Result to follow" in Results (no TV line).
 - Live scores are fetched as soon as the app opens (not after the whole feed has loaded), so an old saved
   score doesn't show as LIVE at the ground. A game the scorer has finished stays on the Live tab as "Full time"
-  for up to 3 hours (it shows in Results too).
+  for up to 3 hours (it shows in Results too). Back on the screen with the Live tab showing, the tab waits for the
+  scores to be read again (`liveHold`, 10 seconds at most) before it gives way to Fixtures: after an hour away the saved
+  scores had gone stale, the tab changed itself, and the fresh scores then came in behind it.
 
 ## Schools app (`schools/index.html`)
 
@@ -235,6 +246,17 @@ as the old one, and the Score Tracker could store the old page under the new ver
   failed run (so the miss count is kept), and checks the copy is whole first. The job gives up after 7 minutes, checked
   before every page (until 31 Dec 2026 only after a failed page: a site that crawled but still answered was never
   stopped, and GitHub ended the run with nothing saved and no miss counted).
+  Since 2 Jan 2027 (a code check: a change on munstergaapps.ie that left its school games unreadable, a new link or a
+  renamed competition, emptied the app's fixtures after 3 runs and dropped 3 weeks of results, and no run failed):
+  games listed with not one school game readable among them is a change on the site (`Changed`: nothing saved, the
+  run fails) when the last copy has games to come; a daytime read with no school result keeps every older result; and a
+  competition of this season the job can't place (`compKey()`) has its games left out, as before, but no longer in
+  silence: its name is kept in `data.json` (`unknown`, 60 names at most) and the run fails once, after saving the
+  rest, with "New on munstergaapps.ie, and not known to the app" (GitHub emails the owner): add it to `STEMS` in the
+  job and `COMPS` in the app. A last copy over three weeks old is read in full by
+  itself (a daytime read would leave a hole in the results). A fault with the Tables page no longer ends the run before
+  the other checks: everything is saved, then the run fails. When the Tables page fails, last season's tables are not
+  kept into a new season.
   GitHub turns off scheduled jobs in a public repository after 60 days with no activity, so the job's
   `keepalive` part switches it on again each night (and when started by hand) through GitHub's API, with no commits
   (added 29 Dec 2026, the owner's wish). If the app's "Updated" date still goes stale, check the Actions tab and
@@ -264,7 +286,14 @@ as the old one, and the Score Tracker could store the old page under the new ver
   fixtures, and one for each page of results read. If the site ever stops giving pages of other sizes, no more are asked
   for on that run. Keeping a day's games from the last copy instead was turned down: later-round games taken off
   the site would have stayed in the app. To test the job, run a copy with `SITE` pointed at a stand-in on this machine.
-- A school season runs September to August (`seasonOf`).
+- A school season runs September to August (`seasonOf`). The app shows tables only in their own season (`tsea`; for an
+  older copy, the season it was read in): a copy kept over 1 September showed last season's tables under the new one.
+- A game whose day has passed but is still a fixture in the copy the phone has (no signal since, or not read since) is
+  listed in Results as "Result to follow", as in the Fixtures app (`isLate()`, 2 Jan 2027): it used to be in neither
+  list.
+- The My school list is a `<dialog>`, which iPhones before iOS 15.4 don't have: there it is opened and closed by hand
+  (`dlgOpen()`, `dlgShut()`, and the `dialog` styles say where it sits). It used to lie open under the footer, and My
+  school did nothing. Old iPhones also lack `inset` (before 14.5): give `top/right/bottom/left` as well.
 - Home screen tip (live 30 Dec 2026): the same strip and code as the Fixtures app's (see there), saved as `mgs.tip`.
 - News tab (after Tables, live since 29 Dec 2026): the latest 20 stories from munstergaapps.ie/news/. Its WordPress news feed
   (`/wp-json/wp/v2/posts`, `/media`) does let this app read it, unlike its games, so the phone reads it directly, the
@@ -294,7 +323,8 @@ as the old one, and the Score Tracker could store the old page under the new ver
   showed no games at all (31 Dec 2026).
 - A game in `data.json` with no date (or a date that isn't text), competition or teams is left out, a score must be two whole numbers, and a
   Details link must be a path on munstergaapps.ie; a saved copy the app can't read is dropped (and a new one that
-  can't be read isn't saved), so the app always opens.
+  can't be read isn't saved), so the app always opens. A saved tab, sport, age, grade or school that isn't what it
+  should be is ignored, and so is saved news that isn't a list (2 Jan 2027).
 - With no signal the service worker marks its stored copy of `data.json` (`x-offline`), so the app
   shows "No signal" over the saved games. When the signal comes back, it reads them again.
 - A new day draws the page again (`newDay()`: looked at when the app comes back to the screen and once a minute while
@@ -397,6 +427,30 @@ as the old one, and the Score Tracker could store the old page under the new ver
   bar says "Sign out and use the staff login"), Sign out shows and stops the matches, and what that login can't send
   isn't kept waiting (Sign out used to stay hidden for 3 hours). A login refresh that comes back after Sign out is
   not saved (`token()`; it was: "Signed in as undefined", and still able to send).
+- Two phones, one game (2 Jan 2027). A phone that had been out of touch (no signal, put away, closed) put its old score
+  back over a colleague's who had taken the game over, at its next send, and its Live off then took the game down. Now,
+  once a send of its own has arrived since Go live (`mine`, kept with the match), a send after a minute and a half or
+  more with no word from the database (`lv.seen`) reads the record first (`liveGet()`): if another phone sent it (`w`),
+  Live goes off on this phone, nothing is sent or taken down (`taken()`), and the bar says "Another phone is now
+  sending this game. Tap Go live to take it back." Go live always sends. In the ordinary way (a send each minute, all
+  arriving) nothing is read: so a second phone gone live by mistake is still overwritten by the scorer's within a
+  minute. After half-time (no sends for 15 minutes) the restart reads once, then sends.
+- A reply is waited for whole, inside the 10 seconds (`tfetch()`): when a reply's body never came, the send stayed
+  "busy" for good and no more scores went up, with no error shown. A login reply cut off part-way (no `id_token`) is
+  tried again: it was saved as an empty login, and every live match on the phone went off with "Signed out".
+- Two copies on one phone: the sends nobody tapped for (each minute, back on the screen, the signal back) wait half a
+  second and first read what the other copy saved (`autoSend()`, `resync()`), and a redraw of the other copy's saves
+  sends nothing (`quiet`). A copy that has been asleep hears of the other's saves only a moment after it wakes, and its
+  own timers run first: it sent its old picture of the match at once (a full-time result went back to "1st half"),
+  could save its old list over the other copy's (a second match was lost), and both copies sent every score. Reading
+  the saves at the very moment of waking is too early: hence the half second. When the other copy puts another match
+  in this one's place (Replace, New match, Close), this copy's photo and video go (`mediaOff()` in `resync()`).
+  To test it, a copy must be put to sleep for real (its browser process stopped and started again).
+- A saved match that isn't the shape it should be (`shape()`: teams, names, log, clock, players, title, note) is put
+  right part by part, so the tracker always opens; junk in the list of other matches is left out (each bit of it was a
+  "Team A v Team B").
+- Its pop-up boxes are `<dialog>`s, which iPhones before iOS 15.4 don't have: there they are opened and closed by hand
+  (`nodlg`). No `??=` in the page: iPhones on iOS 13 don't know it, and showed a blank page.
 - Video with the score (live 2 Jan 2027, the owner's wish): Take video and Choose video, under Take photo and Choose
   photo. The clip's first picture shows with the score and logos on it ("This is how it will look"); the gold "Add the
   score and logos" button makes the video; then Share video, Save and Remove, as for the photo. It was tried first on a
@@ -430,6 +484,17 @@ as the old one, and the Score Tracker could store the old page under the new ver
   sound, as a phone's camera makes) in place of the sound recorded while the clip played, which came out about 70 ms
   ahead of the picture and, in a browser with no AAC, as a kind X may not take. For any other clip (a .mov from an
   iPhone, a WebM) the recorded sound is used, and the box warns if X and WhatsApp may not take the result.
+- Put right on 2 Jan 2027 (a code check; none of it seen by the owner): put away, or stopped, for over 10 seconds, the
+  video ended with "The clip stopped playing part-way" on coming back (the 10 seconds now count only while it should
+  be playing); a double tap on Carry on was a Cancel; "Make it again" left the old video playing out of sight; each
+  Carry on asked for another screen lock and gave none back; put away in the first moment, it didn't wait; a recording
+  held while put away was longer than the clip, failed the length check and was handed over "in pieces" with no word
+  (the check is now against the new file's own length, `dur` from `flat()`); the match taken away while the phone's
+  sound was starting left the video option dead until the app was reopened; a removed photo's picture could come back
+  in place of the next one chosen; and a clip made to trick `clipSound()` (0 to a chunk) stood the page still.
+- For an iPhone (not yet tried on one): the phone's sound is asked for the moment the gold button is tapped, while the
+  tap still counts, and if the phone refuses to play the clip without a tap (`NotAllowedError`) the box says "Tap Carry
+  on to start" instead of giving up.
 - The video was tested here with clips made up with ffmpeg (wide, upright, turned as a phone turns them, no sound,
   uneven, 30 seconds, sound starting late, a flash and a beep to check sound against picture), and on the owner's
   Samsung through the trial page. Not tested: an iPhone.
@@ -475,7 +540,9 @@ as the old one, and the Score Tracker could store the old page under the new ver
   before throw-in are ignored.
 - Quick syntax check: extract the main `<script>` block and run `node --check` on it.
 - In a Score Tracker test, wait half a second after a dialog opens before tapping in it (taps in the first 0.35
-  seconds are ignored on purpose).
+  seconds are ignored on purpose). A test that fast-forwards the clock by a minute at a time runs a send's 10-second
+  limit out before the stand-in can answer: "No signal" then is the test's doing (let one send go at ordinary pace).
+  A score tapped in makes two sends (the score, then the player chosen or skipped).
 - Two conversations did a full code check on the same evening (31 Dec 2026) and fixed some of the same faults in
   different ways: the second to publish kept the first's fix wherever both had one, and added only what was missing.
 - `?today=YYYY-MM-DD` sets the date in the Fixtures and Schools apps on a test copy (localhost) only, not on the

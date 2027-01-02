@@ -70,7 +70,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
    opens from the menu laid unseen over it (the owner, 30 Dec 2026) */
 .cty{position:relative;flex:none;display:flex;align-items:center;gap:4px;min-height:32px;padding:0 8px 0 10px;background:#031a2e;box-shadow:inset 0 0 0 1px #24557f;border-radius:8px;font-weight:600;font-size:16px;white-space:nowrap;cursor:pointer}
 .cty svg.dd{width:18px;height:18px;flex:none;stroke-width:2.5}
-.cty select{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer;font-size:16px} /* 16px: iPhones zoom in on a smaller menu */
+.cty select{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer;font-size:16px} /* 16px: iPhones zoom in on a smaller menu */
 .cty:focus-within{outline:2px solid var(--lamp);outline-offset:1px}
 .cty.on{box-shadow:inset 0 0 0 2px var(--lamp);color:var(--lamp)} /* a county chosen, as My school in the Schools app */
 .status{display:flex;align-items:center;justify-content:flex-end;gap:8px;font-size:13px;color:var(--dim);min-width:0}
@@ -142,7 +142,7 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 .meta>span:last-child{flex:none;white-space:nowrap;text-align:right} /* the round stays on one line, on the right; a long competition name wraps instead */
 .teams{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
 .teams.one{grid-template-columns:1fr auto} /* an event with no teams: its name, then its time */
-.t{font:800 19px/1.1 "Barlow Condensed",sans-serif}
+.t{font:800 19px/1.1 "Barlow Condensed",sans-serif;overflow-wrap:anywhere} /* a long club name on a small phone set to big text breaks, and doesn't run under the time (as in the Schools app) */
 .t.away{text-align:right}
 .t.tbc{color:var(--dim);font-weight:600;font-size:16px}
 .t.me{color:var(--lamp)}
@@ -195,7 +195,7 @@ button.mid{min-height:0;font-size:14px;cursor:pointer}
 .nnote{font-size:13px;color:var(--muted);text-align:center}
 .nmore{display:block;text-align:center;color:var(--lamp);font-weight:600;padding:8px}
 /* a story opened in the app: over the whole screen, with Back and Share at the top */
-.reader{position:fixed;inset:0;z-index:30;overflow-y:auto;overscroll-behavior:contain;background:linear-gradient(180deg,var(--bg1) 0,var(--bg2) 700px) no-repeat,var(--bg2)}
+.reader{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:30;overflow-y:auto;overscroll-behavior:contain;background:linear-gradient(180deg,var(--bg1) 0,var(--bg2) 700px) no-repeat,var(--bg2)}
 .reader[hidden]{display:none}
 body.reading{overflow:hidden}
 .rbar{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:#fff;border-bottom:4px solid var(--lamp);box-shadow:0 2px 12px #0003}
@@ -523,7 +523,7 @@ function dublinMs(date,time){
  return guess>=lastSun(2)&&guess<lastSun(9)?guess:utc;
 }
 const today=()=>(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&qs.get('today'))||dublinYmd(); // ?today= only on a test copy
-let tab=store.get('tab','fixtures');if(tab==='live')tab='fixtures';let sport=store.get('sport','all');if(!['Hurling','Football'].includes(sport))sport='all';
+let tab=store.get('tab','fixtures');if(!['fixtures','results','tables','news'].includes(tab))tab='fixtures';let sport=store.get('sport','all');if(!['Hurling','Football'].includes(sport))sport='all';
 let county=store.get('county','');if(!['Clare','Cork','Kerry','Limerick','Tipperary','Waterford'].includes(county))county=''; // a damaged save showed no games
 let comp=store.get('comp','');if(!Object.keys(COMPS).includes(comp))comp='';
 let week=store.get('week',false)===true; // Next 7 days (Fixtures) or Last 7 days (Results), every competition
@@ -615,6 +615,9 @@ function build(){
  const ids=new Set(),evs=(feed?.events||[]).map(parseEvent).filter(ev=>ev.date&&ev.title&&!ids.has(ev.feedId)&&ids.add(ev.feedId));
  const pair=ev=>ev.teams?ev.comp+'|'+ev.teams.map(norm).sort().join('|'):'';
  const refixed=new Set(evs.filter(ev=>!ev.off&&ev.teams).map(pair));
+ // the latest event still on for each pairing: one dated on or after a called-off event is its refixture; an earlier one
+ // is another game of the same two teams (Phase 1, before their Phase 2 Round 2 game)
+ const latest=new Map();for(const ev of evs)if(!ev.off&&ev.teams){const k=pair(ev);if(!(latest.get(k)>=ev.date))latest.set(k,ev.date)}
  const placed=new Set();
  const roundOf=t=>/\bB Final\b/i.test(t)?'B Final':/Semi/i.test(t)?'Semi-final':/Quarter/i.test(t)?'Quarter-final':/\bFinal\b/i.test(t)?'Final':'';
  // games whose title names the round first, so a game that names none (moved, or listed twice) can't take the final
@@ -634,11 +637,15 @@ function build(){
    const pool=FX.filter(x=>x.comp===ev.comp&&!x.matched&&(rnd?x.round===rnd:x.round!=='Final'&&x.round!=='B Final'));
    f=near(pool.filter(x=>[name(x.home),name(x.away)].map(norm).sort().join('|')===want));
    // (a called-off event whose title names no round only takes a game with one side decided, and only if no new event has that pairing: an any-two-teams final would take it)
-   if(!f&&(!ev.off||rnd||!refixed.has(pair(ev))&&!placed.has(pair(ev)))){ // a game whose teams were not known when the list was made (the final too, if the title doesn't say so)
+   // But a game of a group with both sides undecided (Phase 2 Round 2, "Phase 1 winners v Phase 1 runners-up": two teams
+   // that have already met in Phase 1) is taken by its own called-off event, which is dated after their Phase 1 game.
+   // Until 2 Jan 2027 the Phase 1 game counted as its refixture: it showed as still on, with Tickets.
+   const free=!ev.off||rnd||!refixed.has(pair(ev))&&!placed.has(pair(ev)),own=ev.off&&!rnd&&!(latest.get(pair(ev))>=ev.date)&&!placed.has('off|'+pair(ev)); // (called off twice: the later one has it)
+   if(!f&&(free||own)){ // a game whose teams were not known when the list was made (the final too, if the title doesn't say so)
     const ko=rnd?pool:FX.filter(x=>x.comp===ev.comp&&!x.matched);
     // each team must fit its own side: two Group A teams can't be "Group A winners v Group B winners"
     const fits=(x,a,b)=>could(x.home,a,x.comp)&&could(x.away,b,x.comp);
-    f=near(ko.filter(x=>(typeof x.home==='object'||typeof x.away==='object')&&(!ev.off||rnd||typeof x.home!=='object'||typeof x.away!=='object')&&
+    f=near(ko.filter(x=>(typeof x.home==='object'||typeof x.away==='object')&&(!ev.off||rnd||(typeof x.home==='object'&&typeof x.away==='object'?own&&!!COMPS[x.comp]?.groups?.[groupOf(x)]:free))&&
       (fits(x,ev.teams[0],ev.teams[1])||fits(x,ev.teams[1],ev.teams[0]))));
    }
   }else if(ev.comp&&rnd){ // only the round is named, e.g. "– Semi-Final": the nearest unmatched game of that round
@@ -648,7 +655,7 @@ function build(){
   const key=ev.teams?pair(ev):ev.comp&&rnd?ev.comp+'|'+rnd:'title|'+ev.title;
   // refixed (the new event has the game), or called off again later; or it names only its round, and a new event has that game
   if(ev.off&&!f&&(refixed.has(key)||placed.has(key)||!ev.teams&&ev.comp&&rnd))continue;
-  if(f)placed.add(key);
+  if(f){placed.add(key);if(ev.off)placed.add('off|'+key)}
   if(f){
    const was=f.date;
    f.matched=true;if(ev.off)f.off=true;f.time=ev.time||(ev.date===was?f.time:null);f.date=ev.date;if(ev.url)f.url=ev.url;
@@ -686,7 +693,8 @@ function build(){
   if(f.score||f.single)continue;
   const M=MANUAL[f.id],L=live[f.id];
   if(M){f.score={h:M.h,a:M.a};f.winner=M.winner||null;continue}
-  if(okLive(L)&&L.ph===4&&!beforeThrowIn(f,L)){
+  // (not a called-off game: one abandoned after the scorer pressed Full time showed that score as its result, and it counted in the table)
+  if(!f.off&&okLive(L)&&L.ph===4&&!beforeThrowIn(f,L)){
    // (the sides as they will read once worked out: a final's teams are still placeholders here)
    const R=s=>norm(name(resolve(resolve(s,f.comp),f.comp))),swap=norm(L.h)===R(f.away)||norm(L.a)===R(f.home);
    f.score={h:swap?L.as:L.hs,a:swap?L.hs:L.as};f.winner=null;f.staff=true;f.aet=L.et===5;
@@ -878,7 +886,7 @@ function drawNext(){
  const days=Math.round((toDate(start)-toDate(t))/864e5);
  const count=days<=0?(f.weekend?'This weekend':'Today'):days===1?'Tomorrow':(f.weekend?'In '+days+' days':'In '+days+' days');
  setHTML(el,`<div class="lbl">${county?'Next for '+esc(county):'Next match'} · ${esc(f.compName)}</div>
-  <div class="vs">${esc(name(f.home))}<span>v</span>${esc(name(f.away))}</div>
+  <div class="vs">${esc(name(f.home))}&#8203;<span>v</span>&#8203;${esc(name(f.away))}</div>
   <div class="when">${esc(whenText(f))}${f.venue?' · '+esc(f.venue):''}</div>${L?`<div class="row lvrow">${tvLine(f)}<button class="count live" data-golive>Live scores</button></div>`:''}
   <div class="row">${L?'':`${tvLine(f)}<div class="count">${esc(count)}</div>`}${staff&&isTeam(f.home)&&isTeam(f.away)?`<button class="keep" data-act="keep" data-id="${esc(f.id)}">${ICON.score}Keep score</button>`:''}</div>${spImg(f.compName)}`);
  const sp=sponsorOf(f.compName);el.classList.toggle('has-sp',!!sp);
@@ -907,11 +915,12 @@ function drawComps(){
  else if(C){const ds=FX.filter(f=>f.comp===comp).map(f=>f.date).sort();
   setHTML($('ctitle'),`<div class="tx"><b>${esc(C.name)}</b>${ds.length?`<span>${esc(fmtMonthDay(ds[0]))} to ${esc(fmtMonthDay(ds[ds.length-1]))} 2027</span>`:''}</div>${spImg(C.name)}`)}
 }
+let liveHold=false; // back on the screen with Live showing: the tab stays until the scores have been read again
 function draw(){
  $('trackerlink').hidden=!staff;
  const nLive=liveRows().length;
- if(tab==='live'&&!nLive)tab='fixtures';
- $('livetab').hidden=!nLive; $('livetab').setAttribute('aria-label',nLive?nLive+' live game'+(nLive>1?'s':''):'Live');
+ if(tab==='live'&&!nLive&&!liveHold)tab='fixtures';
+ $('livetab').hidden=!nLive&&!liveHold; $('livetab').setAttribute('aria-label',nLive?nLive+' live game'+(nLive>1?'s':''):'Live');
  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
  document.querySelectorAll('#chips [data-sport]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sport===sport));
  drawComps();drawNext();drawList();fitActs();
@@ -926,7 +935,8 @@ function draw(){
 const NEWS_API='https://munster.gaa.ie/wp-json/wp/v2/';
 const NEWS_TAG={52:'Hurling',51:'Football',56:'Ladies Football',53:'Camogie',54:'Club',55:'Youth',61:'Handball',5:'Video'};
 const NEWS_ORDER=[52,51,56,53,54,55,61,5];
-let news=store.get('news',{});if(!news||typeof news!=='object')news={};
+let news=store.get('news',{});if(!news||typeof news!=='object'||Array.isArray(news))news={};
+for(const k of Object.keys(news))if(!news[k]||!Array.isArray(news[k].items)||typeof news[k].at!=='number')delete news[k]; // a saved list that isn't one is dropped (News said "can't be reached" for good)
 const newsOk=n=>n&&typeof n==='object'&&typeof n.title==='string'&&typeof n.link==='string'&&(n.date==null||typeof n.date==='string')&&(n.cats==null||Array.isArray(n.cats)); // a damaged saved story is dropped
 delete news.Hurling;delete news.Football; // saved while News had a Hurling/Football choice
 for(const v of Object.values(news))if(v&&Array.isArray(v.items)&&(v.items=v.items.filter(newsOk)).some(n=>!('fm' in n)))v.stale=1; // saved before the small photos (29 Dec 2026): read again at once (keeping the time it was saved)
@@ -979,14 +989,17 @@ const newsMeta=n=>[newsTag(n),n.date&&newsWhen(n.date)].filter(Boolean).join(' �
    The phone's Back button closes the story. */
 let story=null,bodiesBusy=false;
 // saved texts by story number: h the text, m when munster.gaa.ie last changed the story (an older save: unknown)
-const bodies=new Map(Object.entries((x=>x&&typeof x==='object'?x:{})(store.get('newsBody',{}))).map(([k,v])=>[k,typeof v==='string'?{h:v,m:''}:v&&typeof v.h==='string'?{h:v.h,m:String(v.m??'')}:null]).filter(([,v])=>v));
+// (h null: a story too long to save, or one there was no room for. It is noted, with no text, and read when opened.
+// Until 2 Jan 2027 it wasn't noted, and so was read again every time the app opened.)
+const bodies=new Map(Object.entries((x=>x&&typeof x==='object'?x:{})(store.get('newsBody',{}))).map(([k,v])=>[k,typeof v==='string'?{h:v,m:''}:v&&typeof v.h==='string'?{h:v.h,m:String(v.m??'')}:v&&v.big?{h:null,m:String(v.m??'')}:null]).filter(([,v])=>v));
 function saveBodies(){ // keep the texts of the stories in the saved lists only
  const ids=[...new Set(Object.values(news).flatMap(v=>(v?.items||[]).map(n=>String(n.id))))];
  for(const k of [...bodies.keys()])if(!ids.includes(k))bodies.delete(k);
  // at most about 1 MB in all, newest first, so the news never fills the phone's space for this website (the Score
  // Tracker's matches and login share it); a story over 150,000 letters (a photo pasted in) is read when opened
  let room=1e6;const keep={};
- for(const k of ids){const b=bodies.get(k);if(b&&b.h.length<=15e4&&b.h.length<=room){room-=b.h.length;keep[k]=b}}
+ for(const k of ids){const b=bodies.get(k);if(!b)continue;
+  if(b.h!=null&&b.h.length<=15e4&&b.h.length<=room){room-=b.h.length;keep[k]=b}else keep[k]={m:b.m,big:1}}
  store.set('newsBody',keep);
 }
 async function loadBodies(items){
@@ -1008,6 +1021,7 @@ function cleanStory(html){
  const walk=(from,to)=>{for(const x of from.childNodes){
   if(x.nodeType===3){to.append(x.data);continue}
   if(x.nodeType!==1)continue;
+  if(typeof x.tagName!=='string')continue; // a form with a field named "tagName" gives that field here: the form is dropped (the story opened blank)
   const t=x.tagName.toUpperCase(); // drawings (svg) give their tag names in small letters
   if(t==='IFRAME'){const v=ytLink(x.getAttribute('src'));if(v){const p=document.createElement('p'),a=document.createElement('a');a.href=v;a.target='_blank';a.rel='noopener';a.textContent='Watch the video on YouTube';p.append(a);to.append(p)}continue}
   if(DROP.has(t))continue;
@@ -1026,7 +1040,7 @@ function openStory(n,from){
  story={n,from,err:false};
  $('reader').hidden=false;document.body.classList.add('reading');history.pushState({story:n.id},'');
  drawStory();$('reader').scrollTop=0;$('rback').focus({preventScroll:true});
- if(!bodies.has(String(n.id)))loadStory(n);
+ if(bodies.get(String(n.id))?.h==null)loadStory(n);
 }
 async function loadStory(n){
  const id=String(n.id);let ok=false;
@@ -1253,7 +1267,11 @@ setTimeout(showTip,2500); // once the games are on screen
 // (or a live game): back from the background with no signal, the app kept yesterday's screen. Nothing on the page is touched
 // unless its words have changed (setHTML), so the reader's place is kept.
 setInterval(()=>{if(!document.hidden)draw()},30e3);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){draw();if(!feed||Date.now()-feed.at>15*60e3)update();pollLive(true);loadNews()}});
+// Back on the Live tab after an hour away: the saved scores had gone stale, so the tab changed itself to Fixtures, and the
+// fresh scores then came in behind it. Now the Live tab waits for them (liveHold) before it gives way.
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){
+ if(tab==='live'){liveHold=true;pollLive(true).catch(()=>{}).then(()=>{liveHold=false;draw()})}else pollLive(true);
+ draw();if(!feed||Date.now()-feed.at>15*60e3)update();loadNews()}});
 // The saved-copy helper (sw.js). A new version used to show late: GitHub lets a phone keep the page for 10 minutes, and
 // an app left open in the background never asked again. Now the helper is checked each time the app opens or comes
 // back to the screen, and when a new one has taken over, the page opens itself again, once: at once if the app has

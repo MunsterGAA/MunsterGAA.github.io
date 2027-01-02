@@ -17,10 +17,16 @@ const SITE = 'https://munstergaapps.ie';
 const args = process.argv.slice(2);
 const file = args.find(a => !a.startsWith('--')) || fileURLToPath(new URL('data.json', import.meta.url));
 const old = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
-const full = args.includes('--full') || !old;
+const since = new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10), day = new Date().toISOString().slice(0, 10);
+// A last copy more than three weeks old (the job off for a time, or the spare copy refreshed here) is read in full:
+// a daytime read would leave a hole between that copy's newest results and the three weeks read now.
+const full = args.includes('--full') || !old || !(typeof old.checked === 'string' && old.checked.slice(0, 10) > since);
+// a school season runs September to August: the year it starts in
+const seasonOf = d => +d.slice(0, 4) - (+d.slice(5, 7) >= 9 ? 0 : 1), seasonNow = seasonOf(day);
 
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
-const ent = s => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+const chr = n => { try { return String.fromCodePoint(n); } catch { return ''; } }; // "&#99999999;" is no character: left out (it stopped every run)
+const ent = s => s.replace(/&#(\d+);/g, (_, n) => chr(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => chr(parseInt(n, 16)))
   .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#039;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ');
 const text = s => ent(String(s || '').replace(/<[^>]+>/g, ' ')).replace(/[\u0000-\u001f\u007f-\u009f`]/g, '').replace(/\s+/g, ' ').trim();
 const pad = n => String(n).padStart(2, '0');
@@ -49,6 +55,7 @@ function tidyRound(r) {
     .replace(/Semi[ -]?Finals?\s*(\d?)/i, (_, n) => 'Semi-final' + (n ? ' ' + n : '')).replace(/Preliminary Quarter-final/, 'Preliminary quarter-final');
 }
 
+const unknown = new Set(); // this season's school competitions the job can't place: reported at the end of the run
 function parse(html, results) {
   const out = []; let date = null;
   const re = /fix_res_date[^>]*>([^<]*)<|<div class="competition">([\s\S]*?)(?=<div class="competition">|<h3 class="fix_res_date|$)/g;
@@ -62,7 +69,7 @@ function parse(html, results) {
     const title = get(/competition-name[^>]*>([\s\S]*?)<\/div>/);
     const [base, ...rest] = title.split(' - ');
     const k = compKey(code, slug, base);
-    if (!k) { console.warn('Unknown competition, left out:', JSON.stringify(title), JSON.stringify(link)); continue; }
+    if (!k) { console.warn('Unknown competition, left out:', JSON.stringify(title), JSON.stringify(link)); if (seasonOf(date) === seasonNow && base.trim()) unknown.add(base.trim().slice(0, 120)); continue; }
     // one block holds every game of that competition and round on the day, one row each (with its venue after it)
     for (const row of b.split(/(?=<div class="[^"]*\bcomp_details\b)/).slice(1)) {
       const g = { d: date, t: get(/class="time[^"]*"[^>]*>([\s\S]*?)<\/div>/, row), c: k,
@@ -184,6 +191,7 @@ async function read(feed, stopBefore) {
     if (!j.hasMore || !dates.length) break;
     if (stopBefore && dates[0] < stopBefore) { games.cut = dates[0]; break; } // where a daytime read stopped: that day may go on to the next page
   }
+  games.rows = pages.flat().reduce((n, x) => n + x.n, 0); // every game listed, school or not
   await wholeDays(feed, games, pages);
   return games;
 }
@@ -216,13 +224,13 @@ async function readTables(uuids) {
     tables.push(t);
   }
   // tables on the page but none could be read (e.g. a column added or taken away): the layout has changed
-  if (!tables.length && /<h4[^>]*>[\s\S]*?<\/table>/.test(part)) throw new Changed('Tables page: tables found but none could be read');
+  // (any table at all: one the pattern above no longer finds, a heading changed, is a changed layout too)
+  if (!tables.length && /<table\b/i.test(part)) throw new Changed('Tables page: tables found but none could be read');
   return tables;
 }
 
 const key = g => [g.d, g.c, g.h, g.a].join('|');
 const sortG = (a, b) => (a.d + (a.t || '')).localeCompare(b.d + (b.t || '')) || a.h.localeCompare(b.h);
-const since = new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10), day = new Date().toISOString().slice(0, 10);
 
 let fixtures, results, shrunk = null;
 try {
@@ -235,9 +243,15 @@ try {
   if (was >= 10 && left < was / 2) {
     const seen = old.shrunk?.n === left ? old.shrunk.k + 1 : 1;
     if (seen < 3 && !byHand) { shrunk = { n: left, k: seen }; throw new Unreachable(`fixtures: only ${left} games to come, against ${was} in the last copy (read ${seen} time${seen > 1 ? 's' : ''})`); }
-    console.log(`::warning::Only ${left} games to come, against ${was} in the last copy: read the same ${byHand ? 'on a run started by hand' : '3 times in a row'}, so saved.`);
+    console.log(`::warning::Only ${left} games to come, against ${was} in the last copy: read the same ${byHand ? 'on a run started by hand' : '3 times in a row'}, so taken as the site's own list.`);
   }
   results = await read('results', full ? null : since);
+  // Games are listed, but not one school game could be read among them, while the last copy has school games to come
+  // (or results from the days just read): the site's links or competition names have changed. Until 2 Jan 2027 that
+  // emptied the app's fixtures after three runs, and dropped three weeks of results, with no failed run.
+  if (old && !fixtures.length && !results.length && fixtures.rows + results.rows > 0 &&
+    ((old.fixtures || []).some(g => g.d >= day) || (old.results || []).some(g => g.d > (results.cut || '9999'))))
+    throw new Changed('Games are listed, but not one school game could be read among them');
 } catch (e) {
   if (e instanceof Changed) siteChanged(e);
   // a run started by hand always reports a failure; a scheduled one only after 3 misses in a row
@@ -245,7 +259,8 @@ try {
   // the count is saved every time (the workflow saves the copy even when this run fails), so an outage
   // emails at the 3rd miss in a row, then only every 12th (about twice a day), not on every run
   const missed = (old.missed || 0) + 1;
-  writeFileSync(file, JSON.stringify({ ...old, missed, ...(shrunk ? { shrunk } : {}) }));
+  const { shrunk: gone, ...rest } = old; // the count of short reads doesn't outlive a run that read the fixtures whole ("3 runs in a row")
+  writeFileSync(file, JSON.stringify({ ...(fixtures && !shrunk ? rest : old), missed, ...(shrunk ? { shrunk } : {}) }));
   if (missed === 3 || missed > 3 && (missed - 3) % 12 === 0) throw new Error(`${e.message}. munstergaapps.ie hasn't answered properly for ${missed} checks in a row (last good check ${old.checked}). Last copy kept.`);
   console.log(`::warning::munstergaapps.ie didn't answer properly (${e.message}). Missed check ${missed} in a row: an email goes at the 3rd, then every 12th. Last copy kept.`);
   process.exit(0);
@@ -258,7 +273,8 @@ if (short) console.log(`::warning::Only ${results.length} results read, against 
 if (!full || short) { // keep older results from the last copy (the oldest day read may be cut off part-way, so it comes from the last copy too)
   // (until 30 Dec 2026 this was the oldest school game read: when that was the only day with school games in the
   // pages read, the first match day of a season, its results were dropped until the night's full read)
-  const from = results.cut || results.reduce((m, g) => g.d < m ? g.d : m, '9999');
+  // (no school result at all in the pages read: every result of the last copy is kept, not cut at where the read stopped)
+  const from = !results.length ? '9999' : results.cut || results.reduce((m, g) => g.d < m ? g.d : m, '9999');
   results = results.filter(g => g.d > from).concat((old.results || []).filter(g => g.d <= from));
 }
 // a game listed twice is kept once; but two later-round games on one day can both read "Winner of Quarter Final v
@@ -284,7 +300,6 @@ const uuids = new Map([...fixtures, ...results].filter(g => typeof g.u === 'numb
 // (schools/data.json). `tsea` in the copy: the season its tables are of (a copy from before this, by when it was read).
 // NOKEEP: competitions whose tables are not to be kept that way (a table the site took off because it was wrong).
 const NOKEEP = [];
-const seasonOf = d => +d.slice(0, 4) - (+d.slice(5, 7) >= 9 ? 0 : 1), seasonNow = seasonOf(day);
 const tseaOf = c => Number.isInteger(c?.tsea) ? c.tsea : typeof c?.checked === 'string' ? seasonOf(c.checked) : null;
 function lastTables() {
   let src = old; const spare = fileURLToPath(new URL('data.json', import.meta.url));
@@ -298,7 +313,7 @@ try {
   if (kept.length) { tables = tables.concat(kept); console.log(`The Tables page no longer lists ${[...new Set(kept.map(t => t.c))].join(', ')}: last tables kept for the rest of the school season.`); }
 } catch (e) {
   if (e instanceof Changed) tablesChanged = e.message; else tablesMissed = e.message.startsWith('Tables page') ? e.message : 'Tables page: ' + why(e);
-  console.warn((tablesChanged || tablesMissed) + '. Last tables kept.'); tables = old?.tables || [];
+  console.warn((tablesChanged || tablesMissed) + '. Last tables kept.'); tables = tseaOf(old) === seasonNow ? old?.tables || [] : []; // (not last season's)
 }
 const data = { links, tables, fixtures: dedupe(fixtures), results: dedupe(results) };
 if (data.fixtures.length + data.results.length < 50) siteChanged(new Changed('Too few games read: munstergaapps.ie may have changed. Last copy kept.'));
@@ -308,16 +323,27 @@ const now = new Date().toISOString();
 const same = old && JSON.stringify({ links: old.links, tables: old.tables, fixtures: old.fixtures, results: old.results }) === JSON.stringify(data);
 const tfail = tablesChanged ? (old?.tfail || 0) + 1 : tablesMissed ? old?.tfail || 0 : 0; // a page that didn't answer says nothing of its layout
 const tmiss = tablesMissed ? (old?.tmiss || 0) + 1 : 0;
+// A school competition the job can't place (no age and grade in its name that the job knows, and not in STEMS) is left
+// out of the app. Until 2 Jan 2027 only the log said so. Now the run fails, after saving, the first time a name is
+// seen (GitHub then emails the owner), and the names are kept in the copy (`unknown`), so each is reported once.
+const named = Array.isArray(old?.unknown) ? old.unknown.filter(n => typeof n === 'string') : [];
+const fresh = [...unknown].filter(n => !named.includes(n)), names = [...new Set([...named, ...unknown])].slice(-60);
 const tsea = tablesChanged || tablesMissed ? tseaOf(old) : seasonNow; // tables kept because the page failed are still of the season they were read in
-writeFileSync(file, JSON.stringify({ at: same && old.at || now, checked: now, ...(tfail ? { tfail } : {}), ...(tmiss ? { tmiss } : {}), ...(tsea === null ? {} : { tsea }), ...data }));
+writeFileSync(file, JSON.stringify({ at: same && old.at || now, checked: now, ...(tfail ? { tfail } : {}), ...(tmiss ? { tmiss } : {}), ...(tsea === null ? {} : { tsea }), ...(names.length ? { unknown: names } : {}), ...data }));
+let failed = false;
+if (fresh.length) {
+  console.error(`New on munstergaapps.ie, and not known to the app: ${fresh.map(n => JSON.stringify(n)).join(', ')}. Its games are left out until it is added to STEMS in schools/update.mjs (and COMPS in schools/index.html). All the other games were saved.`);
+  failed = true;
+}
 if (tablesChanged) {
   const msg = `${tablesChanged}: munstergaapps.ie may have changed (${tfail} check${tfail > 1 ? 's' : ''} in a row). Games saved, last tables kept.`;
-  if (tfail % 24 === 1 || byHand) { console.error(msg); process.exit(1); }
-  console.log('::warning::' + msg + ' An email goes about once a day while this lasts.');
+  if (tfail % 24 === 1 || byHand) { console.error(msg); failed = true; }
+  else console.log('::warning::' + msg + ' An email goes about once a day while this lasts.');
 } else if (tablesMissed) {
   const msg = `${tablesMissed}: the Tables page of munstergaapps.ie hasn't answered for ${tmiss} check${tmiss > 1 ? 's' : ''} in a row. Games saved, last tables kept.`;
-  if (tmiss % 24 === 0 || byHand) { console.error(msg); process.exit(1); }
-  console.log('::warning::' + msg + ' An email goes after about a day of this, then about once a day.');
+  if (tmiss % 24 === 0 || byHand) { console.error(msg); failed = true; }
+  else console.log('::warning::' + msg + ' An email goes after about a day of this, then about once a day.');
 }
+if (failed) process.exit(1);
 if (same) { console.log('No change to the games. Time of check saved.'); process.exit(0); }
 console.log(`Saved ${data.fixtures.length} fixtures, ${data.results.length} results and ${tables.length} group tables to ${file}.`);

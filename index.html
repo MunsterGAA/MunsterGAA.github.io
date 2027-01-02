@@ -245,6 +245,9 @@ li.empty{display:block;color:var(--dim)}
 /* dialogs */
 dialog{border:0;border-radius:16px;background:var(--panel);color:#fff;max-width:380px;padding:20px;box-shadow:0 24px 60px #000a,inset 0 4px 0 var(--lamp)}
 dialog::backdrop{background:#021423b3;backdrop-filter:blur(3px)}
+/* iPhones before iOS 15.4 don't know <dialog> (see "nodlg" in the script): the boxes are opened and closed by hand there */
+.nodlg dialog{display:none;position:fixed;z-index:60;top:50%;left:50%;transform:translate(-50%,-50%);width:calc(100% - 32px);max-height:90vh;overflow:auto;box-sizing:border-box}
+.nodlg dialog[open]{display:block}
 dialog p{margin:0 0 16px}
 dialog h2{margin-bottom:14px}
 dialog .row{justify-content:flex-end}
@@ -563,12 +566,32 @@ const cap=s=>s[0].toUpperCase()+s.slice(1);
 const PHASES=['Before throw-in','1st half','Half-time','2nd half','Full time','End of normal time','Extra time, 1st half','Extra time, half-time','Extra time, 2nd half'];
 const inPlayPh=p=>p===1||p===3||p===6||p===8;
 const etLen=()=>S.etLen||10; // minutes in each half of extra time
+// iPhones before iOS 15.4 have no pop-up boxes (<dialog>): none opened (Which player?, a free's result, New match, the
+// sign-in), and their contents lay open at the foot of the page. There they are opened and closed by hand.
+if(!window.HTMLDialogElement||!document.createElement('dialog').showModal){document.documentElement.classList.add('nodlg');
+  for(const d of document.querySelectorAll('dialog')){
+    Object.defineProperty(d,'open',{get:()=>d.hasAttribute('open'),configurable:true});
+    d.showModal=()=>d.setAttribute('open','');
+    d.close=()=>{if(d.hasAttribute('open')){d.removeAttribute('open');d.dispatchEvent(new Event('close'))}}}}
 const newClock=()=>({phase:0,run:false,acc:0,since:0,hist:[]});
 const def=()=>({v:2,title:'',note:'',logo:'',ask:true,players:[{},{}],len:35,etLen:10,wa:'',tv:[],sp:'',teams:[{name:'Team A',color:'#d4232b'},{name:'Team B',color:'#1d5fbf'}],log:[],clock:newClock()});
 let S;
 
+// A saved match that isn't the shape it should be (a damaged save) left the page blank, or half drawn, at every opening.
+// Only a part that is plainly not what it should be is put back to a new match's: nothing that could be real is touched.
+function shape(x){
+  const d=def(),obj=v=>!!v&&typeof v==='object';
+  x.teams=[0,1].map(i=>Array.isArray(x.teams)&&obj(x.teams[i])?x.teams[i]:d.teams[i]);
+  x.teams.forEach((t,i)=>{if(typeof t.name!=='string')t.name=d.teams[i].name});
+  x.log=Array.isArray(x.log)?x.log.filter(e=>obj(e)&&(e.k==='m'||e.k==='h'||e.t===0||e.t===1)&&(!e.src||['f','65','pen'].includes(e.src))):[]; // (a line for no team, or of no known kind of free)
+  if(!obj(x.clock)||Array.isArray(x.clock))x.clock=newClock();
+  if(x.players!==undefined&&!(Array.isArray(x.players)&&x.players.length===2&&x.players.every(obj)))x.players=[{},{}];
+  for(const k of ['title','note'])if(typeof x[k]!=='string')x[k]='';
+  return x;
+}
 function migrate(x){
-  if(!x||!x.teams)return def();
+  if(!x||typeof x!=='object'||!x.teams)return def();
+  shape(x);
   if(x.v===2){
     // older saves: "free won" had no outcome; keep it as a free taken with no score
     for(const e of x.log||[])if(e.k==='f'&&!e.src){e.k='x';e.src='f'}
@@ -636,8 +659,13 @@ function resync(){
   if(!S||(s===JSON.stringify(S)&&o===JSON.stringify(OTHERS)))return; // nothing new
   let all;try{all=[JSON.parse(s),...(JSON.parse(o)||[])].filter(m=>m&&m.teams).map(m=>cleanCols(migrate(m)))}catch(e){return}
   if(!all.length)return;
+  const was=S;
   S=all.find(m=>m.id===S.id)||all[0];OTHERS=all.filter(m=>m!==S);
-  quiet=true;try{redrawAll()}finally{quiet=false}
+  quiet=true;try{
+    // the other copy put another match here (Replace, New match, Close): the photo or video on this copy isn't that
+    // match's. (It was redrawn with the other match's teams and score.)
+    if(S.id!==was.id||S.fx!==was.fx||was.log.length&&!S.log.length)mediaOff();
+    redrawAll()}finally{quiet=false}
 }
 addEventListener('storage',e=>{if(e.key===KEY||e.key===OKEY||e.key===null){clearTimeout(resync.t);resync.t=setTimeout(resync,100)}});
 addEventListener('pageshow',e=>{if(e.persisted)resync()});
@@ -695,7 +723,7 @@ const level=()=>tally(0).tot===tally(1).tot;
 function clockAct(a,choice){
   const c=S.clock,now=Date.now();
   if(a==='end'&&c.phase===3&&!choice&&level()){askET();return}
-  if(a!=='pause'){(c.hist??=[]).push({phase:c.phase,run:c.run,acc:c.acc,since:c.since,et:!!c.et,mark:now});if(c.hist.length>8)c.hist.shift()}
+  if(a!=='pause'){(c.hist=c.hist||[]).push({phase:c.phase,run:c.run,acc:c.acc,since:c.since,et:!!c.et,mark:now});if(c.hist.length>8)c.hist.shift()}
   if(a==='start'){c.phase=NEXT[c.phase];c.run=true;c.acc=0;c.since=now;S.log.push({k:'m',txt:MARK[c.phase],at:now,half:curHalf()})}
   if(a==='pause'){if(c.run){c.acc+=now-c.since;c.run=false}else{c.run=true;c.since=now}}
   if(a==='end'){
@@ -847,7 +875,7 @@ function render(){
   $('pcount').textContent=pTotal?`${pTotal} player${pTotal===1?'':'s'}`:'None yet';
 
   drawShare();
-  drawClock();save();liveSoon();drawStrip();
+  drawClock();save();if(!quiet)liveSoon();drawStrip(); // (not for a redraw of what the other copy of the app saved: that copy sends it)
 }
 // share text and photo; also redrawn as each new minute starts, so they give the minute now
 function drawShare(){
@@ -870,7 +898,7 @@ const spTxt=q=>q[0]?`${q[1]}/${q[0]}`+(q[1]?` (${q[2]}-${q[3]})`:''):'–';
 function playerTally(t){
   const P={};
   for(const e of S.log)if(e.t===t&&e.pl){
-    const p=P[e.pl]??={g:0,p:0,w:0,y:0,b:0,r:0,c:'',taken:0,scored:0,sp:{f:[0,0],'65':[0,0],pen:[0,0]}};
+    const p=P[e.pl]=P[e.pl]||{g:0,p:0,w:0,y:0,b:0,r:0,c:'',taken:0,scored:0,sp:{f:[0,0],'65':[0,0],pen:[0,0]}};
     if(e.k in p&&typeof p[e.k]==='number')p[e.k]+=e.n||1;
     if('ybr'.includes(e.k))p.c+=({y:'Y',b:'B',r:'R'})[e.k];
     if(e.src){p.taken++;if(e.k==='g'||e.k==='p'){p.scored++;p.sp[e.src][e.k==='g'?0:1]++}}
@@ -980,8 +1008,9 @@ async function drawPhoto(){
   x.imageSmoothingQuality='high';
   x.drawImage(photo,0,0,W,H);
   overlay(x,W,H,G);
-  blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));
-  if(run!==phRun)return;
+  const made=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));
+  if(run!==phRun||!photo)return; // removed meanwhile: it came back, and showed (and could be shared) in place of the next photo chosen
+  blob=made;
   const old=$('phimg').src;$('phimg').src=URL.createObjectURL(blob);if(old.startsWith('blob:'))URL.revokeObjectURL(old);
 }
 // The score and logos, drawn over a photo, or on a clear sheet that is laid over each picture of a video.
@@ -1162,35 +1191,40 @@ async function still(){
 async function make(){
   if(busy||!clip||!clip.W)return;
   if(!canRec){say(NOREC,'bad');return}
-  const c=clip;let over;busy=true;stopAsked=false;began=Date.now();making=new Promise(r=>over=r);result=null;log=[];
+  const c=clip,v0=vid;let over,actx=null;busy=true;stopAsked=false;began=Date.now();making=new Promise(r=>over=r);result=null;log=[];
+  try{$('vout').pause()}catch(e){} // (Make it again: the old video played on, out of sight and heard)
+  // the phone's sound is asked for here, while the tap still counts (an iPhone gives it only then)
+  try{const AC=window.AudioContext||window.webkitAudioContext;actx=new AC();if(actx.state!=='running')actx.resume().catch(()=>{})}catch(e){actx=null}
   $('vfill').style.width='0';say('Getting the clip ready…','warn');ui();
   try{await ready}catch(e){}
   if(clip===c&&!vid)try{const nv=await player(c);if(clip===c)vid=nv;else unplay(nv)}catch(e){note('player: '+(e.message||e))} // (none is kept once a video is made)
   const v=clip===c?vid:null,W=c.W,H=c.H,t0=performance.now();
   if(v)try{G=await gather()}catch(e){}
-  if(!v||!G||clip!==c||stopAsked){busy=false;over();if(clip===c){say(stopAsked?'Cancelled.':'The clip has to be chosen again.',stopAsked?'':'bad');ui()}return}
+  if(!v||!G||clip!==c||stopAsked){try{actx&&actx.close()}catch(e){}if(clip!==c&&v0)unplay(v0);busy=false;over();if(clip===c){say(stopAsked?'Cancelled.':'The clip has to be chosen again.',stopAsked?'':'bad');ui()}return}
   const R={frames:0,mode:v.requestVideoFrameCallback?'each picture':'screen refresh',pauses:0,sound:'',type:''};
-  let alive=true,last=0,lastT=0,fail=null,made=null,lock=null,actx=null,atrack=null,rec=null,wasHidden=false,finish=()=>{},push=null;
+  const g=G; // (the match taken away during the waits below empties G: the drawing then threw, and no video could be made again until the app was reopened)
+  let alive=true,last=0,lastT=0,fail=null,made=null,lock=null,atrack=null,rec=null,wasHidden=false,finish=()=>{},push=null;
   const GAP=1/31-.004; // at most about 30 pictures a second: a clip filmed at 60 gives every second one
   const times=[]; // where in the clip each picture handed to the recording comes from, in seconds
   // the sound: the clip's own, sent to the recording and not to the loudspeaker
   // (wired up only once the phone's sound is running: wired to sound that never starts, the clip would not play.
   // Without it the clip plays silent, and its own sound track is still put in at the end)
-  try{const AC=window.AudioContext||window.webkitAudioContext;actx=new AC();
+  try{if(!actx){const AC=window.AudioContext||window.webkitAudioContext;actx=new AC()}
     if(actx.state!=='running')await Promise.race([actx.resume().catch(()=>{}),wait(1500)]);
     if(actx.state==='running'){const src=actx.createMediaElementSource(v),dest=actx.createMediaStreamDestination();src.connect(dest);atrack=dest.stream.getAudioTracks()[0]||null;R.sound=atrack?'recorded':'none (no sound track made)'}
     else R.sound='none (the sound would not start: '+actx.state+')'}
   catch(e){R.sound='none ('+(e.name||'error')+')';note('sound: '+(e.message||e))}
   v.muted=!atrack;v.volume=1;
   // the score and logos are drawn once, on a clear sheet, and laid over each picture
-  const ov=document.createElement('canvas');ov.width=W;ov.height=H;overlay(ov.getContext('2d'),W,H,G);const sg=sig();
+  const ov=document.createElement('canvas');ov.width=W;ov.height=H;overlay(ov.getContext('2d'),W,H,g);const sg=sig();
   cv.width=W;cv.height=H;const x=cv.getContext('2d',{alpha:false});
   const draw=t=>{try{x.drawImage(v,0,0,W,H)}catch(e){}x.drawImage(ov,0,0);if(push){push();times.push(Number.isFinite(t)?t:v.currentTime)}R.frames++;last=performance.now();lastT=v.currentTime};
   try{v.currentTime=0;await Promise.race([new Promise(ok=>v.onseeked=ok),wait(2500)])}catch(e){}v.onseeked=null; // from the very start
   draw();
   const done=new Promise(ok=>{finish=why=>{if(why&&!fail)fail=why;ok()}});stopRun=finish;
   if(clip!==c||stopAsked)finish('cancel');
-  const keepOn=()=>{try{if(navigator.wakeLock&&!document.hidden)navigator.wakeLock.request('screen').then(l=>{if(alive)lock=l;else l.release()}).catch(()=>{})}catch(e){}}; // the screen stays on (its own request: the live score's is left alone)
+  // (one request at a time: each Carry on asked for another and let none go, and the screen then never slept)
+  const keepOn=()=>{try{if(navigator.wakeLock&&!document.hidden&&!lock)navigator.wakeLock.request('screen').then(l=>{if(!alive||lock){l.release();return}lock=l;l.addEventListener('release',()=>{if(lock===l)lock=null})}).catch(()=>{})}catch(e){}}; // the screen stays on (its own request: the live score's is left alone)
   try{
     // each picture drawn is handed to the recording by hand: left to itself the browser took its own 30 a second,
     // out of step with the clip's, and about one picture in five was lost (a jerky video)
@@ -1221,7 +1255,8 @@ async function make(){
     const watch=setInterval(()=>{
       if(!alive)return;const now=performance.now();
       if(each&&!v.paused&&now-last>600&&v.currentTime-lastT>.4){each=false;R.mode='screen refresh (pictures stopped coming)';requestAnimationFrame(byScreen)}
-      if(v.currentTime!==seen){seen=v.currentTime;seenAt=now}else if(!v.paused&&!document.hidden&&now-seenAt>10000)finish('The clip stopped playing part-way.');
+      // (the 10 seconds count only while it should be playing: put away, or stopped, for longer, it ended here on coming back)
+      if(v.currentTime!==seen||v.paused||document.hidden){seen=v.currentTime;seenAt=now}else if(now-seenAt>10000)finish('The clip stopped playing part-way.');
       const d=c.dur,p=Number.isFinite(d)&&d>0?Math.min(1,v.currentTime/d):0;$('vfill').style.width=(p*100).toFixed(1)+'%';
       if(!v.paused)say(`Adding the score: ${Number.isFinite(d)?Math.round(v.currentTime)+' of '+Math.round(d)+' seconds':Math.round(v.currentTime)+' seconds so far'}. Keep the Score Tracker on the screen.`,'warn');
     },200);
@@ -1229,13 +1264,17 @@ async function make(){
     // (the recording is held a moment after the clip stops, so that the pictures already on their way reach it)
     let holding=0;
     const hold=()=>{clearTimeout(holding);holding=setTimeout(()=>{try{if(alive&&v.paused&&rec.state==='recording')rec.pause()}catch(e){}},250)};
-    const go=()=>{clearTimeout(holding);try{if(rec.state==='paused')rec.resume()}catch(e){}$('vcarry').hidden=true;keepOn();v.play().catch(()=>{$('vcarry').hidden=false})};
+    const go=()=>{began=Date.now();clearTimeout(holding);try{if(rec.state==='paused')rec.resume()}catch(e){}$('vcarry').hidden=true;keepOn();v.play().catch(()=>{$('vcarry').hidden=false})};
     const vis=()=>{if(!alive)return;if(document.hidden){wasHidden=true;R.pauses++;v.pause();hold()}else if(wasHidden){wasHidden=false;go()}};
     document.addEventListener('visibilitychange',vis);
-    v.onpause=()=>{if(alive&&!v.ended&&!document.hidden){hold();$('vcarry').hidden=false;say('Stopped. Tap Carry on.','warn')}};
+    // (still stopped, that is: after a flick to another app and straight back, word of the stop came once it was playing again, and Carry on stayed showing)
+    v.onpause=()=>{if(alive&&!v.ended&&!document.hidden&&v.paused){hold();$('vcarry').hidden=false;say('Stopped. Tap Carry on.','warn')}};
     $('vcarry').onclick=go;
     v.onended=()=>finish();v.onerror=()=>finish("The clip couldn't be played to the end.");
-    if(!fail)try{await v.play()}catch(e){finish('The clip wouldn\'t play ('+(e.name||'error')+').')}
+    // Out of sight at this moment: it waits, as above. And a phone may refuse to play a clip with sound unless a tap asks
+    // for it (an iPhone, by this point): it asks for that tap.
+    if(!fail){if(document.hidden)vis();
+      else try{await v.play()}catch(e){if(e.name==='NotAllowedError'){hold();$('vcarry').hidden=false;say('Tap Carry on to start.','warn')}else finish('The clip wouldn\'t play ('+(e.name||'error')+').')}}
     await done;
     if(!fail&&(each||performance.now()-last>25))draw(); // the closing picture
     alive=false;clearInterval(watch);clearTimeout(holding);document.removeEventListener('visibilitychange',vis);v.onpause=v.onended=v.onerror=null;$('vcarry').onclick=null;
@@ -1253,7 +1292,7 @@ async function make(){
         if(/mp4/.test(type))for(const snd of own?[own,null]:[null])try{ // with the clip's own sound; failing that, with the sound as recorded
           const f=await flat(blob,each&&push?times:null,snd);if(!f)break;
           const a=await probe(f.blob);
-          if(a&&a.w===W&&a.h===H&&Number.isFinite(a.dur)&&a.dur>0&&(!Number.isFinite(c.dur)||Math.abs(a.dur-c.dur)<1.5)){blob=f.blob;tidy='done; pictures timed '+f.timing+'; sound '+f.sound;break}
+          if(a&&a.w===W&&a.h===H&&Number.isFinite(a.dur)&&a.dur>0&&Math.abs(a.dur-(f.dur>0?f.dur:c.dur))<1.5){blob=f.blob;tidy='done; pictures timed '+f.timing+'; sound '+f.sound;break}
           tidy='tried; the result did not check out ('+(a?a.w+'x'+a.h+', '+secs(a.dur):'would not open')+'), so left as made';
         }catch(e){tidy='could not ('+(e.message||e)+'), so left as made'}
         made={blob,type,ms:performance.now()-t0,W,H,sig:sg,inside:await sniff(blob).catch(()=>'could not be read'),
@@ -1344,7 +1383,7 @@ async function clipSound(file){
     p=body(stco||co64);const nc=u32(p+4),offs=[];if(p+8+(stco?4:8)*nc>(stco||co64).end)return null;
     for(let i=0;i<nc;i++)offs.push(stco?u32(p+8+4*i):u64(p+8+8*i));
     const S=[],lies=[];let si=0,all=0;p=body(stsc);
-    for(let i=0,ne=u32(p+4);i<ne&&p+20+12*i<=stsc.end;i++){const first=u32(p+8+12*i),per=u32(p+12+12*i),next=i+1<ne?u32(p+8+12*(i+1)):nc+1;
+    for(let i=0,ne=u32(p+4);i<ne&&p+20+12*i<=stsc.end;i++){const first=u32(p+8+12*i),per=u32(p+12+12*i),next=i+1<ne?u32(p+8+12*(i+1)):nc+1;if(per<1)return null;
       for(let c=first;c<next&&c<=nc&&si<n;c++){let l=0;for(let j=0;j<per&&si<n;j++,si++){const sz=fixed||u32(zs+12+4*si);S.push({dur:durs[si],size:sz,sync:true,cto:0});l+=sz}
         const off=offs[c-1],was=lies[lies.length-1];if(!(off>=0)||off+l>file.size)return null;
         if(was&&was.off+was.len===off)was.len+=l;else lies.push({off,len:l});all+=l}}
@@ -1477,7 +1516,7 @@ async function flat(blob,times,snd){
   }),...mk.filter(b=>!['mvhd','trak','mvex'].includes(b.type)).map(b=>copy(b)));
   const ftyp=box('ftyp',str('isom'),U32(512),str('isomiso2avc1mp41'));
   const moov2=moovAt(ftyp.length+moovAt(0).length+8);
-  return {blob:new Blob([ftyp,moov2,U32(total+more+8),str('mdat'),...mdats.map(m=>buf.subarray(m.from,m.to)),...(extra?[extra]:[])],{type:blob.type}),timing,sound};
+  return {blob:new Blob([ftyp,moov2,U32(total+more+8),str('mdat'),...mdats.map(m=>buf.subarray(m.from,m.to)),...(extra?[extra]:[])],{type:blob.type}),timing,sound,dur:whole/mts};
 }
 // does the browser open it, and what does it say of it?
 function probe(blob){return new Promise(res=>{
@@ -1535,7 +1574,12 @@ let authUnsaved=false;
 const freshAuth=()=>{const a=authUnsaved?undefined:readAuth();if(a!==undefined)auth=a;return auth};
 const setAuth=a=>{auth=a;try{a?localStorage.setItem(AKEY,JSON.stringify(a)):localStorage.removeItem(AKEY);authUnsaved=false}catch(e){authUnsaved=true}};
 const LV=Object.create(null); // by fixture id, which comes from a link: "__proto__" is then a name like any other
-function tfetch(url,opt,ms=10e3){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(url,{...opt,signal:c.signal}).finally(()=>clearTimeout(t))}
+// The whole reply inside the time limit, not only its first line: when a reply's body never came (the connection died
+// after its headers), the send stayed "busy" for good, and no more scores went up, with no error shown.
+async function tfetch(url,opt,ms=10e3){const c=new AbortController();let t;
+  const late=new Promise((ok,no)=>{t=setTimeout(()=>{c.abort();no(new Error('timeout'))},ms)});
+  try{return await Promise.race([late,(async()=>{const r=await fetch(url,{...opt,signal:c.signal}),txt=await r.text();return{ok:r.ok,status:r.status,json:async()=>JSON.parse(txt)}})()])}
+  finally{clearTimeout(t)}}
 const lvOf=fx=>LV[fx]||(LV[fx]={busy:false,again:false,timer:0,sent:0,err:''});
 async function token(){
   if(!freshAuth())throw new Error('signin');
@@ -1548,6 +1592,9 @@ async function token(){
   if(!freshAuth())throw new Error('signin');
   if(auth.refresh!==sent)return token();
   if(!r.ok){if(r.status===400||r.status===401||r.status===403){setAuth(null);throw new Error('signin')}throw new Error('net')}
+  // a reply cut off part-way: the login stands and it is tried again. (It was saved as a login with nothing in it, and
+  // every live match on the phone went off with "Signed out": the password was needed at the ground.)
+  if(typeof d.id_token!=='string'||typeof d.refresh_token!=='string')throw new Error('net');
   setAuth({...auth,id:d.id_token,refresh:d.refresh_token,exp:Date.now()+(+d.expires_in||3600)*1000});
   return auth.id;
 }
@@ -1558,6 +1605,7 @@ async function signIn(email,password){
   const d=await r.json().catch(()=>({}));
   if(!r.ok){const m=(d.error&&d.error.message)||'';
     throw new Error(/TOO_MANY/.test(m)?'Too many tries. Wait a few minutes and try again.':/DISABLED/.test(m)?'This login has been switched off.':/INVALID|EMAIL|PASSWORD/.test(m)?'Email or password not recognised.':'Could not sign in. Check your signal and try again.')}
+  if(typeof d.idToken!=='string'||typeof d.refreshToken!=='string')throw new Error('Could not sign in. Check your signal and try again.'); // (a reply cut off part-way)
   setAuth({email:d.email||email,id:d.idToken,refresh:d.refreshToken,exp:Date.now()+(+d.expiresIn||3600)*1000});
 }
 const livePath=fx=>LIVE.db+'/live/'+encodeURIComponent(fx)+'.json?auth=';
@@ -1579,6 +1627,20 @@ function livePayload(){
 const liveOld=M=>{const t=Math.max(+((M.clock.hist||[]).slice(-1)[0]||{}).mark||0,+M.liveAt||0);return t>0&&Date.now()-t>3*36e5};
 // sent: the full-time score as last sent, once it is known to have arrived; kept with the match while it stays live
 function sentMark(fx,body,at){const m=allMatches().find(x=>x.fx===fx);if(!m||(m.sent||'')===body)return;if(body){m.sent=body;m.sentAt=at}else{delete m.sent;delete m.sentAt}save()}
+// Another phone has this game now: Live goes off here and that phone's score is left alone (nothing is taken down).
+function taken(fx){
+  let name='this game';
+  for(const m of allMatches())if(m.fx===fx&&m.live){m.live=false;delete m.sent;delete m.sentAt;delete m.mine;name=matchName(m)}
+  const lv=lvOf(fx);clearTimeout(lv.timer);lv.again=false;lv.err='taken';save();
+  flash('Another phone is now sending '+name+': Live is off here');
+}
+// Two phones, one game: a phone that has been out of touch (no signal, put away, closed) mustn't put its old score back
+// over a colleague's who took the game over meanwhile. Until 2 Jan 2027 it did, at its next send, and its Live off then
+// took the game down. So once a send of this phone's own has arrived since Go live (mine, kept with the match), a send
+// after a minute and a half or more with no word from the database (lv.seen) reads the record first: if another phone
+// sent it, that phone has the game, and Live goes off here with a message. Go live always sends: that is how a game is
+// taken over, or back. In the ordinary way (a send every minute, all arriving) nothing is read and nothing has changed:
+// a second phone that goes live by mistake is still overwritten by the scorer's phone within a minute.
 async function liveSend(M=S){
   if(!M.live||!M.fx)return;
   if(M.clock.phase>0&&M.clock.phase!==4&&liveOld(M)){M.live=false;delete M.sent;delete M.sentAt;clearTimeout(lvOf(M.fx).timer);lvOf(M.fx).err='';save();drawLive();drawStrip();return}
@@ -1588,12 +1650,14 @@ async function liveSend(M=S){
   lv.p=(async()=>{try{
     const pay=withS(M,livePayload),body=JSON.stringify(pay); // the score as it is now: New match pressed during a login refresh mustn't send the emptied match
     if(pay.ph===4&&M.sent===body&&liveOld(M)){lv.sent=lv.sent||M.sentAt||0;lv.err='';return} // an old result that has already arrived
+    if(M.mine&&Math.abs(Date.now()-(lv.seen||0))>90e3){const rec=await liveGet(M.fx);if(rec&&typeof rec.w==='string'&&rec.w!==PHONE){taken(M.fx);return}lv.seen=Date.now()}
     if(M.sent&&M.sent!==body)sentMark(M.fx,''); // a different score is on its way: until it is known to have arrived
     let r=await tfetch(livePath(M.fx)+await token(),{method:'PUT',body});
     if(r.status===401){if(freshAuth())setAuth({...auth,exp:0});r=await tfetch(livePath(M.fx)+await token(),{method:'PUT',body})}
     if(r.status===401||r.status===403)throw new Error('denied');
     if(!r.ok)throw new Error('net');
-    lv.sent=Date.now();lv.err='';sentMark(M.fx,pay.ph===4?body:'',lv.sent);
+    lv.sent=lv.seen=Date.now();lv.err='';sentMark(M.fx,pay.ph===4?body:'',lv.sent);
+    {const cur=allMatches().find(m=>m.fx===M.fx&&m.live);if(cur&&!cur.mine){cur.mine=1;save()}} // this phone's own score is up
     // Still live: nothing to take down, nor a full-time score to send. Only if still live: a send that lands after Live
     // was switched off (a slow signal: Full time, then Live off within a few seconds) used to wipe the kept full-time
     // score before it was sent, and the game stayed "in play" in the Fixtures app with no result.
@@ -1651,7 +1715,7 @@ function retryDel(){if(navigator.onLine===false)return;for(const d of pendingDel
 function endLive(M){
   if(!M.live||!M.fx){M.live=false;return}
   M.live=false;
-  const was=M.sent;delete M.sent;delete M.sentAt; // going live again sends afresh
+  const was=M.sent;delete M.sent;delete M.sentAt;delete M.mine; // going live again sends afresh
   // (the take-down counts as waiting from now, not only once it has failed: Sign out is hidden while it is on its way,
   // or one that then failed for want of signal could never be sent)
   if(M.clock.phase!==4){setFin(pendingFin().filter(d=>d.fx!==M.fx));setPending([...pendingDel().filter(d=>d.fx!==M.fx),{fx:M.fx,at:Date.now()}]);liveDel(M.fx);return}
@@ -1691,7 +1755,7 @@ async function syncWake(){
   if(wake&&!allMatches().some(m=>m.live))syncWake(); // switched off while the request was pending
   else if(!!wake!==had)drawLive(); // "screen stays on" only once the phone has agreed
 }
-document.addEventListener('visibilitychange',()=>{syncWake();if(!document.hidden)for(const M of allMatches())if(M.live)liveSend(M)});
+document.addEventListener('visibilitychange',()=>{syncWake();if(!document.hidden)autoSend(true)});
 function drawLive(){
   syncWake();
   const bar=$('livebar');bar.hidden=!S.fx;if(!S.fx)return;
@@ -1702,7 +1766,7 @@ function drawLive(){
   const at=t=>new Date(t).toLocaleTimeString('en-IE',{hour:'2-digit',minute:'2-digit'});
   $('ltitle').textContent=on?(bad?'Live score not sent':'Live in the Fixtures app'):'Live score off';
   $('lsub').textContent=on?(lv.err==='net'?'No signal. It sends again on the next score or within a minute.':lv.err==='denied'?'This login is not allowed to publish. Sign out and use the staff login.':lv.sent?'Score sent '+at(lv.sent)+(wake?' · screen stays on':''):'Sending…')
-    :lv.err==='signin'?'Signed out. Tap Go live to sign in again.':auth?'Signed in as '+auth.email:'Tap Go live to show this score in the Fixtures app';
+    :lv.err==='signin'?'Signed out. Tap Go live to sign in again.':lv.err==='taken'?'Another phone is now sending this game. Tap Go live to take it back.':auth?'Signed in as '+auth.email:'Tap Go live to show this score in the Fixtures app';
 }
 $('lsw').onclick=()=>{
   // a double tap went live and straight off again (or off and on): one change per tap, as for the clock buttons
@@ -1712,7 +1776,7 @@ $('lsw').onclick=()=>{
   if(S.live){endLive(S);lv.err='';save();drawLive();drawStrip();return}
   teamCheck(()=>dayCheck(()=>{
     if(!freshAuth()){$('lerr').hidden=true;$('lpw').value='';$('ldlg').showModal();return}
-    S.live=true;S.liveAt=Date.now();delete S.sent;delete S.sentAt;lv.err='';lv.sent=0;save();drawLive();drawStrip();liveSend();
+    S.live=true;S.liveAt=Date.now();delete S.sent;delete S.sentAt;delete S.mine;lv.err='';lv.sent=0;save();drawLive();drawStrip();liveSend();
   }));
 };
 // opened for one game, then the teams were typed over for another (a double-header, after New match):
@@ -1748,14 +1812,21 @@ $('lform').onsubmit=async e=>{
     // Cancel pressed while it was signing in (a slow signal): signed in, but not live. It used to go live all the same,
     // and with whichever match was on screen by then.
     if(!$('ldlg').open)drawLive();
-    else{$('ldlg').close();const lv=lvOf(S.fx);S.live=true;S.liveAt=Date.now();delete S.sent;delete S.sentAt;lv.err='';lv.sent=0;save();drawLive();drawStrip();liveSend()}}
+    else{$('ldlg').close();const lv=lvOf(S.fx);S.live=true;S.liveAt=Date.now();delete S.sent;delete S.sentAt;delete S.mine;lv.err='';lv.sent=0;save();drawLive();drawStrip();liveSend()}}
   catch(err){$('lerr').textContent=err.message;$('lerr').hidden=false}
   $('lgo').disabled=false;
 };
 // keep the minute fresh while a half is in play, and resend when the signal comes back
 // every live match on this phone, not just the one on screen
-setInterval(()=>{for(const M of allMatches())if(M.live&&(inPlayPh(M.clock.phase)||lvOf(M.fx).err==='net'))liveSend(M);retryDel();drawStrip()},60e3);
-addEventListener('online',()=>{for(const M of allMatches())if(M.live)liveSend(M);retryDel()});
+// These sends, which nobody tapped for, wait half a second and first read what another copy of the app on this phone has
+// saved (resync). A copy that has been asleep hears of the other's saves only a moment after it wakes, and its own
+// timers run first: until 2 Jan 2027 it sent its old picture of the match at once, over the other copy's result (a
+// full-time score went back to "1st half"), and could save its old list of matches over the other's.
+let autoT=0,autoAll=false;
+function autoSend(all){autoAll=autoAll||!!all;clearTimeout(autoT);autoT=setTimeout(()=>{const every=autoAll;autoAll=false;resync();
+  for(const M of allMatches())if(M.live&&(every||inPlayPh(M.clock.phase)||lvOf(M.fx).err==='net'))liveSend(M);retryDel();drawStrip()},500)}
+setInterval(()=>autoSend(false),60e3);
+addEventListener('online',()=>autoSend(true));
 setTimeout(retryDel,3000);
 addEventListener('storage',e=>{if(e.key===AKEY||e.key===null){freshAuth();drawLive()}});
 
@@ -1868,7 +1939,7 @@ $('xyes').onclick=()=>{
 };
 function start(data){
   S=load(data&&data.S);S.id=S.id||1;
-  try{OTHERS=(JSON.parse(localStorage.getItem(OKEY))||[]).map(m=>cleanCols(migrate(m))).filter(m=>m&&m.teams)}catch(e){OTHERS=[]}
+  try{OTHERS=(JSON.parse(localStorage.getItem(OKEY))||[]).filter(m=>m&&m.teams).map(m=>cleanCols(migrate(m)))}catch(e){OTHERS=[]} // (junk in the list is left out first: each bit of it became a "Team A v Team B")
   OTHERS.forEach((m,i)=>m.id=m.id||2+i);
   redrawAll();
   fromFixtures(readFixture());
