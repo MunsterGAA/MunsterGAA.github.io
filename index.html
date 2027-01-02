@@ -265,6 +265,16 @@ dialog .row{justify-content:flex-end}
 .pick button{min-height:40px;padding:0 10px;border-radius:999px;font-size:14px;background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
 .pick button[aria-pressed=true]{background:var(--lamp);color:var(--navy);box-shadow:none}
 .pick button[aria-pressed=true]::before{content:"✓";font-weight:800}
+/* the ticks are folded away into one line, which says what is ticked (the owner, 2 Jan 2027: they took too much room) */
+.logos summary{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;list-style:none;color:var(--dim);font-size:14px;white-space:nowrap}
+.logos summary::-webkit-details-marker{display:none}
+.logos summary::before{content:"";width:8px;height:8px;border:solid var(--lamp);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s;flex:none;margin:0 4px 0 2px}
+.logos[open] summary::before{transform:rotate(45deg)}
+.logos summary span{margin-left:auto;color:#fff;font-weight:600;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.logos summary span.none{color:var(--dim);font-weight:400}
+.logos summary i{font-style:normal;margin-left:-10px}.logos.has summary i{display:none} /* with logos ticked, the room goes to their names */
+.logos summary:focus-visible{outline:2px solid var(--lamp)}
+.logos .pick{margin:2px 0 10px}
 .phadd{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .addph{width:100%;background:transparent;box-shadow:inset 0 0 0 1px #f7c83c80;color:var(--lamp)}
 .phbox{display:flex;flex-direction:column;gap:8px}
@@ -405,8 +415,11 @@ footer a{color:var(--lamp)}
   <a class="btn wa" id="walink" href="#" target="_blank" rel="noopener">WhatsApp</a>
  </div>
  <span class="copied" id="copied" aria-live="polite"></span>
- <div class="pick" id="sppick" role="group" aria-labelledby="splab"><span id="splab">Sponsor (goes on the photo or video)</span></div>
- <div class="pick" id="tvpick" role="group" aria-labelledby="tvlab"><span id="tvlab">Live on (goes on the photo or video)</span></div>
+ <details class="logos" id="logos">
+  <summary>Logos<i>&nbsp;on the photo or video</i><span id="logosum"></span></summary>
+  <div class="pick" id="sppick" role="group" aria-labelledby="splab"><span id="splab">Sponsor</span></div>
+  <div class="pick" id="tvpick" role="group" aria-labelledby="tvlab"><span id="tvlab">Live on</span></div>
+ </details>
  <div class="phadd">
   <label class="btn addph" for="phcam"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Take photo</label>
   <label class="btn addph" for="phfile"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m20.5 16-5-5-8.5 8.5"/></svg>Choose photo</label>
@@ -921,6 +934,7 @@ chips('sppick',SPC);chips('tvpick',Object.fromEntries(Object.keys(TVC).map(k=>[k
 function drawTv(){
   for(const b of $('tvpick').querySelectorAll('button'))b.setAttribute('aria-pressed',S.tv.includes(b.dataset.pick));
   for(const b of $('sppick').querySelectorAll('button'))b.setAttribute('aria-pressed',S.sp===b.dataset.pick);
+  const on=[...(S.sp?[SPC[S.sp]]:[]),...S.tv.map(k=>TVC[k].name)],e=$('logosum');e.textContent=on.join(' · ')||'None';e.className=on.length?'':'none';$('logos').classList.toggle('has',on.length>0); // the folded line says what is ticked
 }
 $('tvpick').onclick=$('sppick').onclick=ev=>{
   const b=ev.target.closest('button');if(!b)return;const k=b.dataset.pick;
