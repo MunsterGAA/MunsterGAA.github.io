@@ -502,10 +502,12 @@ const TV={
  'ev94650':['tg4'], // Nemo Rangers v Salthill-Knocknacarra, All-Ireland Senior Club Football semi-final, 3 Jan 2027
  'ev94798':['tg4'], // Ballygunner v Shamrocks Ballyhale, All-Ireland Senior Club Hurling final, 17 Jan 2027
 };
-// Referees of the games the app takes from munster.gaa.ie (club games and the like), by event number, typed in by
-// hand from each game's Details page on the website ("Referee: …" beside the venue). The feed the app reads leaves the
-// referee out, and a phone can't read the Details page (the website lets other sites' apps read its feed only).
-// (The league and championship games have theirs in BASE.)
+// Referees. munster.gaa.ie names each game's referee on its Details page ("Referee: …" beside the venue), but the feed
+// the app reads leaves it out, and a phone can't read the Details page (the website lets other sites' apps read its
+// feed only). So a GitHub job reads the pages every hour (fixtures/refs.mjs) and keeps the referees, by the website's
+// event number, in a small file the app reads here. The website's referee goes on whichever game that event is: a
+// club game, or one of the app's own list (then it comes before the one typed in BASE, so a change on the website shows).
+// Typed in by hand, for a club game the job hasn't read yet (or if the job is ever off): the job's list comes first.
 const REFS={
  'ev94762':'Alan Coyne (Westmeath)', // Canovee v Ardagh, All-Ireland Junior Club Football semi-final, 2 Jan 2027
  'ev94760':'Séamus Mulhare (Laois)', // Uibh Laoire v Caherlistrane, All-Ireland Intermediate Club Football semi-final, 3 Jan 2027
@@ -539,6 +541,18 @@ let county=store.get('county','');if(!['Clare','Cork','Kerry','Limerick','Tipper
 let comp=store.get('comp','');if(!Object.keys(COMPS).includes(comp))comp='';
 let week=store.get('week',false)===true; // Next 7 days (Fixtures) or Last 7 days (Results), every competition
 let feed=store.get('feed',null); // {at, events:[...]}
+// the referees the GitHub job has read from munster.gaa.ie's Details pages, by event number (see REFS)
+const REFS_URL='https://raw.githubusercontent.com/MunsterGAA/MunsterGAA.github.io/referees-data/refs.json';
+// only a list of names by event number is kept (a saved list that isn't one is dropped)
+const refsOK=j=>{const r=j&&typeof j==='object'?j.refs:null,out={};if(!r||typeof r!=='object'||Array.isArray(r))return null;
+ for(const k of Object.keys(r)){const v=r[k];if(/^\d{1,9}$/.test(k)&&typeof v==='string'&&v.trim().length>1&&v.length<=80)out[k]=v.trim().replace(/'/g,'’')}
+ return out};
+let refs=refsOK({refs:store.get('refs',null)})||{};
+const refOf=id=>(Object.prototype.hasOwnProperty.call(refs,id)?refs[id]:'')||REFS['ev'+id]||'';
+async function loadRefs(){ // no signal, or GitHub not answering: the saved list stays
+ try{const r=await fetchT(REFS_URL,{cache:'no-cache'},10e3),got=r.ok?refsOK(r.j):null;
+  if(got&&JSON.stringify(got)!==JSON.stringify(refs)){refs=got;store.set('refs',refs);build();draw()}}catch(e){}
+}
 let FX=[]; // merged fixtures
 
 /* ---------- helpers ---------- */
@@ -669,7 +683,7 @@ function build(){
   if(f){placed.add(key);if(ev.off)placed.add('off|'+key)}
   if(f){
    const was=f.date;
-   f.matched=true;if(ev.off)f.off=true;f.time=ev.time||(ev.date===was?f.time:null);f.date=ev.date;if(ev.url)f.url=ev.url;
+   f.matched=true;f.evId=ev.feedId;if(ev.off)f.off=true;f.time=ev.time||(ev.date===was?f.time:null);f.date=ev.date;if(ev.url)f.url=ev.url;
    if(ev.venue)f.venue=ev.venue;
    if(f.weekend&&(ev.time||ev.date!==was))f.weekend=false;
    if(ev.teams&&typeof f.home==='object'&&typeof f.away==='object'&&!ev.teams.some(vague)){
@@ -690,13 +704,14 @@ function build(){
     f.score={h:ev.scores[hi],a:ev.scores[1-hi]};f.winner=ev.winner||null;
    }
   }else{
-   const g={id:'ev'+ev.feedId,comp:'',compName:ev.compTxt||ev.title,round:'',date:ev.date,time:ev.time,venue:ev.venue,ref:REFS['ev'+ev.feedId]||'',url:ev.url,
+   const g={id:'ev'+ev.feedId,comp:'',compName:ev.compTxt||ev.title,round:'',date:ev.date,time:ev.time,venue:ev.venue,ref:refOf(ev.feedId),url:ev.url,
      sport:/Ladies|Camogie/i.test(ev.title)?'Other':/Hurling/i.test(ev.title)?'Hurling':/Football/i.test(ev.title)?'Football':'Other',off:ev.off};
    if(ev.teams){g.home=ev.teams[0];g.away=ev.teams[1];if(ev.scores){g.score={h:ev.scores[0],a:ev.scores[1]};g.winner=ev.winner||null}}
    else{g.home=ev.title;g.away='';g.single=true}
    extra.push(g);
   }
  }
+ for(const f of FX)if(f.evId!=null){const r=refOf(f.evId);if(r)f.ref=r} // the referee as munster.gaa.ie names it
  FX.push(...extra);
  // no result from munster.gaa.ie yet: use a score typed in below, or the full-time score
  // a Munster GAA scorer recorded with Go live in the Score Tracker
@@ -1232,7 +1247,7 @@ async function pollLive(first){
 }
 
 async function update(){
- drawStatus('busy');
+ drawStatus('busy');loadRefs();
  try{const got=await fetchFeed(),old=feed;if(!got.events.length&&old?.events?.length)throw new Error('empty'); // keep the saved copy
   feed=got;try{build()}catch(e){feed=old;build();throw e}store.set('feed',feed);draw();drawStatus('ok')}
  catch(e){drawStatus('err');feedErr=true;return}

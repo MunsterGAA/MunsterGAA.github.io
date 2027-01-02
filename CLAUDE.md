@@ -33,7 +33,7 @@ the saved Score Tracker at once, and that moves itself to /index.html: the 4 sec
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v41 → v42 …), `fixtures/sw.js` (fx-v80 → fx-v81 …) and/or
+1. Change `VERSION` in `sw.js` (v41 → v42 …), `fixtures/sw.js` (fx-v81 → fx-v82 …) and/or
    `schools/sw.js` (sc-v26 → sc-v27 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
@@ -190,15 +190,38 @@ own, so the phone's browser could hand back its 10-minute-old copy of the page, 
   signal (in `fixtures/sw.js`): add a new one to its list too. A logo that can't load is taken away, not shown broken.
 - `TV` and `CHANNELS`: broadcaster logos by fixture id (logos in `fixtures/tv/`). A channel's `url`
   makes its logo a link: StreamSport opens https://munstergaa.streamsport.ie/ (the owner's link).
-- Referees: the league and championship games have theirs in `BASE`. A game the app takes from munster.gaa.ie (a
-  club game) gets one from `REFS`, by its event number (`ev94760`), typed in by hand (2 Jan 2027). Each game's Details
-  page on munster.gaa.ie names the referee once appointed ("Referee: …" in a `tribe-events-venue` span beside the
-  venue), but no part of the feed carries it (not the description, `custom_fields` or `/wp/v2/tribe_events`), and the
-  web pages send no permission for another site's app to read them: so a phone can't pick it up. To fill `REFS`, read
-  the Details pages of the coming games here (munster.gaa.ie is allowed) and compare `BASE`'s too: on 2 Jan 2027 all
-  12 league referees matched. Offered to the owner: a GitHub job that reads the pages a few times a day, or asking
-  the website's keeper to put the referee in the feed. A game's date, time and venue still come from the website: a
-  game put back a day showed rightly by itself once the website was changed.
+- Referees (a GitHub job since 2 Jan 2027, the owner's wish). Each game's Details page on munster.gaa.ie names the
+  referee once appointed ("Referee: …" in a `tribe-events-venue` span beside the venue), but no part of the feed
+  carries it (not the description, `custom_fields` or `/wp/v2/tribe_events`), and the web pages send no permission for
+  another site's app to read them: so a phone can't pick it up. The job `.github/workflows/referees.yml` runs
+  `fixtures/refs.mjs` every hour (7am–10pm UTC) and once at night. It reads the feed for the games from yesterday to
+  28 days ahead, then the Details page of each game whose "last changed" time in the feed has moved since its page was
+  last read (adding a referee moves it: so it was for all 15 named on 2 Jan 2027), one page at a time with a pause; and
+  every page again when the last full read is over 6 hours old, at night and when started by hand. It force-pushes
+  `refs.json` as a one-commit `referees-data` branch, as the Schools job does, with its own `keepalive` part: `refs`,
+  the referee by the website's event number; `days`, that game's day (a played game keeps its referee for 400 days, so
+  it still shows on the result); `seen`, each page's "last changed" time when read; `full`, `checked`; and `trouble`,
+  a fault under way.
+  The app reads it from raw.githubusercontent.com with the fixtures (`loadRefs()`, saved as `mgf.refs`) and puts the
+  website's referee on whichever game that event is (`evId`, `refOf()`): a club game, or one of `BASE`'s, where it
+  comes before the referee typed in `BASE`, so a change on the website shows (an apostrophe is shown curly, as `BASE`
+  has them). With no list (no signal, GitHub down, a list that isn't one) the saved one is used; a game not in it keeps
+  `BASE`'s referee, or for a club game the one in `REFS`, typed by hand by event number (`ev94760`): the stand-by, and
+  the way to put a referee on before the website has it. On 2 Jan 2027 all 12 league referees in `BASE` matched the
+  website.
+  Faults. munster.gaa.ie not answering (no connection, a timeout, 5xx, 429, 403; or the feed answers and no page
+  does): the run ends quietly and keeps the last copy; after 12 hours of it the run fails (GitHub emails the owner),
+  then about once a day, by the clock (`trouble.since`, `trouble.mailed`). The feed no longer the feed (404, a web
+  page, no list): fails at once, then about once a day. A referee gone from a page is taken as withdrawn only when the
+  job can still read a referee somewhere: on that run, or on one more page that had one, read to be sure. If not, or
+  when two or more go at once and none can be read, the pages' layout has changed: every referee is kept and the run
+  fails, then about once a day. "Referee:" with no name the job can read after it fails the same way, and that game
+  keeps the referee it had; "TBC" is no referee. A page that doesn't answer, or has gone, is read again on the next
+  run. A run started by hand always fails on a fault. The job gives up after 5 minutes, checked before every page.
+  To run it here: `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node fixtures/refs.mjs out.json`.
+  To test it, run a copy with `SITE` pointed at a stand-in on this machine. Not taken up: asking the website's keeper
+  to put the referee in the feed (the app would then need no job). A game's date, time and venue still come from the
+  website's feed: a game put back a day showed rightly by itself once the website was changed.
 - Tables: 2 points for a win, 1 for a draw. When exactly two teams are level on points,
   the winner of the game between them goes ahead; otherwise score difference, then
   total scored. The owner has not yet confirmed this is Munster's rule: check with them
@@ -577,7 +600,9 @@ own, so the phone's browser could hand back its 10-minute-old copy of the page, 
 
 - No test suite is kept in the repository. Use Playwright with a local web server, and
   mock munster.gaa.ie, Firebase, raw.githubusercontent.com and munstergaa.goatcounter.com with page routes (Firebase
-  and GoatCounter are blocked in cloud sessions; don't ask for access, it isn't needed). The Fixtures and Schools
+  and GoatCounter are blocked in cloud sessions; don't ask for access, it isn't needed). The Fixtures app reads its
+  list of referees from raw.githubusercontent.com: a test that lets that request fail sees one "Failed to load
+  resource" line in the browser's log, which is the test's doing. The Fixtures and Schools
   apps start their service workers only on https: to test those, use a scratch copy with that check removed.
 - Live-score checks need the browser clock set to match day, because scores sent
   before throw-in are ignored.

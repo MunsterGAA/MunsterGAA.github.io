@@ -32,6 +32,11 @@ filled in.
 The published list is in `fixtures/index.html` (`BASE`). After changing
 files, change `VERSION` in `fixtures/sw.js` (fx-v1 → fx-v2 …).
 
+Referees: munster.gaa.ie names each game's referee on its own page, not in
+the feed. A GitHub job (`.github/workflows/referees.yml`) reads those pages
+every hour with `fixtures/refs.mjs` and keeps the referees on the
+`referees-data` branch, where the app reads them.
+
 ## Schools app
 
 Live at **https://munstergaa.github.io/schools/**

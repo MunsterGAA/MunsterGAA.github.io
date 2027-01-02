@@ -1,0 +1,68 @@
+# © 2026 Munster GAA. All rights reserved.
+# Reads the referee of each coming game from its Details page on munster.gaa.ie for the Fixtures app:
+# every hour from 7am to 10pm (Irish winter time), and every page again each night (and when started by hand).
+# The website names the referee on the game's page but leaves it out of the feed the app reads, and a phone may
+# not read the pages themselves. The copy is kept on its own branch, "referees-data", so it never gets in the
+# way of changes to the apps. The Fixtures app reads it from raw.githubusercontent.com.
+# An hourly run reads only the pages of games the website has changed since; see fixtures/refs.mjs.
+# If munster.gaa.ie doesn't answer, the run ends quietly and keeps the last copy; after 12 hours of that it fails
+# (GitHub then emails the owner), then about once a day. If the website has changed so that the referees can't
+# be read, it fails at once, then about once a day. The copy is saved even when a run fails.
+# Each night it also switches itself on again, so 60 days with no changes to the website can't switch it off.
+name: Referees
+on:
+  schedule:
+    - cron: '17 7-22 * * *'
+    - cron: '41 2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: referees-data
+  cancel-in-progress: false
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false # the save step pushes with its own token; none is left on disk while the job reads munster.gaa.ie
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Get the last copy
+        run: |
+          mkdir -p out
+          if git fetch --depth=1 origin referees-data; then git show FETCH_HEAD:refs.json > out/refs.json || rm -f out/refs.json; fi
+          cp out/refs.json out/before.json 2>/dev/null || true
+      - name: Read the referees
+        run: node fixtures/refs.mjs out/refs.json ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '41 2 * * *') && '--full' || '' }}
+      - name: Save the copy
+        if: ${{ !cancelled() }}
+        run: |
+          cd out
+          if [ ! -f refs.json ]; then echo "No copy to save."; exit 0; fi
+          if [ -f before.json ] && cmp -s refs.json before.json; then echo "Nothing changed."; exit 0; fi
+          node -e "const j=JSON.parse(require('fs').readFileSync('refs.json','utf8'));if(!j||typeof j.refs!=='object'||Array.isArray(j.refs))throw new Error('no list of referees')" || { echo "The copy is damaged: not saved."; exit 1; }
+          rm -f before.json
+          git init -q -b referees-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add refs.json
+          git commit -q -m "Referees $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" referees-data
+  # GitHub switches off scheduled jobs in a public repository after 60 days with no changes to it (a quiet
+  # summer), and the referees would then quietly stop updating. Switching this job on again each night, while it
+  # still runs, restarts that count. It needs no commits.
+  keepalive:
+    if: github.event.schedule == '41 2 * * *' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - name: Keep the scheduled job switched on
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/referees.yml/enable" && echo "Scheduled job kept switched on."
+        env:
+          GH_TOKEN: ${{ github.token }}
