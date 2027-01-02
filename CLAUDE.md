@@ -33,7 +33,7 @@ the saved Score Tracker at once, and that moves itself to /index.html: the 4 sec
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v41 → v42 …), `fixtures/sw.js` (fx-v82 → fx-v83 …) and/or
+1. Change `VERSION` in `sw.js` (v42 → v43 …), `fixtures/sw.js` (fx-v82 → fx-v83 …) and/or
    `schools/sw.js` (sc-v26 → sc-v27 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
@@ -427,9 +427,17 @@ own, so the phone's browser could hand back its 10-minute-old copy of the page, 
   photo or video with the score added, and sharing to X and WhatsApp. All the share texts (the result, the scorers, the match
   log) give the minute now, redrawn as each minute starts.
 - Photo with the score (the owner's layout, 2 Jan 2027; until then a second banner along the bottom held the score):
-  a top banner with the match name. Under it, from the left and straight on the photo with no backing: the crest, both
-  teams and scores, then the half over the minute. Each letter has a dark edge and a soft shadow, so it reads on a pale
-  photo too; the letters are 4 units tall (a unit is a hundredth of the photo's width), the owner's choice over 4.6.
+  a top banner with the match name. Under it, from the left: the crest, both teams and scores, then the half over the
+  minute, on a soft dark fade (darkest under the banner, gone a little below the row). The letters are 4 units tall (a
+  unit is a hundredth of the photo's width), the owner's choice over 4.6.
+  Sharper since the evening of 2 Jan 2027 (the owner, after the first games: the banner was clear but the crest, teams
+  and time were "not very clear"; picked from three pictures, over the same with no fade). Until then there was no
+  backing, and each letter had a see-through edge inside a wide hazy shadow: soft on a pale sky, and worse once X or
+  WhatsApp had squeezed the photo. Now each letter, the crest (`edged()`) and the teams' colour bars have a solid dark
+  edge and a small tight shadow; the crest is bigger (`CRH`: nine tenths of the row's height, three quarters before);
+  and a wide photo is saved 2048 across, not 1600 (X shows up to 2048; about 0.8 MB, up from 0.55), an upright one
+  1600 across as before. The video gets the same drawing. What can't be helped here: X and WhatsApp save every photo
+  again, smaller, which softens small letters on a photo more than the banner's.
   On the right of that row, "Live on" and the logos of the channels ticked, on a dark backing that fades away into the
   photo (the owner's pick of three looks; with no backing the RTÉ logo is hard to read on grass). When the two don't
   fit on one row (long club names, several channels on an upright photo) "Live on" drops under the score. The sponsor's

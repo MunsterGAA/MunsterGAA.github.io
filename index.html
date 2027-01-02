@@ -1013,7 +1013,9 @@ async function drawPhoto(){
   if(!photo)return;const run=++phRun;
   const G=await gather();
   if(run!==phRun||!photo)return;
-  const pw=photo.width,ph=photo.height,W=Math.min(pw,1600),H=Math.round(ph*W/pw);
+  // a wide photo is saved 2048 across (1600 until 2 Jan 2027: the score has more dots to it, and X shows a photo up to 2048);
+  // an upright one stays 1600 across, which is about as many dots in all
+  const pw=photo.width,ph=photo.height,W=Math.min(pw,ph>pw?1600:2048),H=Math.round(ph*W/pw);
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
   x.imageSmoothingQuality='high';
   x.drawImage(photo,0,0,W,H);
@@ -1024,9 +1026,19 @@ async function drawPhoto(){
   const old=$('phimg').src;$('phimg').src=URL.createObjectURL(blob);if(old.startsWith('blob:'))URL.revokeObjectURL(old);
 }
 // The score and logos, drawn over a photo, or on a clear sheet that is laid over each picture of a video.
-// The photo gets the match name in a banner across the top. Under it, straight on the photo (the owner's layout,
-// 2 Jan 2027; until then a second banner along the bottom held them): the crest, both teams and scores, then the half
-// over the minute; "Live on" on the right; and the sponsor's logo bottom right.
+// The photo gets the match name in a banner across the top. Under it (the owner's layout, 2 Jan 2027; until then a
+// second banner along the bottom held them): the crest, both teams and scores, then the half over the minute, on a
+// soft dark fade; "Live on" on the right; and the sponsor's logo bottom right.
+const CRH=.9; // the crest: how much of the score's row it fills (.76 until 2 Jan 2027)
+// A picture with a dark edge round its shape: the crest, whose gold was hard to make out on a pale sky.
+function edged(img,w,h,r,col){
+  const mk=()=>{const c=document.createElement('canvas');c.width=Math.ceil(w+r*2);c.height=Math.ceil(h+r*2);const g=c.getContext('2d');g.imageSmoothingQuality='high';return [c,g]};
+  const [s,q]=mk(),[c,g]=mk();
+  q.drawImage(img,r,r,w,h);q.globalCompositeOperation='source-in';q.fillStyle=col;q.fillRect(0,0,s.width,s.height); // its shape, all in the dark colour
+  for(let a=0;a<24;a++)g.drawImage(s,Math.cos(a*Math.PI/12)*r,Math.sin(a*Math.PI/12)*r);                           // that shape, moved a little every way round
+  g.drawImage(s,0,0);g.drawImage(img,r,r,w,h);
+  return c;
+}
 function overlay(x,W,H,{crestImg,marks,spImg}){
   x.imageSmoothingQuality='high';
   const u=Math.min(W,H*1.25)/100;                    // unit scales with the shorter side
@@ -1051,10 +1063,13 @@ function overlay(x,W,H,{crestImg,marks,spImg}){
   let k=1,lw=0;const lab='LIVE ON',lsize=()=>lw=u*k*2.4+wd(f6(u*2.7*k),lab)+marks.reduce((w,m)=>w+u*k*1.6+u*k*3.8*m.s*m.img.width/m.img.height,0)+u*k*2.4;
   if(marks.length&&lsize()>W*.72){k=W*.72/lw;lsize()}
   // The score, under the top banner from the left: the crest, both teams and scores, then the half over the minute.
-  // No backing (the owner's choice): each letter has a dark edge and a soft shadow, so it reads on a pale photo too.
+  // Behind it a soft dark fade, darkest under the banner and gone a little below the row; each letter, the crest and
+  // the teams' colours have a solid dark edge and a small, tight shadow. (The owner, 2 Jan 2027, picked this from
+  // three: with no backing, a see-through edge and a wide hazy shadow they were "not very clear" on a pale sky, and
+  // less so once X or WhatsApp had squeezed the photo.)
   // z: its size (1 is full size: letters 4 units tall, the owner's choice over 4.6).
   const sh=u*8.6;
-  const need=z=>{const ts=u*4*z;let w=pad+(crestImg?sh*.76*ca+u*2*z:0);
+  const need=z=>{const ts=u*4*z;let w=pad+(crestImg?sh*CRH*ca+u*2*z:0);
     parts.forEach((q,i)=>{w+=(i?u*2.8*z:0)+u*2*z+wd(f8(ts),q.name)+u*1.1*z+wd(f8(ts),q.sc)});
     if(t1)w+=u*4*z+Math.max(wd(f6(u*(t2?2.5:3.2)*z),t1),t2?wd(f8(u*3.7*z),t2):0);
     return w+u*2.4*z};
@@ -1062,14 +1077,16 @@ function overlay(x,W,H,{crestImg,marks,spImg}){
   let z=1,below=false;const room=marks.length?W-lw-u*2:W;
   while(need(z)>room&&z>.3)z*=.98;
   if(marks.length&&z<.82){below=true;z=1;while(need(z)>W&&z>.3)z*=.98}
+  {const fh=sh*1.35,g=x.createLinearGradient(0,ty,0,ty+fh);g.addColorStop(0,'rgba(3,22,40,.74)');g.addColorStop(.6,'rgba(3,22,40,.42)');g.addColorStop(1,'rgba(3,22,40,0)');x.fillStyle=g;x.fillRect(0,ty,W,fh)} // the fade
   {
-    x.save();x.shadowColor='rgba(0,0,0,.8)';x.shadowBlur=u*.9;x.shadowOffsetY=u*.18;x.lineJoin='round';x.strokeStyle='rgba(3,22,40,.8)';
-    const put=(t,sz,px,py,col,f=f8)=>{x.font=f(sz);x.lineWidth=sz*.13;x.strokeText(t,px,py);x.fillStyle=col;x.fillText(t,px,py);return x.measureText(t).width}; // draws it, and says how wide it was
+    const EDGE='#04182c',shade=on=>{x.shadowColor=on?'rgba(0,0,0,.5)':'transparent';x.shadowBlur=u*.28;x.shadowOffsetY=u*.2}; // the shadow goes under the edge only
+    x.save();x.lineJoin='round';x.strokeStyle=EDGE;
+    const put=(t,sz,px,py,col,f=f8)=>{x.font=f(sz);x.lineWidth=sz*.15;shade(true);x.strokeText(t,px,py);shade(false);x.fillStyle=col;x.fillText(t,px,py);return x.measureText(t).width}; // draws it, and says how wide it was
     let cx=pad;const my=ty+sh/2,ts=u*4*z;x.textAlign='left';
-    if(crestImg){const ch=sh*.76,cw=ch*ca;x.save();x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=u;x.shadowOffsetY=u*.2;x.drawImage(crestImg,cx,my-ch/2,cw,ch);x.restore();cx+=cw+u*2*z}
+    if(crestImg){const ch=sh*CRH,cw=ch*ca,r=u*.3;shade(true);x.drawImage(edged(crestImg,cw,ch,r,EDGE),cx-r,my-ch/2-r);shade(false);cx+=cw+u*2*z}
     parts.forEach((q,i)=>{
       if(i)cx+=u*2.8*z;
-      x.fillStyle=q.col;x.fillRect(cx,my-ts*.36,u*1.1*z,ts*.72);cx+=u*2*z;
+      {const by=my-ts*.36,bw=u*1.1*z,bh=ts*.72;x.lineWidth=ts*.09;shade(true);x.strokeRect(cx,by,bw,bh);shade(false);x.fillStyle=q.col;x.fillRect(cx,by,bw,bh)}cx+=u*2*z; // the team's colour (a white one, Waterford's, was lost on a pale sky)
       cx+=put(q.name,ts,cx,my+ts*.04,'#fff')+u*1.1*z;
       cx+=put(q.sc,ts,cx,my+ts*.04,'#f7c83c');
     });
