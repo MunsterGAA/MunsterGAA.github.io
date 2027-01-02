@@ -498,9 +498,14 @@ const TV={
  'ev94560':['sporttg4'], // St. Mary's v Tooreen, All-Ireland Intermediate Club semi-final, 19 Dec 2026
  'ev94564':['sporttg4'], // Kilshannig v Sylane, All-Ireland Junior Club semi-final, 19 Dec 2026
  'ev94762':['sporttg4'], // Canovee v Ardagh, All-Ireland Junior Club Football semi-final, 2 Jan 2027
- 'ev94760':['sporttg4'], // Uibh Laoire v Caherlistrane, All-Ireland Intermediate Club Football semi-final, 2 Jan 2027
+ 'ev94760':['sporttg4'], // Uibh Laoire v Caherlistrane, All-Ireland Intermediate Club Football semi-final, 3 Jan 2027 (put back a day)
  'ev94650':['tg4'], // Nemo Rangers v Salthill-Knocknacarra, All-Ireland Senior Club Football semi-final, 3 Jan 2027
  'ev94798':['tg4'], // Ballygunner v Shamrocks Ballyhale, All-Ireland Senior Club Hurling final, 17 Jan 2027
+};
+// Referees of the games the app takes from munster.gaa.ie (club games and the like), by event number, typed in by
+// hand: the website's pages name none. (The league and championship games have theirs in BASE.)
+const REFS={
+ 'ev94760':'Séamus Mulhare (Laois)', // Uibh Laoire v Caherlistrane, 3 Jan 2027 (the owner, from the fixture notice)
 };
 function tvLine(f){
  const list=(TV[f.id]||[]).filter(k=>CHANNELS[k]);
@@ -681,7 +686,7 @@ function build(){
     f.score={h:ev.scores[hi],a:ev.scores[1-hi]};f.winner=ev.winner||null;
    }
   }else{
-   const g={id:'ev'+ev.feedId,comp:'',compName:ev.compTxt||ev.title,round:'',date:ev.date,time:ev.time,venue:ev.venue,ref:'',url:ev.url,
+   const g={id:'ev'+ev.feedId,comp:'',compName:ev.compTxt||ev.title,round:'',date:ev.date,time:ev.time,venue:ev.venue,ref:REFS['ev'+ev.feedId]||'',url:ev.url,
      sport:/Ladies|Camogie/i.test(ev.title)?'Other':/Hurling/i.test(ev.title)?'Hurling':/Football/i.test(ev.title)?'Football':'Other',off:ev.off};
    if(ev.teams){g.home=ev.teams[0];g.away=ev.teams[1];if(ev.scores){g.score={h:ev.scores[0],a:ev.scores[1]};g.winner=ev.winner||null}}
    else{g.home=ev.title;g.away='';g.single=true}
