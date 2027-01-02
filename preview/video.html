@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<!-- © 2026 Munster GAA. All rights reserved. Not to be copied or reused without written permission. -->
+<!-- A trial page for Munster GAA staff to try on a phone: it lays the Score Tracker's score and logos over a video.
+     It is not part of the apps and nothing links to it. -->
+<html lang="en">
+<head>
+<script>if(top!==self)document.documentElement.style.display='none'</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Video trial · Munster GAA Score Tracker</title>
+<meta name="theme-color" content="#08538c">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-32.png">
+<style>
+@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(../fonts/barlow-400.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(../fonts/barlow-600.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(../fonts/barlow-condensed-600.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:800;font-display:swap;src:url(../fonts/barlow-condensed-800.woff2) format("woff2")}
+:root{color-scheme:dark;--bg1:#0a5c9a;--bg2:#063f6b;--panel:#0b365c;--btn:#134a76;--line:#1d4b73;--ink:#fff;--muted:#cfe0f0;--dim:#a9c3dc;--lamp:#f7c83c;--navy:#05233d}
+*{box-sizing:border-box;min-width:0;touch-action:manipulation}
+[hidden]{display:none!important}
+html{background:var(--bg2)}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;background:linear-gradient(180deg,var(--bg1) 0,var(--bg2) 900px) no-repeat,var(--bg2)}
+main{max-width:640px;margin:0 auto;padding:16px 16px 40px;display:flex;flex-direction:column;gap:14px}
+header{display:flex;align-items:center;gap:12px}
+header img{width:52px;height:52px;border-radius:12px}
+h1{font:800 28px/1.05 "Barlow Condensed",sans-serif;margin:0}
+h2{font:800 21px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
+p{margin:0}
+.sub{color:var(--dim);font-size:14px}
+section{background:var(--navy);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+button,.btn{font:600 16px Barlow,sans-serif;min-height:48px;border-radius:10px;border:0;cursor:pointer;color:#fff;background:var(--btn);padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+button:focus-visible,.btn:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.go{background:var(--lamp);color:var(--navy)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.addv{width:100%;background:transparent;box-shadow:inset 0 0 0 1px #f7c83c80;color:var(--lamp)}
+.row{display:flex;gap:6px}.row>*{flex:1}.row .go{flex:2}
+.match{background:#031a2e;border-left:4px solid var(--lamp);border-radius:10px;padding:10px 14px;color:var(--muted);white-space:pre-line;overflow-wrap:anywhere}
+.pick{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.pick span{color:var(--dim);font-size:14px;flex:1 0 100%}
+.pick button{min-height:40px;padding:0 10px;border-radius:999px;font-size:14px;background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
+.pick button[aria-pressed=true]{background:var(--lamp);color:var(--navy);box-shadow:none}
+.pick button[aria-pressed=true]::before{content:"✓";font-weight:800}
+canvas,#out{display:block;margin:0 auto;max-width:100%;max-height:70vh;width:auto;height:auto;border-radius:12px;background:#000}
+#other{display:flex;flex-direction:column;gap:10px}
+.bar{height:10px;border-radius:999px;background:#031a2e;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--lamp)}
+.note{color:var(--dim);font-size:14px}
+.warn{color:#ffd9a8}
+.bad{color:#ffb4b4}
+textarea{width:100%;min-height:230px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#dbe9f6;background:#031a2e;border:1px solid #24557f;border-radius:8px;padding:10px;resize:vertical}
+ol{margin:0;padding-left:20px;color:var(--muted)}
+/* the clip as it plays, out of sight: the page shows the new picture, drawn from it */
+video.src{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <img src="../icons/icon-192.png" alt="">
+  <div><h1>Score Tracker: video trial</h1><p class="sub">Trial <span id="ver"></span> · a test page, not part of the app yet</p></div>
+</header>
+
+<section>
+  <h2>1. What goes on the video</h2>
+  <div class="match" id="match"></div>
+  <p class="note" id="matchnote"></p>
+  <div class="pick" id="sppick" role="group" aria-labelledby="splab"><span id="splab">Sponsor</span></div>
+  <div class="pick" id="tvpick" role="group" aria-labelledby="tvlab"><span id="tvlab">Live on</span></div>
+</section>
+
+<section>
+  <h2>2. The clip</h2>
+  <div class="two">
+    <label class="btn addv" for="vcam">Take video</label>
+    <label class="btn addv" for="vfile">Choose video</label>
+  </div>
+  <input type="file" id="vcam" accept="video/*" capture="environment" hidden>
+  <input type="file" id="vfile" accept="video/*" hidden>
+  <p class="note">A short clip is best: making the new video takes as long as the clip itself.</p>
+  <p class="note" id="clipmsg" role="status"></p>
+  <div id="stage" hidden>
+    <canvas id="cv" width="16" height="9"></canvas>
+  </div>
+  <div id="working" hidden>
+    <div class="bar"><i id="barfill"></i></div>
+    <p class="note warn" id="workmsg" role="status"></p>
+    <div class="row"><button id="carry" class="go" hidden>Carry on</button><button id="cancel">Cancel</button></div>
+  </div>
+  <button id="make" class="go" hidden>Add the score and logos</button>
+</section>
+
+<section id="result" hidden>
+  <h2>3. The new video</h2>
+  <video id="out" controls playsinline></video>
+  <p id="resmsg" role="status"></p>
+  <div class="row"><button id="share" class="go">Share video</button><a id="save" class="btn" download>Save</a></div>
+  <p class="note" id="sharenote"></p>
+  <div id="other" hidden>
+    <p class="note">If X or WhatsApp won't take it, try the same video as the browser first made it, and say which one worked:</p>
+    <div class="row"><button id="share2">Share the other kind</button><button id="save2">Save the other kind</button></div>
+  </div>
+</section>
+
+<section>
+  <h2>4. How did it go?</h2>
+  <ol>
+    <li>Does the new video play, with its sound?</li>
+    <li>Does X take it? Does WhatsApp?</li>
+    <li>How do the score and logos look on it?</li>
+  </ol>
+  <p class="note">The box below says what this phone's browser could do. Copy it and paste it into the chat with your answers.</p>
+  <textarea id="rep" readonly aria-label="Report"></textarea>
+  <button id="copy">Copy the report</button>
+</section>
+<p class="sub">© 2026 Munster GAA. All rights reserved.</p>
+</main>
+<script>
+{
+'use strict';
+const TRIAL=1;
+const $=id=>document.getElementById(id);
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+$('ver').textContent=TRIAL;
+let clip=null,vid=null,G=null,busy=false,result=null,log=[],ready=Promise.resolve();
+const note=t=>{log.push(t);if(log.length>12)log.shift()};
+
+/* ---------- the match: read from the Score Tracker's save on this phone, never written ---------- */
+const TVC={
+ streamsport:{name:'StreamSport',src:'../tv/streamsport.png'},
+ tg4:{name:'TG4',src:'../tv/tg4.png'},
+ sporttg4:{name:'Spórt TG4',src:'../tv/sporttg4.png'},
+ youtube:{name:'YouTube',src:'../tv/youtube.png',s:.78},
+ gaaplus:{name:'GAA+',src:'../tv/gaaplus.png'},
+ rte:{name:'RTÉ',src:'../tv/rte.png',s:.9},
+};
+const tvList=v=>Array.isArray(v)?Object.keys(TVC).filter(k=>v.includes(k)):[];
+const SPC={'coop':'Co-Op','aib-club':'AIB Club','fulfil-u20-hurling':'Fulfil U20H','dalata-u20-football':'Dalata U20F','electric-ireland-minor-hurling':'Electric Ireland MH','electric-ireland-minor-football':'Electric Ireland MF'};
+const spKey=v=>typeof v==='string'&&Object.prototype.hasOwnProperty.call(SPC,v)?v:'';
+const SPAREA=56;
+const isCol=c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c);
+function readMatch(){
+  let m;try{m=JSON.parse(localStorage.getItem('gaa-scoreboard-v1'))}catch(e){return null}
+  if(!m||typeof m!=='object'||m.v!==2||!Array.isArray(m.teams)||m.teams.length<2)return null;
+  const str=v=>typeof v==='string'?v:'',num=(v,d)=>Number.isFinite(v)?v:d,c=m.clock&&typeof m.clock==='object'?m.clock:{};
+  return {title:str(m.title),note:str(m.note),len:num(m.len,35),etLen:num(m.etLen,10)||10,
+    teams:[0,1].map(i=>{const t=m.teams[i]&&typeof m.teams[i]==='object'?m.teams[i]:{};return {name:str(t.name),color:isCol(t.color)?t.color:(i?'#1d5fbf':'#d4232b')}}),
+    log:Array.isArray(m.log)?m.log.filter(e=>e&&typeof e==='object'):[],
+    clock:{phase:Number.isInteger(c.phase)&&c.phase>=0&&c.phase<=8?c.phase:0,run:c.run===true,acc:num(c.acc,0),since:num(c.since,0),et:!!c.et},
+    tv:tvList(m.tv),sp:spKey(m.sp)};
+}
+// no match on this phone (or the tracker is in another browser): a made-up one, said to be made up on the page
+const sampleMatch=()=>({title:'Co-Op Superstores Munster Hurling League – Group A',note:'',len:35,etLen:10,
+  teams:[{name:'Tipperary',color:'#1d5fbf'},{name:'Cork',color:'#d4232b'}],log:[{t:0,k:'g'},{t:0,k:'p',n:9},{t:1,k:'p',n:10}],
+  clock:{phase:1,run:false,acc:23.5*60000,since:0,et:false},tv:['streamsport'],sp:'coop'});
+let M=readMatch();const made=!M;if(!M)M=sampleMatch();
+
+const inPlayPh=p=>p===1||p===3||p===6||p===8;
+const elapsed=()=>Math.max(0,M.clock.acc+(M.clock.run?Date.now()-M.clock.since:0));
+function halfOf(){const c=M.clock,L=M.len,E=M.etLen;return c.phase===3?[L,L]:c.phase===6?[E,2*L]:c.phase===8?[E,2*L+E]:[L,0]}
+function minuteNow(){
+  if(!inPlayPh(M.clock.phase))return null;
+  const m=Math.max(1,Math.ceil(elapsed()/60000)),[L,off]=halfOf();
+  return m>L?`${L+off}+${m-L}`:String(m+off);
+}
+function tally(t){const s={g:0,p:0};for(const e of M.log)if(e.t===t&&(e.k==='g'||e.k==='p'))s[e.k]+=Number.isFinite(e.n)?e.n:1;s.sc=`${s.g}-${String(s.p).padStart(2,'0')}`;return s}
+const nm=i=>M.teams[i].name.trim()||(i?'Team B':'Team A');
+const stripName=n=>n.replace(/\s*\(.*?\)\s*/g,' ').trim();
+function tagText(){
+  const ph=M.clock.phase,min=minuteNow(),HALF={1:'1st half',3:'2nd half',6:'extra time, 1st half',8:'extra time, 2nd half'};
+  return ph===4?(M.clock.et?'Full time (after extra time)':'Full time'):ph===2?'Half-time':ph===5?'End of normal time':ph===7?'Half-time in extra time':min?`${min} min${min==='1'?'':'s'}, ${HALF[ph]}`:'';
+}
+function summary(){
+  const a=tally(0),b=tally(1),tag=tagText(),lines=[];
+  if(M.title.trim())lines.push(M.title.trim());
+  lines.push(`${tag?tag+': ':''}${nm(0)} ${a.g}-${a.p}, ${nm(1)} ${b.g}-${b.p}`);
+  if(M.note.trim())lines.push(M.note.trim());
+  return lines.join('\n');
+}
+$('match').textContent=summary();
+$('matchnote').textContent=made?'No match was found in the Score Tracker in this browser, so this is a made-up one, just for the trial.':'This is the match on screen in your Score Tracker. Nothing here changes it.';
+
+/* ---------- the ticks (as in the Score Tracker; here they are not saved) ---------- */
+const chips=(id,names)=>{for(const k of Object.keys(names)){const b=document.createElement('button');b.type='button';b.dataset.pick=k;b.setAttribute('aria-pressed','false');b.textContent=names[k];$(id).appendChild(b)}};
+chips('sppick',SPC);chips('tvpick',Object.fromEntries(Object.keys(TVC).map(k=>[k,TVC[k].name])));
+function drawTicks(){
+  for(const b of $('tvpick').querySelectorAll('button'))b.setAttribute('aria-pressed',M.tv.includes(b.dataset.pick));
+  for(const b of $('sppick').querySelectorAll('button'))b.setAttribute('aria-pressed',M.sp===b.dataset.pick);
+}
+drawTicks();
+$('tvpick').onclick=$('sppick').onclick=ev=>{
+  const b=ev.target.closest('button');if(!b||busy)return;const k=b.dataset.pick;
+  if(ev.currentTarget.id==='sppick')M.sp=M.sp===k?'':spKey(k);
+  else M.tv=M.tv.includes(k)?M.tv.filter(t=>t!==k):tvList([...M.tv,k]);
+  drawTicks();ready=still();
+};
+
+/* ---------- the score and logos, drawn as on the Score Tracker's photo ---------- */
+const CREST_DARK='data:image/png;base64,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';
+function loadImg(src){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src})}
+const LOGO={};
+async function logo(src){if(!LOGO[src])LOGO[src]=await loadImg(src).catch(()=>null);return LOGO[src]}
+function fit(x,txt,font,max){let sz=font[1];do{x.font=`${font[0]} ${sz}px ${font[2]}`;if(x.measureText(txt).width<=max)break;sz*=.94}while(sz>8);return sz}
+// everything the drawing needs, fetched first so that the drawing itself never waits
+async function gather(){
+  try{await Promise.all([document.fonts.load('800 40px "Barlow Condensed"'),document.fonts.load('600 20px Barlow'),document.fonts.load('600 20px "Barlow Condensed"')])}catch(e){}
+  const crest=await logo(CREST_DARK);
+  const marks=M.clock.phase===4?[]:(await Promise.all(M.tv.map(async k=>{const img=await logo(TVC[k].src);return img&&{img,s:TVC[k].s||1}}))).filter(Boolean); // not at full time: the game is no longer live
+  const spImg=M.sp?await logo('../sponsors/'+M.sp+'.png'):null;
+  return {crest,marks,spImg};
+}
+function drawOverlay(x,W,H,G){
+  const crestImg=G.crest,marks=G.marks,spImg=G.spImg;
+  const u=Math.min(W,H*1.25)/100;
+  const pad=u*3,line=Math.max(2,u*.5),title=M.title.trim();
+  const navy=(y0,y1,down)=>{const g=x.createLinearGradient(0,y0,0,y1);g.addColorStop(down?0:1,'rgba(5,35,61,.92)');g.addColorStop(down?1:0,'rgba(3,22,40,.97)');x.fillStyle=g;x.fillRect(0,y0,W,y1-y0)};
+  x.textBaseline='middle';
+  if(title){
+    const th=u*9.5;navy(0,th,true);x.fillStyle='#f7c83c';x.fillRect(0,th-line,W,line);
+    const sz=fit(x,title,['600',u*4.4,'Barlow, sans-serif'],W-pad*2);
+    x.font=`600 ${sz}px Barlow, sans-serif`;x.fillStyle='#fff';x.textAlign='center';x.fillText(title,W/2,(th-line)/2+u*.2);x.textAlign='left';
+  }
+  const ty=title?u*9.5:0;
+  const cph=M.clock.phase,min=minuteNow();
+  const t1=(['','1st half','Half-time','2nd half','Full time','Extra time next','ET 1st half','ET half-time','ET 2nd half'][cph]||'').toUpperCase();
+  const t2=inPlayPh(cph)&&min?`${min} min${min==='1'?'':'s'}`:cph===4&&M.clock.et?'AET':'';
+  const T=[tally(0),tally(1)],parts=[0,1].map(i=>({name:stripName(nm(i)).toUpperCase(),sc:T[i].sc,col:M.teams[i].color}));
+  const f8=sz=>`800 ${sz}px "Barlow Condensed", sans-serif`,f6=sz=>`600 ${sz}px "Barlow Condensed", sans-serif`;
+  const wd=(font,t)=>{x.font=font;return x.measureText(t).width};
+  const ca=crestImg?crestImg.width/crestImg.height:0;
+  let k=1,lw=0;const lab='LIVE ON',lsize=()=>lw=u*k*2.4+wd(f6(u*2.7*k),lab)+marks.reduce((w,m)=>w+u*k*1.6+u*k*3.8*m.s*m.img.width/m.img.height,0)+u*k*2.4;
+  if(marks.length&&lsize()>W*.72){k=W*.72/lw;lsize()}
+  const sh=u*8.6;
+  const need=z=>{const ts=u*4*z;let w=pad+(crestImg?sh*.76*ca+u*2*z:0);
+    parts.forEach((q,i)=>{w+=(i?u*2.8*z:0)+u*2*z+wd(f8(ts),q.name)+u*1.1*z+wd(f8(ts),q.sc)});
+    if(t1)w+=u*4*z+Math.max(wd(f6(u*(t2?2.5:3.2)*z),t1),t2?wd(f8(u*3.7*z),t2):0);
+    return w+u*2.4*z};
+  let z=1,below=false;const room=marks.length?W-lw-u*2:W;
+  while(need(z)>room&&z>.3)z*=.98;
+  if(marks.length&&z<.82){below=true;z=1;while(need(z)>W&&z>.3)z*=.98}
+  {
+    x.save();x.shadowColor='rgba(0,0,0,.8)';x.shadowBlur=u*.9;x.shadowOffsetY=u*.18;x.lineJoin='round';x.strokeStyle='rgba(3,22,40,.8)';
+    const put=(t,sz,px,py,col,f=f8)=>{x.font=f(sz);x.lineWidth=sz*.13;x.strokeText(t,px,py);x.fillStyle=col;x.fillText(t,px,py);return x.measureText(t).width};
+    let cx=pad;const my=ty+sh/2,ts=u*4*z;x.textAlign='left';
+    if(crestImg){const ch=sh*.76,cw=ch*ca;x.save();x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=u;x.shadowOffsetY=u*.2;x.drawImage(crestImg,cx,my-ch/2,cw,ch);x.restore();cx+=cw+u*2*z}
+    parts.forEach((q,i)=>{
+      if(i)cx+=u*2.8*z;
+      x.fillStyle=q.col;x.fillRect(cx,my-ts*.36,u*1.1*z,ts*.72);cx+=u*2*z;
+      cx+=put(q.name,ts,cx,my+ts*.04,'#fff')+u*1.1*z;
+      cx+=put(q.sc,ts,cx,my+ts*.04,'#f7c83c');
+    });
+    if(t1){
+      cx+=u*2*z;x.fillStyle='rgba(255,255,255,.28)';x.fillRect(cx-u*.12,ty+sh*.24,u*.24,sh*.52);cx+=u*2*z;
+      const s1=u*(t2?2.5:3.2)*z,s2=u*3.7*z,bw=Math.max(wd(f6(s1),t1),t2?wd(f8(s2),t2):0),mx=cx+bw/2;x.textAlign='center';
+      if(t2){put(t1,s1,mx,my-s2*.5,'#fff',f6);put(t2,s2,mx,my+s1*.66,'#f7c83c')}
+      else put(t1,s1,mx,my,'#f7c83c',f6);
+      x.textAlign='left';
+    }
+    x.restore();
+  }
+  const ly=below?ty+sh:ty,lh0=below?u*k*6.4:sh;
+  if(marks.length){
+    const x0=W-lw,my=ly+lh0/2,lead=u*k*9;
+    const g=x.createLinearGradient(x0-lead,0,W,0);g.addColorStop(0,'rgba(3,22,40,0)');g.addColorStop(lead/(lw+lead),'rgba(3,22,40,.66)');g.addColorStop(1,'rgba(3,22,40,.84)');
+    x.fillStyle=g;x.fillRect(x0-lead,ly,lw+lead,lh0);
+    let cx=x0+u*k*2.4;x.font=f6(u*2.7*k);x.fillStyle='#fff';x.textAlign='left';x.fillText(lab,cx,my+u*k*.15);cx+=x.measureText(lab).width;
+    for(const m of marks){cx+=u*k*1.6;const lh=u*k*3.8*m.s,mw=lh*m.img.width/m.img.height;x.drawImage(m.img,cx,my-lh/2,mw,lh);cx+=mw}
+  }
+  if(spImg){
+    const a=spImg.width/spImg.height,h=u*Math.sqrt((a<1?SPAREA*1.3:SPAREA)/a),w=h*a;
+    x.save();x.shadowColor='rgba(0,0,0,.55)';x.shadowBlur=u*1.2;x.shadowOffsetY=u*.25;
+    x.drawImage(spImg,W-pad-w,H-pad-h,w,h);x.restore();
+  }
+}
+
+/* ---------- what this browser can do ---------- */
+const TYPES=[ // the first one the browser can make is used: MP4 with the sound X and WhatsApp expect comes first
+ 'video/mp4;codecs="avc1.640028,mp4a.40.2"','video/mp4;codecs="avc1.4d0028,mp4a.40.2"','video/mp4;codecs="avc1.42E01F,mp4a.40.2"','video/mp4;codecs="avc1,mp4a.40.2"',
+ 'video/mp4;codecs="avc1.640028"','video/mp4;codecs="avc1"','video/mp4',
+ 'video/webm;codecs="vp9,opus"','video/webm;codecs="vp8,opus"','video/webm'];
+const canRec=typeof MediaRecorder==='function';
+const CAN=canRec?TYPES.filter(t=>{try{return MediaRecorder.isTypeSupported(t)}catch(e){return false}}):[];
+const INFO={wc:'not checked'};
+async function otherWay(){ // another way to make the video, looked at in case the first one falls short on this phone
+  if(!('VideoEncoder' in window)){INFO.wc='no';report();return}
+  let v='?',a='?';
+  try{v=(await VideoEncoder.isConfigSupported({codec:'avc1.42E01F',width:1280,height:720,bitrate:5e6,framerate:30})).supported?'yes':'no'}catch(e){v='error'}
+  try{a='AudioEncoder' in window?((await AudioEncoder.isConfigSupported({codec:'mp4a.40.2',sampleRate:48000,numberOfChannels:2,bitrate:128000})).supported?'yes':'no'):'no'}catch(e){a='error'}
+  INFO.wc=`picture ${v}, sound ${a}`;report();
+}
+
+/* ---------- the clip ---------- */
+const cv=$('cv');
+const secs=t=>Number.isFinite(t)?(t<10?t.toFixed(1):String(Math.round(t)))+' s':'length not known';
+const mb=n=>(n/1048576).toFixed(n<10485760?1:0)+' MB';
+function say(id,txt,cls){const e=$(id);e.textContent=txt;e.className=(id==='resmsg'?'':'note ')+(cls||'')}
+// a fresh player for the clip, stopped at its first picture (a player can be wired for sound only once)
+async function player(){
+  if(vid){try{vid.pause()}catch(e){}vid.removeAttribute('src');try{vid.load()}catch(e){}vid.remove();vid=null}
+  const v=document.createElement('video');v.className='src';v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.muted=true;v.src=clip.url;
+  document.body.appendChild(v);
+  try{await new Promise((ok,no)=>{v.onloadedmetadata=ok;v.onerror=()=>no(new Error("This clip can't be opened in this browser."));setTimeout(()=>no(new Error('The clip took too long to open.')),20000)})}
+  catch(e){v.removeAttribute('src');v.remove();throw e}
+  v.onerror=null;
+  // its first picture (an iPhone may not show one until it plays: the still is then the score and logos on black)
+  if(v.readyState<2)await Promise.race([new Promise(ok=>v.onloadeddata=ok),wait(2500)]);
+  try{v.currentTime=Math.min(.05,(v.duration||1)/2);await Promise.race([new Promise(ok=>v.onseeked=ok),wait(2500)])}catch(e){}
+  vid=v;return v;
+}
+async function choose(file){
+  if(busy||!file)return;
+  say('clipmsg','Opening the clip…');$('make').hidden=true;$('stage').hidden=true;$('result').hidden=true;
+  if(clip)URL.revokeObjectURL(clip.url);
+  clip={file,url:URL.createObjectURL(file),name:file.name||'',type:file.type||'',size:file.size};
+  try{
+    const v=await player();
+    const vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)throw new Error("This clip has no picture this browser can show.");
+    const k=Math.min(1,1280/Math.max(vw,vh)); // HD at most: bigger takes the phone longer than the clip lasts
+    Object.assign(clip,{vw,vh,dur:v.duration,W:Math.max(2,Math.round(vw*k/2)*2),H:Math.max(2,Math.round(vh*k/2)*2)});
+    if(Number.isFinite(clip.dur)&&clip.dur>180){clip=null;say('clipmsg','That clip is over 3 minutes. Please pick a shorter one for the trial.','bad');report();return}
+    const c=clip;c.sndP=clipSound(file).catch(e=>{note('clip sound: '+(e.message||e));return null}).then(snd=>{c.snd=snd;c.sndDone=true;if(clip===c)report();return snd}); // read while the first picture shows
+    await(ready=still());
+    say('clipmsg',`Clip: ${secs(clip.dur)}, ${vw}×${vh}, ${mb(clip.size)}. This is how it will look.`);
+    $('make').hidden=false;$('make').textContent='Add the score and logos';
+  }catch(e){note('open: '+(e.message||e));say('clipmsg',(e.message||"This clip can't be opened.")+' Try another clip.','bad');clip=null}
+  report();
+}
+$('vcam').onchange=$('vfile').onchange=ev=>{const f=ev.target.files&&ev.target.files[0];ev.target.value='';choose(f)};
+// the first picture of the clip with the score and logos on it
+async function still(){
+  if(!clip||!vid||busy)return;
+  G=await gather();
+  cv.width=clip.W;cv.height=clip.H;const x=cv.getContext('2d');
+  x.fillStyle='#000';x.fillRect(0,0,clip.W,clip.H);try{x.drawImage(vid,0,0,clip.W,clip.H)}catch(e){}
+  drawOverlay(x,clip.W,clip.H,G);$('stage').hidden=false;
+}
+
+/* ---------- making the new video ---------- */
+// The clip is played from start to finish; each picture of it is drawn on the page with the score and logos on top;
+// and the browser records that, with the clip's sound, as a new video. So it takes as long as the clip lasts.
+let stopRun=null;
+async function make(){
+  if(busy||!clip||!vid||!G)return;
+  if(!canRec||!cv.captureStream){say('clipmsg','This browser can\'t make a video on a web page. Try Chrome.','bad');note('no MediaRecorder or captureStream');report();return}
+  busy=true;result=null;$('result').hidden=true;$('make').hidden=true;$('working').hidden=false;$('carry').hidden=true;
+  try{await ready}catch(e){}
+  const v=vid,W=clip.W,H=clip.H,t0=performance.now();
+  const R={frames:0,mode:v.requestVideoFrameCallback?'each picture':'screen refresh',pauses:0,sound:'',type:'',ask:''};
+  let alive=true,last=0,lastT=0,fail=null,lock=null,actx=null,atrack=null,rec=null,wasHidden=false,finish=()=>{},push=null;
+  const GAP=1/31-.004; // at most about 30 pictures a second: a clip filmed at 60 gives every second one
+  const times=[]; // where in the clip each picture handed to the recording comes from, in seconds
+  const lags=[]; // how long after each picture was due on the screen the page drew it, in ms
+  // the sound: the clip's own, sent to the recording and not to the loudspeaker
+  // (wired up only once the phone's sound is running: wired to sound that never starts, the clip would not play.
+  // Without it the clip plays silent, and its own sound track is still put in at the end)
+  try{const AC=window.AudioContext||window.webkitAudioContext;actx=new AC();
+    if(actx.state!=='running')await Promise.race([actx.resume().catch(()=>{}),wait(1500)]);
+    if(actx.state==='running'){const src=actx.createMediaElementSource(v),dest=actx.createMediaStreamDestination();src.connect(dest);atrack=dest.stream.getAudioTracks()[0]||null;
+      R.sound=atrack?'recorded (the phone\'s sound delay: '+Math.round((actx.baseLatency||0)*1000)+' + '+Math.round((actx.outputLatency||0)*1000)+' ms)':'none (no sound track made)'}
+    else R.sound='none (the sound would not start: '+actx.state+')'}
+  catch(e){R.sound='none ('+(e.name||'error')+')';note('sound: '+(e.message||e))}
+  v.muted=!atrack;v.volume=1;
+  // the score and logos are drawn once, on a clear sheet, and laid over each picture
+  const ov=document.createElement('canvas');ov.width=W;ov.height=H;drawOverlay(ov.getContext('2d'),W,H,G);
+  cv.width=W;cv.height=H;const x=cv.getContext('2d',{alpha:false});
+  const draw=t=>{try{x.drawImage(v,0,0,W,H)}catch(e){}x.drawImage(ov,0,0);if(push){push();times.push(Number.isFinite(t)?t:v.currentTime)}R.frames++;last=performance.now();lastT=v.currentTime};
+  try{v.currentTime=0;await Promise.race([new Promise(ok=>v.onseeked=ok),wait(2500)])}catch(e){}v.onseeked=null; // from the very start
+  draw();
+  const done=new Promise(ok=>{finish=why=>{if(why&&!fail)fail=why;ok()}});stopRun=finish;
+  try{
+    // each picture drawn is handed to the recording by hand: left to itself the browser took its own 30 a second,
+    // out of step with the clip's, and about one picture in five was lost (a jerky video)
+    let cs=cv.captureStream(0),vt=cs.getVideoTracks()[0];
+    push=vt.requestFrame?()=>vt.requestFrame():cs.requestFrame?()=>cs.requestFrame():null;
+    if(!push){vt.stop();cs=cv.captureStream(30);vt=cs.getVideoTracks()[0];R.mode+=', taken by the browser'}
+    const stream=new MediaStream(atrack?[vt,atrack]:[vt]);
+    const bits=Math.round(Math.max(2.5e6,6e6*W*H/(1280*720))),chunks=[];let want='';
+    for(const t of [...CAN,'']){ // the first kind the browser will really start
+      try{const r=new MediaRecorder(stream,{...(t?{mimeType:t}:{}),videoBitsPerSecond:bits,audioBitsPerSecond:128000});
+        r.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};r.start();rec=r;want=t;break}
+      catch(e){note('recorder '+(t||'own choice')+': '+(e.name||e))}
+    }
+    if(!rec)throw new Error('no recording could be started');
+    R.ask=want||'(the browser\'s own choice)';
+    rec.onerror=e=>finish('The recording stopped ('+((e.error&&e.error.name)||'error')+').');
+    const stopped=new Promise(ok=>rec.onstop=ok);
+    R.type=rec.mimeType||want;draw();
+    try{if(navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{if(alive)lock=l;else l.release()}).catch(()=>{})}catch(e){} // the screen stays on
+    // drawing: each new picture of the clip as it comes; or, where the browser can't say when that is, each time the
+    // screen is redrawn. If pictures stop coming while the clip plays, the second way takes over.
+    let shown=v.currentTime||0; // the first picture is in already
+    const byScreen=()=>{if(!alive)return;if(!v.paused&&!v.ended&&(v.currentTime<lastT||v.currentTime-lastT>=GAP))draw();requestAnimationFrame(byScreen)};
+    const byPicture=(now,meta)=>{if(!alive||!each)return;const t=meta&&Number.isFinite(meta.mediaTime)?meta.mediaTime:v.currentTime;
+      if(t<shown||t-shown>=GAP){shown=t;draw(t);if(meta&&Number.isFinite(meta.expectedDisplayTime)&&lags.length<2000)lags.push(performance.now()-meta.expectedDisplayTime)}v.requestVideoFrameCallback(byPicture)};
+    let each=!!v.requestVideoFrameCallback;
+    if(each)v.requestVideoFrameCallback(byPicture);else requestAnimationFrame(byScreen);
+    let seen=-1,seenAt=performance.now();
+    const watch=setInterval(()=>{
+      if(!alive)return;const now=performance.now();
+      if(each&&!v.paused&&now-last>600&&v.currentTime-lastT>.4){each=false;R.mode='screen refresh (pictures stopped coming)';requestAnimationFrame(byScreen)}
+      if(v.currentTime!==seen){seen=v.currentTime;seenAt=now}else if(!v.paused&&!document.hidden&&now-seenAt>10000)finish('The clip stopped playing part-way.');
+      const d=clip.dur,p=Number.isFinite(d)&&d>0?Math.min(1,v.currentTime/d):0;$('barfill').style.width=(p*100).toFixed(1)+'%';
+      if(!v.paused)say('workmsg',`Making the video: ${Number.isFinite(d)?Math.round(v.currentTime)+' of '+Math.round(d)+' seconds':Math.round(v.currentTime)+' seconds so far'}. Keep this page on the screen.`,'warn');
+    },200);
+    // put away, or stopped by the phone (a call): the recording waits, and carries on from the same place
+    // (the recording is held a moment after the clip stops, so that the pictures already on their way reach it)
+    let holding=0;
+    const hold=()=>{clearTimeout(holding);holding=setTimeout(()=>{try{if(alive&&v.paused&&rec.state==='recording')rec.pause()}catch(e){}},250)};
+    const go=()=>{clearTimeout(holding);try{if(rec.state==='paused')rec.resume()}catch(e){}$('carry').hidden=true;v.play().catch(()=>{$('carry').hidden=false})};
+    const vis=()=>{if(!alive)return;if(document.hidden){wasHidden=true;R.pauses++;v.pause();hold()}else if(wasHidden){wasHidden=false;go()}};
+    document.addEventListener('visibilitychange',vis);
+    v.onpause=()=>{if(alive&&!v.ended&&!document.hidden){hold();$('carry').hidden=false;say('workmsg','Stopped. Tap Carry on.','warn')}};
+    $('carry').onclick=go;
+    v.onended=()=>finish();v.onerror=()=>finish("The clip couldn't be played to the end.");
+    try{await v.play()}catch(e){finish('The clip wouldn\'t play ('+(e.name||'error')+').')}
+    await done;
+    if(!fail&&(each||performance.now()-last>25))draw(); // the closing picture
+    alive=false;clearInterval(watch);document.removeEventListener('visibilitychange',vis);v.onpause=v.onended=v.onerror=null;
+    await wait(fail?0:250); // the last pictures reach the recording
+    try{if(rec.state!=='inactive')rec.stop()}catch(e){}
+    await Promise.race([stopped,wait(8000)]);
+    R.type=rec.mimeType||R.type;R.lag=lags.length?Math.round(lags.slice().sort((a,b)=>a-b)[lags.length>>1]):null;
+    try{v.pause()}catch(e){}
+    if(!fail){
+      const type=(R.type||rec.mimeType||'video/webm');let blob=new Blob(chunks,{type:type.split(';')[0]}),asMade=null,tidy='not needed';
+      if(!blob.size)fail='The browser made an empty video.';
+      else{
+        say('workmsg','Finishing the video…','warn');
+        const own=await Promise.race([clip.sndP,wait(20000).then(()=>null)]);
+        if(/mp4/.test(type))for(const snd of own?[own,null]:[null])try{ // with the clip's own sound; failing that, with the sound as recorded
+          const made=await flat(blob,each&&push?times:null,snd);if(!made)break;
+          const a=await probe(made.blob);
+          if(a&&a.w===W&&a.h===H&&Number.isFinite(a.dur)&&a.dur>0&&(!Number.isFinite(clip.dur)||Math.abs(a.dur-clip.dur)<1.5)){asMade=blob;blob=made.blob;tidy='done; pictures timed '+made.timing+'; sound '+made.sound;break}
+          tidy='tried; the result did not check out ('+(a?a.w+'x'+a.h+', '+secs(a.dur):'would not open')+'), so left as made';
+        }catch(e){tidy='could not ('+(e.message||e)+'), so left as made'}
+        result={blob,asMade,tidy,type,ms:performance.now()-t0,W,H,R,inside:await sniff(blob).catch(()=>'could not be read'),shared:'not tried',shared2:'not tried'};
+      }
+    }
+  }catch(e){fail='It couldn\'t be made ('+(e.name||'error')+': '+(e.message||'')+').'}
+  alive=false;stopRun=null;rec&&(rec.onerror=null);
+  try{lock&&lock.release()}catch(e){}
+  try{rec&&rec.stream.getTracks().forEach(t=>t.stop())}catch(e){}
+  try{actx&&actx.close()}catch(e){}
+  $('working').hidden=true;$('barfill').style.width='0';busy=false;
+  if(fail&&fail!=='cancel'){note('make: '+fail);say('clipmsg',fail,'bad')}
+  if(fail==='cancel')say('clipmsg','Cancelled.');
+  if(result)show();
+  try{await player();await(ready=still())}catch(e){} // ready for another go
+  $('make').hidden=!clip;$('make').textContent=result?'Make it again':'Add the score and logos';
+  report();
+}
+$('make').onclick=make;
+$('cancel').onclick=()=>{if(stopRun)stopRun('cancel')};
+
+/* ---------- the new video ---------- */
+// What is inside the file: X and WhatsApp want an MP4 with H.264 pictures and AAC sound.
+async function sniff(blob){
+  const n=blob.size,take=3<<20,head=new Uint8Array(await blob.slice(0,Math.min(n,take)).arrayBuffer()),tail=n>take?new Uint8Array(await blob.slice(Math.max(take,n-take)).arrayBuffer()):new Uint8Array(0);
+  const at=(a,s)=>{const c=[...s].map(ch=>ch.charCodeAt(0));outer:for(let i=0;i<=a.length-c.length;i++){for(let j=0;j<c.length;j++)if(a[i+j]!==c[j])continue outer;return i}return -1};
+  const has=s=>at(head,s)>=0||at(tail,s)>=0;
+  if(at(head,'ftyp')>=0&&at(head,'ftyp')<16){
+    const pic=has('avc1')||has('avc3')?'H.264':has('hvc1')||has('hev1')?'HEVC':has('vp09')?'VP9':has('av01')?'AV1':'not known';
+    const snd=has('mp4a')?'AAC':has('Opus')?'Opus':has('fLaC')?'FLAC':'none';
+    const mv=at(head,'moov'),md=at(head,'mdat');
+    const lay=has('moof')?'in pieces':mv>=0&&(md<0||mv<md)?'whole, index first':'whole, index last';
+    return `MP4: picture ${pic}, sound ${snd}, ${lay}`;
+  }
+  const pic=has('V_VP9')?'VP9':has('V_VP8')?'VP8':has('V_MPEG4/ISO/AVC')?'H.264':has('V_AV1')?'AV1':'not known',snd=has('A_OPUS')?'Opus':has('A_AAC')?'AAC':has('A_VORBIS')?'Vorbis':'none';
+  return `WebM: picture ${pic}, sound ${snd}`;
+}
+// Reading the boxes an MP4 file is made of.
+function reader(buf){
+  const dv=new DataView(buf.buffer,buf.byteOffset,buf.byteLength);
+  const u16=o=>dv.getUint16(o),u32=o=>dv.getUint32(o),u64=o=>dv.getUint32(o)*4294967296+dv.getUint32(o+4),i32=o=>dv.getInt32(o),name=o=>String.fromCharCode(buf[o],buf[o+1],buf[o+2],buf[o+3]);
+  const boxes=(from,to)=>{const out=[];let o=from;while(o+8<=to){let size=u32(o),head=8;const type=name(o+4);
+    if(size===1){if(o+16>to)throw new Error('cut short');size=u64(o+8);head=16}else if(size===0)size=to-o;
+    if(size<head||o+size>to)throw new Error('a damaged part ('+type+')');out.push({type,start:o,head,end:o+size});o+=size}return out};
+  return {u16,u32,u64,i32,name,boxes,kids:b=>boxes(b.start+b.head,b.end),one:(l,t)=>l.find(b=>b.type===t),body:b=>b.start+b.head,copy:b=>buf.slice(b.start,b.end)};
+}
+// The clip's own sound, when the clip is an ordinary MP4 with AAC sound (as a phone's camera makes): it goes into the
+// new video just as it is, so it is the same quality, exactly in step with the pictures, and the kind X and WhatsApp
+// expect. Gives nothing back for any other clip: the sound recorded while the clip played is used then.
+async function clipSound(file){
+  const rd=async(o,n)=>new Uint8Array(await file.slice(o,o+n).arrayBuffer());
+  let o=0,at=-1,len=0,brand='';
+  for(let i=0;i<400&&o+8<=file.size&&at<0;i++){ // the clip's index (moov): at the front, or at the end of a phone's own clip
+    const h=await rd(o,16);if(h.length<8)return null;const d=new DataView(h.buffer);
+    let size=d.getUint32(0),head=8;const type=String.fromCharCode(h[4],h[5],h[6],h[7]);
+    if(size===1){if(h.length<16)return null;size=d.getUint32(8)*4294967296+d.getUint32(12);head=16}else if(size===0)size=file.size-o;
+    if(size<head||type==='moof')return null;
+    if(type==='ftyp'&&h.length>=12)brand=String.fromCharCode(h[8],h[9],h[10],h[11]);
+    if(type==='moov'){at=o;len=size}
+    o+=size;
+  }
+  if(at<0||len>48<<20||at+len>file.size||brand==='qt  ')return null;
+  const buf=await rd(at,len),R=reader(buf),{u16,u32,u64,i32,name,kids,one,body}=R;
+  const mk=kids(R.boxes(0,buf.length)[0]),mvhd=one(mk,'mvhd');if(!mvhd)return null;
+  const mts=buf[body(mvhd)]?u32(body(mvhd)+20):u32(body(mvhd)+12);if(!mts)return null;
+  for(const trak of mk.filter(b=>b.type==='trak')){
+    const tk=kids(trak),tkhd=one(tk,'tkhd'),mdia=one(tk,'mdia');if(!tkhd||!mdia)continue;
+    const dk=kids(mdia),hdlr=one(dk,'hdlr'),mdhd=one(dk,'mdhd'),minf=one(dk,'minf');
+    if(!hdlr||!mdhd||!minf||name(body(hdlr)+8)!=='soun')continue;
+    const nk=kids(minf),stbl=one(nk,'stbl'),sk=stbl?kids(stbl):[],stsd=one(sk,'stsd'),stts=one(sk,'stts'),stsc=one(sk,'stsc'),stsz=one(sk,'stsz'),stco=one(sk,'stco'),co64=one(sk,'co64');
+    if(!stsd||!stts||!stsc||!stsz||!(stco||co64))return null;
+    // AAC, described the ordinary way
+    const e=body(stsd)+8;if(u32(body(stsd)+4)!==1||name(e+4)!=='mp4a'||u16(e+16)!==0)return null;
+    let q=-1;for(let i=e+36;i+12<stsd.end;i++)if(name(i)==='esds'){q=i+8;break}
+    if(q<0)return null;
+    const skipLen=()=>{let n=0;while(n<4&&buf[q++]&0x80)n++};
+    if(buf[q++]!==3)return null;skipLen();{const fl=buf[q+2];q+=3;if(fl&0x80)q+=2;if(fl&0x40)q+=1+buf[q];if(fl&0x20)q+=2}
+    if(buf[q++]!==4)return null;skipLen();if(![0x40,0x66,0x67,0x68].includes(buf[q]))return null;
+    const ts=buf[body(mdhd)]?u32(body(mdhd)+20):u32(body(mdhd)+12);if(!ts)return null;
+    // each bit of sound: how long it lasts and how many bytes it is
+    const zs=body(stsz),fixed=u32(zs+4),n=u32(zs+8);if(n<1||n>3e6||(!fixed&&zs+12+4*n>stsz.end))return null;
+    const durs=new Uint32Array(n);let k=0,p=body(stts);
+    for(let i=0,c=u32(p+4);i<c&&p+16+8*i<=stts.end;i++){const cnt=u32(p+8+8*i),dl=u32(p+12+8*i);for(let j=0;j<cnt&&k<n;j++)durs[k++]=dl}
+    if(k!==n)return null;
+    // where each run of it lies in the clip
+    p=body(stco||co64);const nc=u32(p+4),offs=[];if(p+8+(stco?4:8)*nc>(stco||co64).end)return null;
+    for(let i=0;i<nc;i++)offs.push(stco?u32(p+8+4*i):u64(p+8+8*i));
+    const S=[],lies=[];let si=0,all=0;p=body(stsc);
+    for(let i=0,ne=u32(p+4);i<ne&&p+20+12*i<=stsc.end;i++){const first=u32(p+8+12*i),per=u32(p+12+12*i),next=i+1<ne?u32(p+8+12*(i+1)):nc+1;
+      for(let c=first;c<next&&c<=nc&&si<n;c++){let l=0;for(let j=0;j<per&&si<n;j++,si++){const sz=fixed||u32(zs+12+4*si);S.push({dur:durs[si],size:sz,sync:true,cto:0});l+=sz}
+        const off=offs[c-1],was=lies[lies.length-1];if(!(off>=0)||off+l>file.size)return null;
+        if(was&&was.off+was.len===off)was.len+=l;else lies.push({off,len:l});all+=l}}
+    if(si!==n||all<1||all>64<<20)return null;
+    const data=new Uint8Array(await new Blob(lies.map(r=>file.slice(r.off,r.off+r.len))).arrayBuffer());if(data.length!==all)return null;
+    // laid end to end in the new video, in runs of about half a second
+    const C=[];let pos=0;for(let i=0;i<n;i+=24){const m=Math.min(24,n-i);let l=0;for(let j=i;j<i+m;j++)l+=S[j].size;C.push({n:m,pos,len:l});pos+=l}
+    // when the sound starts and stops, as the clip has it
+    const edts=one(tk,'edts'),elst=edts&&one(kids(edts),'elst');let edit=null;
+    if(elst){p=body(elst);const v1=buf[p],cnt=u32(p+4);edit=[];p+=8;if(cnt>64)return null;
+      for(let i=0;i<cnt;i++){if(v1){const hi=i32(p+8),lo=u32(p+12);edit.push({dur:u64(p),time:hi<0?-1:hi*4294967296+lo});p+=20}else{edit.push({dur:u32(p),time:i32(p+4)});p+=12}}
+      if(edit.some(x=>x.time>0xfffffff0||x.dur>0xfffffff0))return null}
+    return {kind:'soun',ts,mts,S,C,stsd,mdhd,tkhd,tk:[],dk:dk.filter(b=>b.type==='hdlr'),nk:nk.filter(b=>b.type==='smhd'||b.type==='dinf'),edit,data,copy:R.copy,start:0,gaps:0};
+  }
+  return {none:true}; // an ordinary MP4 with no sound in it
+}
+// The browser records an MP4 "in pieces" (a list of what is in each piece, then the piece, over and over: made for
+// streaming). Some apps only take the ordinary kind: one list at the front, then all the pictures and sound. flat()
+// rewrites it that way. Nothing is encoded again: the pictures are the same bytes. Gives nothing back if the file isn't
+// in pieces. With `times` (where in the clip each picture came from) the pictures are also timed as they were in the
+// clip: the browser times each by the moment it reaches it, which is uneven, and the video looked jerky. With `snd`
+// (clipSound) as well, the clip's own sound goes in, in place of the sound recorded while it played.
+async function flat(blob,times,snd){
+  const buf=new Uint8Array(await blob.arrayBuffer()),{u32,u64,i32,name,boxes,kids,one,body,copy}=reader(buf);
+  const top=boxes(0,buf.length),moov=one(top,'moov');
+  if(!moov||!top.some(b=>b.type==='moof'))return null;
+  const mk=kids(moov),mvhd=one(mk,'mvhd'),mvex=one(mk,'mvex');if(!mvhd||!mvex)return null;
+  const mts=buf[body(mvhd)]?u32(body(mvhd)+20):u32(body(mvhd)+12);if(!mts)throw new Error('no movie clock');
+  // the tracks (pictures, sound): what the front list says of each
+  const T=new Map();
+  for(const trak of mk.filter(b=>b.type==='trak')){
+    const tk=kids(trak),tkhd=one(tk,'tkhd'),mdia=one(tk,'mdia');if(!tkhd||!mdia)throw new Error('a track with parts missing');
+    const id=buf[body(tkhd)]?u32(body(tkhd)+20):u32(body(tkhd)+12);
+    const dk=kids(mdia),mdhd=one(dk,'mdhd'),minf=one(dk,'minf'),hdlr=one(dk,'hdlr');if(!mdhd||!minf)throw new Error('a track with parts missing');
+    const ts=buf[body(mdhd)]?u32(body(mdhd)+20):u32(body(mdhd)+12);if(!ts)throw new Error('no track clock');
+    const nk=kids(minf),stbl=one(nk,'stbl'),stsd=stbl&&one(kids(stbl),'stsd');if(!stsd)throw new Error('a track with parts missing');
+    T.set(id,{id,tk,tkhd,dk,mdhd,nk,stsd,ts,kind:hdlr?name(body(hdlr)+8):'',S:[],C:[],start:null,time:0,gaps:0,def:{dur:0,size:0,flags:0}});
+  }
+  for(const trex of kids(mvex).filter(b=>b.type==='trex')){const p=body(trex),t=T.get(u32(p+4));if(t)t.def={dur:u32(p+12),size:u32(p+16),flags:u32(p+20)}}
+  // where each piece's pictures and sound sit now, and where they will sit when laid end to end
+  const mdats=[];let total=0;
+  for(const b of top)if(b.type==='mdat'){mdats.push({from:body(b),to:b.end,pos:total});total+=b.end-body(b)}
+  const place=(o,len)=>{for(const m of mdats)if(o>=m.from&&o+len<=m.to)return m.pos+(o-m.from);throw new Error('a picture outside its piece')};
+  // each piece's own list: every picture or bit of sound, its length in time and in bytes
+  for(const moof of top.filter(b=>b.type==='moof')){
+    let prevEnd=moof.start,first=true;
+    for(const traf of kids(moof).filter(b=>b.type==='traf')){
+      const fk=kids(traf),tfhd=one(fk,'tfhd');if(!tfhd)throw new Error('a piece with parts missing');
+      let p=body(tfhd);const fl=u32(p)&0xffffff,t=T.get(u32(p+4));p+=8;if(!t)throw new Error('a piece of an unknown track');
+      let base=null,dDur=t.def.dur,dSize=t.def.size,dFlags=t.def.flags;
+      if(fl&1){base=u64(p);p+=8}if(fl&2)p+=4;if(fl&8){dDur=u32(p);p+=4}if(fl&0x10){dSize=u32(p);p+=4}if(fl&0x20){dFlags=u32(p);p+=4}
+      if(base===null)base=(fl&0x20000)||first?moof.start:prevEnd;
+      const tfdt=one(fk,'tfdt'),at=tfdt?(buf[body(tfdt)]?u64(body(tfdt)+4):u32(body(tfdt)+4)):null;
+      if(t.start===null){t.start=at||0;t.time=t.start}
+      else if(at!==null&&at>t.time){if(t.S.length)t.S[t.S.length-1].dur+=at-t.time;t.gaps+=at-t.time;t.time=at} // a gap (the recording was held): the picture before it lasts until then
+      let off=base;
+      for(const trun of fk.filter(b=>b.type==='trun')){
+        let r=body(trun);const ver=buf[r],tf=u32(r)&0xffffff,n=u32(r+4);r+=8;
+        if(tf&1){off=base+i32(r);r+=4}
+        let firstFlags=null;if(tf&4){firstFlags=u32(r);r+=4}
+        const per=(tf&0x100?4:0)+(tf&0x200?4:0)+(tf&0x400?4:0)+(tf&0x800?4:0);if(r+n*per>trun.end)throw new Error('a list cut short');
+        const c={first:t.S.length,n,off,len:0};
+        for(let i=0;i<n;i++){
+          let dur=dDur,size=dSize,sf=dFlags,cto=0;
+          if(tf&0x100){dur=u32(r);r+=4}if(tf&0x200){size=u32(r);r+=4}if(tf&0x400){sf=u32(r);r+=4}if(tf&0x800){cto=ver?i32(r):u32(r);r+=4}
+          if(i===0&&firstFlags!==null)sf=firstFlags;
+          t.S.push({dur,size,sync:!(sf&0x10000),cto});t.time+=dur;c.len+=size;
+        }
+        off+=c.len;if(n)t.C.push(c);
+      }
+      prevEnd=off;first=false;
+    }
+  }
+  let tracks=[...T.values()].filter(t=>t.S.length);if(!tracks.length)throw new Error('nothing in it');
+  for(const t of tracks){t.copy=copy;t.where=c=>place(c.off,c.len)}
+  // building blocks
+  const cat=(...parts)=>{let n=0;for(const q of parts)n+=q.length;const out=new Uint8Array(n);let o=0;for(const q of parts){out.set(q,o);o+=q.length}return out};
+  const U32=(...v)=>{const a=new Uint8Array(v.length*4),d=new DataView(a.buffer);v.forEach((n,i)=>d.setUint32(i*4,n>>>0));return a};
+  const str=t=>Uint8Array.from(t,ch=>ch.charCodeAt(0));
+  const box=(type,...parts)=>{const b=cat(...parts);return cat(U32(b.length+8),str(type),b)};
+  // a copy of a box with its length in time put right: at `a` in the older layout, `z` in the newer (8 bytes)
+  const timed=(cp,b,a,z,val)=>{const c=cp(b),d=new DataView(c.buffer);if(c[b.head]){d.setUint32(b.head+z,Math.floor(val/4294967296));d.setUint32(b.head+z+4,val>>>0)}else d.setUint32(b.head+a,Math.min(val,0xffffffff));return c};
+  const runs=(list,same)=>{const out=[];for(const v of list){const l=out[out.length-1];if(l&&same(l.v,v))l.n++;else out.push({v,n:1})}return out};
+  // The pictures as timed in the clip. Only when the pictures recorded are the pictures drawn, one for one (the browser
+  // may put one picture of its own first, the page as it stood when the recording began: `x` of them).
+  //  - With the clip's own sound: each picture goes exactly where it was in the clip, and so does the sound.
+  //  - With the sound as recorded: the first picture (drawn before the clip plays) keeps the browser's timing, so that
+  //    sound stays in step, and only if the two timings agree on how long it all took (a clip that stuck part-way
+  //    would put the sound out).
+  let timing='as recorded',sound='as recorded while the clip played',extra=null;
+  const pic=tracks.find(t=>t.kind==='vide');
+  if(times&&pic){
+    const S=pic.S,n=S.length,m=times.length,x=n-m,tick=j=>Math.round(times[j]*pic.ts),d=[];
+    for(let j=1;j<m-2;j++)d.push(tick(j+1)-tick(j));
+    if(x<0||x>1)timing=`as recorded (${n} recorded, ${m} drawn)`;
+    else if(m<5||S.some(q=>q.cto))timing='as recorded';
+    else if(d.some(q=>q<=0||q>pic.ts))timing='as recorded (the clip\'s own timing is not steady)';
+    else{
+      const mid=d.slice().sort((a,b)=>a-b)[d.length>>1],lastGap=tick(m-1)-tick(m-2),was=S.slice(1+x,m-2+x).reduce((a,q)=>a+q.dur,0),now=d.reduce((a,b)=>a+b,0),out=Math.round((was-now)/pic.ts*1000);
+      const set=()=>{d.forEach((q,i)=>S[i+1+x].dur=q);S[n-2].dur=lastGap>0&&lastGap<=pic.ts?lastGap:mid;S[n-1].dur=mid};
+      if(snd&&tick(1)>x&&tracks.every(t=>t.id<0xfffffff0)){
+        set();const half=x?tick(1)>>1:0;if(x)S[0].dur=half;S[x].dur=tick(1)-half;pic.start=0;
+        if(!snd.none){extra=snd.data;snd.id=pic.id+1;snd.newId=snd.id;snd.where=c=>total+c.pos;tracks=[pic,snd];sound='the clip\'s own, put in as it is'}
+        timing=`as in the clip (the browser was ${Math.abs(out)} ms out over the whole clip)`;
+      }else if(Math.abs(out)>120)timing=`as recorded (out by ${out} ms from the clip)`;
+      else{set();timing=`as in the clip (the browser was ${Math.abs(out)} ms out over the whole clip)`}
+    }
+  }
+  if(snd&&snd.none&&pic){tracks=[pic];sound='none (the clip has none)'} // not a track of recorded silence
+  if(pic)pic.S.forEach((q,i,S)=>{if(q.dur>0)return;const o=S[i+1]&&S[i+1].dur>1?S[i+1]:S[i-1]&&S[i-1].dur>1?S[i-1]:null;if(o){const h=o.dur>>1;o.dur-=h;q.dur=h}else q.dur=1}); // none may last no time at all
+  const more=extra?extra.length:0;if(total+more+8>0xfffffff0)throw new Error('too big');
+  const t0=Math.min(...tracks.map(t=>t.start/t.ts)); // the earliest track starts the video; one that starts later waits
+  for(const t of tracks){t.media=t.S.reduce((a,q)=>a+q.dur,0);
+    if(t.edit){t.elst=t.edit.map(e=>[e.dur?Math.round(e.dur*mts/t.mts):Math.round(Math.max(0,t.media-Math.max(0,e.time))/t.ts*mts),e.time<0?0xffffffff:e.time,0x10000]);t.lead=0;t.len=t.elst.reduce((a,e)=>a+e[0],0)}
+    else{t.lead=Math.round((t.start/t.ts-t0)*mts);t.len=Math.round(t.media/t.ts*mts)}}
+  const whole=Math.max(...tracks.map(t=>t.lead+t.len));
+  const moovAt=dataAt=>box('moov',timed(copy,mvhd,16,24,whole),...tracks.map(t=>{
+    const S=t.S,stts=runs(S.map(q=>q.dur),(a,b)=>a===b),parts=[t.copy(t.stsd),box('stts',U32(0,stts.length,...stts.flatMap(r=>[r.n,r.v])))];
+    if(S.some(q=>!q.sync)){const k=[];S.forEach((q,i)=>{if(q.sync)k.push(i+1)});parts.push(box('stss',U32(0,k.length,...k)))}
+    if(S.some(q=>q.cto)){const c=runs(S.map(q=>q.cto),(a,b)=>a===b);parts.push(box('ctts',U32(S.some(q=>q.cto<0)?0x01000000:0,c.length,...c.flatMap(r=>[r.n,r.v]))))}
+    const sc=runs(t.C.map(c=>c.n),(a,b)=>a===b);let ci=1;
+    parts.push(box('stsc',U32(0,sc.length,...sc.flatMap(r=>{const e=[ci,r.v,1];ci+=r.n;return e}))),
+      box('stsz',U32(0,0,S.length,...S.map(q=>q.size))),
+      box('stco',U32(0,t.C.length,...t.C.map(c=>dataAt+t.where(c)))));
+    const minf=box('minf',...t.nk.filter(b=>b.type!=='stbl').map(b=>t.copy(b)),box('stbl',...parts));
+    const mdia=box('mdia',timed(t.copy,t.mdhd,16,24,t.media),...t.dk.filter(b=>b.type!=='mdhd'&&b.type!=='minf').map(b=>t.copy(b)),minf);
+    const edts=t.elst?[box('edts',box('elst',U32(0,t.elst.length,...t.elst.flat())))]:t.lead?[box('edts',box('elst',U32(0,2,t.lead,0xffffffff,0x10000,t.len,0,0x10000)))]:[];
+    const th=timed(t.copy,t.tkhd,20,28,t.lead+t.len);if(t.newId)new DataView(th.buffer).setUint32(t.tkhd.head+(th[t.tkhd.head]?20:12),t.newId);
+    return box('trak',th,...edts,...t.tk.filter(b=>!['tkhd','mdia','edts'].includes(b.type)).map(b=>t.copy(b)),mdia);
+  }),...mk.filter(b=>!['mvhd','trak','mvex'].includes(b.type)).map(b=>copy(b)));
+  const ftyp=box('ftyp',str('isom'),U32(512),str('isomiso2avc1mp41'));
+  const moov2=moovAt(ftyp.length+moovAt(0).length+8);
+  return {blob:new Blob([ftyp,moov2,U32(total+more+8),str('mdat'),...mdats.map(m=>buf.subarray(m.from,m.to)),...(extra?[extra]:[])],{type:blob.type}),timing,sound};
+}
+// does the browser open it, and what does it say of it?
+function probe(blob){return new Promise(res=>{
+  const v=document.createElement('video'),u=URL.createObjectURL(blob);let over=false;
+  const end=r=>{if(over)return;over=true;v.removeAttribute('src');try{v.load()}catch(e){}URL.revokeObjectURL(u);res(r)};
+  v.muted=true;v.playsInline=true;v.preload='metadata';v.onloadedmetadata=()=>end({w:v.videoWidth,h:v.videoHeight,dur:v.duration});v.onerror=()=>end(null);setTimeout(()=>end(null),6000);v.src=u;
+})}
+let outUrl='',outFile=null,madeFile=null;
+function show(){
+  const r=result,mp4=/mp4/.test(r.type);
+  if(outUrl)URL.revokeObjectURL(outUrl);outUrl=URL.createObjectURL(r.blob);
+  $('out').src=outUrl;
+  const name='munster-gaa-'+[0,1].map(i=>stripName(nm(i)).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'team').join('-v-')+(mp4?'.mp4':'.webm');
+  outFile=new File([r.blob],name,{type:r.blob.type});
+  $('save').href=outUrl;$('save').download=name;
+  madeFile=r.asMade?new File([r.asMade],name.replace(/\.mp4$/,'-as-made.mp4'),{type:r.asMade.type}):null;
+  $('other').hidden=!madeFile;
+  const ok=mp4&&/H\.264/.test(r.inside)&&/AAC|sound none/.test(r.inside);
+  say('resmsg',`Made in ${secs(r.ms/1000)}: ${mp4?'an MP4':'a WebM'} video, ${r.W}×${r.H}, ${mb(r.blob.size)}.`+(ok?'':mp4?' Its sound is of a kind X and WhatsApp may not take: try it and see.':' X and WhatsApp may not take this kind: try it and see.'),ok?'':'warn');
+  let can=false;try{can=!!navigator.canShare&&navigator.canShare({files:[outFile]})}catch(e){}
+  $('share').hidden=!can;$('share2').hidden=!can;r.canShare=can;
+  $('sharenote').textContent=can?'Share video opens your phone\'s share menu: try X and WhatsApp. Save keeps it on the phone.':'This browser can\'t share a video from a web page: tap Save, then post it from your gallery.';
+  $('result').hidden=false;$('result').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+$('share').onclick=async()=>{
+  if(!result||!outFile)return;
+  try{await navigator.share({files:[outFile],text:summary()});result.shared='share menu opened and something chosen'}
+  catch(e){result.shared=e.name==='AbortError'?'share menu closed without choosing':'failed ('+e.name+')'}
+  report();
+};
+$('share2').onclick=async()=>{
+  if(!result||!madeFile)return;
+  try{await navigator.share({files:[madeFile],text:summary()});result.shared2='share menu opened and something chosen'}
+  catch(e){result.shared2=e.name==='AbortError'?'share menu closed without choosing':'failed ('+e.name+')'}
+  report();
+};
+$('save2').onclick=()=>{if(!madeFile)return;const a=document.createElement('a'),u=URL.createObjectURL(madeFile);a.href=u;a.download=madeFile.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)};
+
+/* ---------- the report: what this browser could do, for pasting into the chat (no names, nothing private) ---------- */
+function report(){
+  const L=['Munster GAA video trial '+TRIAL,'Browser: '+navigator.userAgent,
+    'Opened as: '+((matchMedia('(display-mode: standalone)').matches||navigator.standalone)?'an installed app':'a browser page')+'; match: '+(made?'made-up sample':'from the Score Tracker'),
+    'Can record: '+(CAN.length?CAN.map(t=>t.replace('video/','').replace(/"/g,'')).join(' | '):canRec?'none of the kinds asked':'no recorder at all'),
+    'Other way (WebCodecs): '+INFO.wc,
+    'Picture-by-picture: '+('requestVideoFrameCallback' in HTMLVideoElement.prototype?'yes':'no')+'; share files: '+(navigator.canShare?'yes':'no')+'; keep screen on: '+('wakeLock' in navigator?'yes':'no')];
+  if(clip&&clip.vw)L.push(`Clip: ${clip.vw}x${clip.vh}, ${secs(clip.dur)}, ${clip.type||'type not given'}, ${mb(clip.size)}; its sound: ${!clip.sndDone?'being read':!clip.snd?'to be recorded as it plays':clip.snd.none?'none':'AAC, can go in as it is'}`);
+  if(result){const r=result;L.push(`Made: ${r.W}x${r.H}, ${mb(r.blob.size)}, took ${secs(r.ms/1000)}, ${r.R.frames} pictures`+(Number.isFinite(clip&&clip.dur)&&clip.dur>0?` (${(r.R.frames/clip.dur).toFixed(0)} a second)`:''),
+    'Asked for: '+r.R.ask.replace(/"/g,''),'Got: '+r.type.replace(/"/g,''),'Inside: '+r.inside,'Made the ordinary kind: '+r.tidy,'Sound while it played: '+r.R.sound+(r.R.lag===null||r.R.lag===undefined?'':'; pictures drawn '+r.R.lag+' ms after they were due'),'Drawn: '+r.R.mode+(r.R.pauses?`; put away ${r.R.pauses} time${r.R.pauses>1?'s':''}`:''),
+    'Sharing: '+(r.canShare?'offered; '+r.shared+(r.asMade?'; the other kind: '+r.shared2:''):'not offered by this browser'))}
+  if(log.length)L.push('Notes: '+log.join(' | '));
+  $('rep').value=L.join('\n');
+}
+$('copy').onclick=async()=>{
+  const t=$('rep');let ok=false;
+  try{await navigator.clipboard.writeText(t.value);ok=true}catch(e){try{t.select();ok=document.execCommand('copy')}catch(e2){}}
+  $('copy').textContent=ok?'Copied':'Press and hold the box to copy it';setTimeout(()=>$('copy').textContent='Copy the report',2500);
+};
+addEventListener('error',e=>{note('page: '+(e.message||'error'));report()});
+addEventListener('unhandledrejection',e=>{note('page: '+((e.reason&&e.reason.message)||e.reason||'error'));report()});
+report();otherWay();
+}
+</script>
+</body>
+</html>

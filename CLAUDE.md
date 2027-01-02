@@ -394,6 +394,39 @@ as the old one, and the Score Tracker could store the old page under the new ver
   isn't kept waiting (Sign out used to stay hidden for 3 hours). A login refresh that comes back after Sign out is
   not saved (`token()`; it was: "Signed in as undefined", and still able to send).
 
+## Video trial page (`preview/video.html`)
+
+- A trial for the owner to try on a phone (asked 2 Jan 2027: the photo's score and logos on a video too), at
+  https://munstergaa.github.io/preview/video.html. Nothing links to it, search engines are asked to leave it alone, and
+  it has no visitor counter. It is not part of the Score Tracker yet: once the owner has tried it, it is either built
+  into the Score Tracker (screenshots first, as for any feature) or taken off the site. Don't leave it there for good.
+- It reads the match on screen in the Score Tracker (`gaa-scoreboard-v1`) and never writes to the phone's storage; with
+  no match saved in that browser it shows a made-up one and says so. Its Sponsor and "Live on" ticks start as the
+  match's and are not saved. `drawOverlay()` is a copy of the Score Tracker's `drawPhoto()` (checked 2 Jan 2027: the
+  same match on a plain background gives the same picture, dot for dot): a change to the photo's layout belongs in both.
+- How it makes the video, all on the phone (nothing is uploaded): the clip is played once from start to finish, each
+  picture of it is drawn with the score and logos on top, and the browser records that (`MediaRecorder`). So it takes
+  as long as the clip lasts, the page must stay on the screen (put away, it waits and carries on), the new video is HD
+  at most (1280 on its long side) and 30 pictures a second at most, and the score is as it stood when the button was
+  tapped. Clips over 3 minutes are turned down.
+- What had to be put right in testing, and why the code is longer than that sounds:
+  each picture is handed to the recording by hand (`requestFrame()`; left to itself the browser took its own 30 a
+  second, out of step with the clip's, and lost one picture in five); each picture is then timed as it was in the clip
+  (the browser times them by when they reach it, which is uneven: a jerky video); the browser's MP4 comes "in pieces"
+  (made for streaming) and is rewritten as the ordinary kind, its list at the front (`flat()`), without encoding
+  anything again; and the clip's own sound track is put in just as it is (`clipSound()`, for an ordinary MP4 with AAC
+  sound, as a phone's camera makes) in place of the sound recorded while the clip played, which came out about 70 ms
+  ahead of the picture and, in a browser with no AAC, as a kind X may not take. For any other clip (a .mov from an
+  iPhone, a WebM) the recorded sound is used. "The other kind" on the page is the video as the browser first made it,
+  to tell which kind an app takes.
+- The page's report box (browser, what it can record, what came out) is for the owner to paste into the chat.
+- It is outside the three apps: the Score Tracker's `sw.js` leaves `/preview/` to the network, so no `VERSION` changes
+  with it. GitHub lets a phone keep the page for 10 minutes: raise `TRIAL` in the page (shown at its top) with each
+  change and give the owner the link with `?v=2` and so on.
+- Tested here with clips made up with ffmpeg (wide, upright, turned as a phone turns them, no sound, uneven, 30
+  seconds, sound starting late, a flash and a beep to check sound against picture). Not tested here, and the reason
+  for the trial: the owner's phone itself, whether its browser records MP4, and whether X and WhatsApp take the result.
+
 ## Live scores (Firebase)
 
 - Firebase project `munster-gaa-live`, Realtime Database in europe-west1,
@@ -489,6 +522,8 @@ as the old one, and the Score Tracker could store the old page under the new ver
   white headers (asked 31 Dec 2026).
 - Sponsors' logos for the McGrath Cup and the Munster senior hurling and football championships, if they get sponsors.
 - "One or two more" sponsors' logos for the Score Tracker's photo (the owner, 2 Jan 2027): a tick is added for each.
+- The video trial (`preview/video.html`, on the site since 2 Jan 2027): how it went on the owner's phone, whether X and
+  WhatsApp took the video, and the page's report.
 - Confirming the head-to-head tie-break rule.
 - Fixtures tab without the Next match box (it repeats the first game in the list), its countdown ("In 3 days",
   "Today") moved to the day's heading: mocked up 30 Dec 2026 (commit 64ea75a has it), the owner is still deciding.
