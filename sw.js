@@ -1,6 +1,6 @@
 // Keeps the app working with no signal: everything is stored on the phone
 // after the first visit. Change VERSION whenever you upload new files.
-const VERSION = 'v36';
+const VERSION = 'v37';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'fonts/barlow-400.woff2', 'fonts/barlow-600.woff2',

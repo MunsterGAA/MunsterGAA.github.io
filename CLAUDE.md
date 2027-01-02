@@ -33,7 +33,7 @@ the saved Score Tracker at once, and that moves itself to /index.html: the 4 sec
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v36 → v37 …), `fixtures/sw.js` (fx-v76 → fx-v77 …) and/or
+1. Change `VERSION` in `sw.js` (v37 → v38 …), `fixtures/sw.js` (fx-v76 → fx-v77 …) and/or
    `schools/sw.js` (sc-v25 → sc-v26 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
@@ -355,7 +355,7 @@ as the old one, and the Score Tracker could store the old page under the new ver
   back 2 minutes (set by hand, or corrected by the network) every button was dead for those 2 minutes; and the match
   clock never reads below 00:00 (31 Dec 2026).
 - Clock, goals and points, wides, frees, 65s/45s, penalties, cards, players, match log,
-  photo with the score added, and sharing to X and WhatsApp. All the share texts (the result, the scorers, the match
+  photo or video with the score added, and sharing to X and WhatsApp. All the share texts (the result, the scorers, the match
   log) give the minute now, redrawn as each minute starts.
 - Photo with the score (the owner's layout, 2 Jan 2027; until then a second banner along the bottom held the score):
   a top banner with the match name. Under it, from the left and straight on the photo with no backing: the crest, both
@@ -365,7 +365,7 @@ as the old one, and the Score Tracker could store the old page under the new ver
   photo (the owner's pick of three looks; with no backing the RTÉ logo is hard to read on grass). When the two don't
   fit on one row (long club names, several channels on an upright photo) "Live on" drops under the score. The sponsor's
   logo, if ticked, is bottom right. "Live on" is left off at full time (the game is no longer live); the sponsor stays.
-- The ticks: two rows under Share the result, above Take photo. "Sponsor" (one at a time: `SPC`, saved with the match as
+- The ticks (they go on the photo or the video): two rows under Share the result, above Take photo. "Sponsor" (one at a time: `SPC`, saved with the match as
   `sp`) and "Live on" (any number: `TVC`, saved as `tv`). Keep score ticks both from the Fixtures app's lists. Spórt TG4
   and YouTube are separate ticks (the owner's wish): the Fixtures app's "sporttg4", Spórt TG4 on YouTube, ticks both.
   The logos are copies of the Fixtures app's, in `tv/` and `sponsors/` at the top of the site and listed in `sw.js`, so
@@ -393,23 +393,31 @@ as the old one, and the Score Tracker could store the old page under the new ver
   bar says "Sign out and use the staff login"), Sign out shows and stops the matches, and what that login can't send
   isn't kept waiting (Sign out used to stay hidden for 3 hours). A login refresh that comes back after Sign out is
   not saved (`token()`; it was: "Signed in as undefined", and still able to send).
-
-## Video trial page (`preview/video.html`)
-
-- A trial for the owner to try on a phone (asked 2 Jan 2027: the photo's score and logos on a video too), at
-  https://munstergaa.github.io/preview/video.html. Nothing links to it, search engines are asked to leave it alone, and
-  it has no visitor counter. It is not part of the Score Tracker yet: once the owner has tried it, it is either built
-  into the Score Tracker (screenshots first, as for any feature) or taken off the site. Don't leave it there for good.
-- It reads the match on screen in the Score Tracker (`gaa-scoreboard-v1`) and never writes to the phone's storage; with
-  no match saved in that browser it shows a made-up one and says so. Its Sponsor and "Live on" ticks start as the
-  match's and are not saved. `drawOverlay()` is a copy of the Score Tracker's `drawPhoto()` (checked 2 Jan 2027: the
-  same match on a plain background gives the same picture, dot for dot): a change to the photo's layout belongs in both.
-- How it makes the video, all on the phone (nothing is uploaded): the clip is played once from start to finish, each
-  picture of it is drawn with the score and logos on top, and the browser records that (`MediaRecorder`). So it takes
-  as long as the clip lasts, the page must stay on the screen (put away, it waits and carries on), the new video is HD
-  at most (1280 on its long side) and 30 pictures a second at most, and the score is as it stood when the button was
-  tapped. Clips over 3 minutes are turned down.
-- What had to be put right in testing, and why the code is longer than that sounds:
+- Video with the score (live 2 Jan 2027, the owner's wish): Take video and Choose video, under Take photo and Choose
+  photo. The clip's first picture shows with the score and logos on it ("This is how it will look"); the gold "Add the
+  score and logos" button makes the video; then Share video, Save and Remove, as for the photo. It was tried first on a
+  trial page (`preview/video.html`, 2 Jan 2027): the owner's Samsung (Samsung Internet) made the video as an MP4 with
+  the clip's own sound, and X and WhatsApp took it. The page was then taken off the site. `sw.js` still leaves
+  `/preview/` to the network, for a future trial.
+- `overlay()` draws the score and logos for both (`gather()` fetches the fonts and logos first, so the drawing never
+  waits): the photo draws them on the photo, the video once on a clear sheet that is laid over each picture. One
+  drawing, so a change to the layout changes both. When it was split out of `drawPhoto()` the photo was checked: the
+  same file, byte for byte, in five cases.
+- How the video is made, all on the phone (nothing is uploaded, and nothing of it is saved with the match): the clip is
+  played once from start to finish, out of sight; each picture of it is drawn with the sheet on top; and the browser
+  records that (`MediaRecorder`). So it takes as long as the clip lasts; the Score Tracker must stay on the screen (put
+  away, it waits and carries on; the score can be kept meanwhile); the new video is HD at most (1280 on its long side)
+  and 30 pictures a second at most; and the score on it is as it stood when the button was tapped. If the score, the
+  half or a tick changes afterwards the box says so and offers "Make it again" (`sig()`; the minute doesn't count).
+  Clips over 3 minutes are turned down. The video belongs to its match, like the photo: switching match, New match,
+  Close or a Keep score link takes both away (`mediaOff()`), and stops one being made. It keeps the screen on with a
+  request of its own and leaves the live score's alone. When it finishes with its box out of sight the page doesn't
+  jump there (a score may be going in): a message at the top says it is ready. A tap on Cancel within 0.7 seconds of
+  the gold button is ignored (Cancel appears where that button was). Once a video is made no player for the clip is
+  kept, so the phone has less to hold for the rest of the match; one is opened again for "Make it again". A browser
+  that can't record says so when a video button is tapped. `#vbox`'s `data-how` says how the last video was made (how
+  many pictures, which sound): for tests.
+- What had to be put right in the trial, and why the video code is longer than that sounds:
   each picture is handed to the recording by hand (`requestFrame()`; left to itself the browser took its own 30 a
   second, out of step with the clip's, and lost one picture in five); each picture is then timed as it was in the clip
   (the browser times them by when they reach it, which is uneven: a jerky video); the browser's MP4 comes "in pieces"
@@ -417,15 +425,10 @@ as the old one, and the Score Tracker could store the old page under the new ver
   anything again; and the clip's own sound track is put in just as it is (`clipSound()`, for an ordinary MP4 with AAC
   sound, as a phone's camera makes) in place of the sound recorded while the clip played, which came out about 70 ms
   ahead of the picture and, in a browser with no AAC, as a kind X may not take. For any other clip (a .mov from an
-  iPhone, a WebM) the recorded sound is used. "The other kind" on the page is the video as the browser first made it,
-  to tell which kind an app takes.
-- The page's report box (browser, what it can record, what came out) is for the owner to paste into the chat.
-- It is outside the three apps: the Score Tracker's `sw.js` leaves `/preview/` to the network, so no `VERSION` changes
-  with it. GitHub lets a phone keep the page for 10 minutes: raise `TRIAL` in the page (shown at its top) with each
-  change and give the owner the link with `?v=2` and so on.
-- Tested here with clips made up with ffmpeg (wide, upright, turned as a phone turns them, no sound, uneven, 30
-  seconds, sound starting late, a flash and a beep to check sound against picture). Not tested here, and the reason
-  for the trial: the owner's phone itself, whether its browser records MP4, and whether X and WhatsApp take the result.
+  iPhone, a WebM) the recorded sound is used, and the box warns if X and WhatsApp may not take the result.
+- The video was tested here with clips made up with ffmpeg (wide, upright, turned as a phone turns them, no sound,
+  uneven, 30 seconds, sound starting late, a flash and a beep to check sound against picture), and on the owner's
+  Samsung through the trial page. Not tested: an iPhone.
 
 ## Live scores (Firebase)
 
@@ -522,8 +525,7 @@ as the old one, and the Score Tracker could store the old page under the new ver
   white headers (asked 31 Dec 2026).
 - Sponsors' logos for the McGrath Cup and the Munster senior hurling and football championships, if they get sponsors.
 - "One or two more" sponsors' logos for the Score Tracker's photo (the owner, 2 Jan 2027): a tick is added for each.
-- The video trial (`preview/video.html`, on the site since 2 Jan 2027): how it went on the owner's phone, whether X and
-  WhatsApp took the video, and the page's report.
+- An iPhone trying the video option in the Score Tracker (only the owner's Samsung has tried it; asked 2 Jan 2027).
 - Confirming the head-to-head tie-break rule.
 - Fixtures tab without the Next match box (it repeats the first game in the list), its countdown ("In 3 days",
   "Today") moved to the day's heading: mocked up 30 Dec 2026 (commit 64ea75a has it), the owner is still deciding.

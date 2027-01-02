@@ -271,7 +271,12 @@ dialog .row{justify-content:flex-end}
 .phbox[hidden]{display:none}
 .phbox img{width:100%;border-radius:10px;display:block;background:#021423}
 .phbtns{display:flex;gap:6px}.phbtns>*{flex:1}.phbtns .go{flex:2}
-.phhint{color:var(--dim);font-size:13px;margin:0}
+.phhint{color:var(--dim);font-size:13px;margin:0}.phhint:empty{display:none}
+.phbox canvas,.phbox video{display:block;margin:0 auto;max-width:100%;max-height:70vh;width:auto;height:auto;border-radius:10px;background:#000}
+.vbar{height:8px;border-radius:999px;background:#021423;overflow:hidden}.vbar i{display:block;height:100%;width:0;background:var(--lamp)}
+.vnote{color:var(--muted);font-size:14px;margin:0}.vnote.warn{color:#ffd9a8}.vnote.bad{color:#ffb4b4}.vnote:empty{display:none}
+#vstale{display:flex;flex-direction:column;gap:8px}
+video.vsrc{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none} /* the clip as it plays, out of sight: the page shows the new picture, drawn from it */
 .copyrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:2px 0 10px}
 .copybtn[aria-disabled=true]{pointer-events:none;box-shadow:inset 0 0 0 1px var(--line);color:var(--dim)}
 .xcount{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}.xcount.over{color:#ff8a6a}
@@ -400,19 +405,33 @@ footer a{color:var(--lamp)}
   <a class="btn wa" id="walink" href="#" target="_blank" rel="noopener">WhatsApp</a>
  </div>
  <span class="copied" id="copied" aria-live="polite"></span>
- <div class="pick" id="sppick" role="group" aria-labelledby="splab"><span id="splab">Sponsor (goes on the photo)</span></div>
- <div class="pick" id="tvpick" role="group" aria-labelledby="tvlab"><span id="tvlab">Live on (goes on the photo)</span></div>
+ <div class="pick" id="sppick" role="group" aria-labelledby="splab"><span id="splab">Sponsor (goes on the photo or video)</span></div>
+ <div class="pick" id="tvpick" role="group" aria-labelledby="tvlab"><span id="tvlab">Live on (goes on the photo or video)</span></div>
  <div class="phadd">
   <label class="btn addph" for="phcam"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Take photo</label>
   <label class="btn addph" for="phfile"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m20.5 16-5-5-8.5 8.5"/></svg>Choose photo</label>
+  <label class="btn addph" for="vcam"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="12" height="10" rx="2"/><path d="m15 11 6-3v8l-6-3z"/></svg>Take video</label>
+  <label class="btn addph" for="vfile"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="m10.5 9 4.5 3-4.5 3z"/></svg>Choose video</label>
  </div>
  <input type="file" id="phcam" accept="image/*" capture="environment" hidden>
  <input type="file" id="phfile" accept="image/*" hidden>
+ <input type="file" id="vcam" accept="video/*" capture="environment" hidden>
+ <input type="file" id="vfile" accept="video/*" hidden>
  <div class="phbox" id="phbox" hidden>
   <img id="phimg" alt="Your photo with the score added">
   <div class="phbtns"><button id="phshare" class="go">Share photo</button><button id="phsave">Save</button><button id="phdel">Remove</button></div>
   <span class="copied" id="phmsg" aria-live="polite"></span>
   <p class="phhint" id="phhint"></p>
+ </div>
+ <div class="phbox" id="vbox" hidden>
+  <canvas id="vcv" width="16" height="9" role="img" aria-label="Your clip with the score added" hidden></canvas>
+  <video id="vout" controls playsinline hidden></video>
+  <div class="vbar" id="vbar" hidden><i id="vfill"></i></div>
+  <p class="vnote" id="vnote" role="status"></p>
+  <div class="phbtns"><button id="vmake" class="go" hidden>Add the score and logos</button><button id="vcarry" class="go" hidden>Carry on</button><button id="vcancel" hidden>Cancel</button><button id="vshare" class="go" hidden>Share video</button><button id="vsave" hidden>Save</button><button id="vdel">Remove</button></div>
+  <span class="copied" id="vmsg" aria-live="polite"></span>
+  <div id="vstale" hidden><p class="vnote warn">The score or the logos have changed since this video was made.</p><button id="vagain">Make it again</button></div>
+  <p class="phhint" id="vhint"></p>
  </div>
  <div class="field">
   <label for="note">Message under the score (optional)</label>
@@ -819,7 +838,7 @@ function render(){
 }
 // share text and photo; also redrawn as each new minute starts, so they give the minute now
 function drawShare(){
-  if(photo)queuePhoto();
+  if(photo)queuePhoto();vidFresh();
   const msg=summary();
   $('summary').textContent=msg;
   $('xlink').href='https://x.com/intent/post?text='+encodeURIComponent(msg);
@@ -907,10 +926,10 @@ $('tvpick').onclick=$('sppick').onclick=ev=>{
   const b=ev.target.closest('button');if(!b)return;const k=b.dataset.pick;
   if(ev.currentTarget.id==='sppick')S.sp=S.sp===k?'':spKey(k);                  // one sponsor: another tick takes its place
   else S.tv=S.tv.includes(k)?S.tv.filter(t=>t!==k):tvList([...S.tv,k]);
-  drawTv();save();if(photo)queuePhoto();
+  drawTv();save();if(photo)queuePhoto();vidFresh();
 };
-let photo=null,crestImg=null,crestSrc='',blob=null,phTimer=0,phRun=0;
-const phName=()=>`${nm(0)} v ${nm(1)} ${tagText()||'score'}`.replace(/[^\w\- ]+/g,'').replace(/\s+/g,'-').toLowerCase()+'.jpg';
+let photo=null,blob=null,phTimer=0,phRun=0,vidFresh=()=>{},vidOff=()=>{}; // (the last two: the video part, further down, fills them in)
+const phName=(ext='.jpg')=>`${nm(0)} v ${nm(1)} ${tagText()||'score'}`.replace(/[^\w\- ]+/g,'').replace(/\s+/g,'-').toLowerCase()+ext;
 const canShareFiles=()=>{try{return !!navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'],{type:'image/jpeg'})],'t.jpg',{type:'image/jpeg'})]})}catch(e){return false}};
 function phAvail(){
   const sh=canShareFiles();
@@ -926,23 +945,37 @@ $('phcam').onchange=$('phfile').onchange=async ev=>{
   await drawPhoto();$('phbox').scrollIntoView({behavior:'smooth',block:'nearest'});
 };
 $('phdel').onclick=()=>{photo=null;blob=null;$('phbox').hidden=true;$('phimg').removeAttribute('src');$('phmsg').textContent=''};
+const mediaOff=()=>{$('phdel').onclick();vidOff()}; // the photo and the video belong to the match they were added in
 function queuePhoto(){clearTimeout(phTimer);phTimer=setTimeout(drawPhoto,250)}
 function fit(x,txt,font,max){let sz=font[1];do{x.font=`${font[0]} ${sz}px ${font[2]}`;if(x.measureText(txt).width<=max)break;sz*=.94}while(sz>8);return sz}
-// The photo gets the match name in a banner across the top. Under it, straight on the photo (the owner's layout,
-// 2 Jan 2027; until then a second banner along the bottom held them): the crest, both teams and scores, then the half
-// over the minute; "Live on" on the right; and the sponsor's logo bottom right.
-async function drawPhoto(){
-  if(!photo)return;const run=++phRun;
+// Everything the score and logos need is fetched first, so the drawing itself never waits (a video draws them in one go).
+async function gather(){
   try{await Promise.all([document.fonts.load('800 40px "Barlow Condensed"'),document.fonts.load('600 20px Barlow'),document.fonts.load('600 20px "Barlow Condensed"')])}catch(e){}
   const src=logoSrc()===CREST?CREST_DARK:logoSrc();
-  if(src!==crestSrc){crestSrc=src;crestImg=src?await loadImg(src).catch(()=>null):null}
+  const crestImg=src?await logo(src):null;
   const marks=S.clock.phase===4?[]:(await Promise.all(S.tv.map(tvLoad))).filter(Boolean); // not at full time: the game is no longer live
   const spImg=S.sp?await logo('sponsors/'+S.sp+'.png'):null;
+  return {crestImg,marks,spImg};
+}
+async function drawPhoto(){
+  if(!photo)return;const run=++phRun;
+  const G=await gather();
   if(run!==phRun||!photo)return;
   const pw=photo.width,ph=photo.height,W=Math.min(pw,1600),H=Math.round(ph*W/pw);
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
   x.imageSmoothingQuality='high';
   x.drawImage(photo,0,0,W,H);
+  overlay(x,W,H,G);
+  blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));
+  if(run!==phRun)return;
+  const old=$('phimg').src;$('phimg').src=URL.createObjectURL(blob);if(old.startsWith('blob:'))URL.revokeObjectURL(old);
+}
+// The score and logos, drawn over a photo, or on a clear sheet that is laid over each picture of a video.
+// The photo gets the match name in a banner across the top. Under it, straight on the photo (the owner's layout,
+// 2 Jan 2027; until then a second banner along the bottom held them): the crest, both teams and scores, then the half
+// over the minute; "Live on" on the right; and the sponsor's logo bottom right.
+function overlay(x,W,H,{crestImg,marks,spImg}){
+  x.imageSmoothingQuality='high';
   const u=Math.min(W,H*1.25)/100;                    // unit scales with the shorter side
   const pad=u*3,line=Math.max(2,u*.5),title=S.title.trim();
   const navy=(y0,y1,down)=>{const g=x.createLinearGradient(0,y0,0,y1);g.addColorStop(down?0:1,'rgba(5,35,61,.92)');g.addColorStop(down?1:0,'rgba(3,22,40,.97)');x.fillStyle=g;x.fillRect(0,y0,W,y1-y0)};
@@ -1013,9 +1046,6 @@ async function drawPhoto(){
     x.save();x.shadowColor='rgba(0,0,0,.55)';x.shadowBlur=u*1.2;x.shadowOffsetY=u*.25;
     x.drawImage(spImg,W-pad-w,H-pad-h,w,h);x.restore();
   }
-  blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));
-  if(run!==phRun)return;
-  const old=$('phimg').src;$('phimg').src=URL.createObjectURL(blob);if(old.startsWith('blob:'))URL.revokeObjectURL(old);
 }
 $('phshare').onclick=async()=>{
   if(!blob)return;
@@ -1030,6 +1060,452 @@ $('phsave').onclick=()=>{
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
   $('phmsg').textContent='Saved';setTimeout(()=>$('phmsg').textContent='',4000);
 };
+
+/* ---------- video with the score and logos ----------
+   The photo's score and logos on a video clip (tried first on a trial page, 2 Jan 2027: the owner's phone made the
+   video, and X and WhatsApp took it). All on the phone, nothing is uploaded: the clip is played once from start to
+   finish, each picture of it is drawn with the score and logos on top, and the browser records that. So it takes as
+   long as the clip lasts, the page must stay on the screen, and the score on it is as it stood when the button was
+   tapped. Nothing of it is saved with the match. */
+(()=>{
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const TYPES=[ // the first one the browser can make is used: MP4 with the sound X and WhatsApp expect comes first
+ 'video/mp4;codecs="avc1.640028,mp4a.40.2"','video/mp4;codecs="avc1.4d0028,mp4a.40.2"','video/mp4;codecs="avc1.42E01F,mp4a.40.2"','video/mp4;codecs="avc1,mp4a.40.2"',
+ 'video/mp4;codecs="avc1.640028"','video/mp4;codecs="avc1"','video/mp4',
+ 'video/webm;codecs="vp9,opus"','video/webm;codecs="vp8,opus"','video/webm'];
+const canRec=typeof MediaRecorder==='function'&&!!HTMLCanvasElement.prototype.captureStream;
+const CAN=canRec?TYPES.filter(t=>{try{return MediaRecorder.isTypeSupported(t)}catch(e){return false}}):[];
+const cv=$('vcv');
+let clip=null,vid=null,G=null,busy=false,result=null,ready=Promise.resolve(),making=Promise.resolve(),stopRun=null,stopAsked=false,began=0,outUrl='',outFile=null,stTimer=0,log=[];
+const secs=t=>Number.isFinite(t)?(t<10?t.toFixed(1):String(Math.round(t)))+' s':'length not known';
+const mb=n=>(n/1048576).toFixed(n<10485760?1:0)+' MB';
+const say=(txt,cls)=>{const e=$('vnote');e.textContent=txt||'';e.className='vnote'+(cls?' '+cls:'')};
+const note=t=>{log.push(t);if(log.length>12)log.shift()};
+const NOREC='This browser can\'t add the score to a video. Try Chrome.';
+// What the score and logos say. A video made before any of it changed is out of date (the minute is left out: it
+// changes all through a half).
+const sig=()=>JSON.stringify([S.title.trim(),[0,1].map(i=>[stripName(nm(i)),tally(i).sc,S.teams[i].color]),S.clock.phase,!!S.clock.et,S.clock.phase===4?[]:S.tv,S.sp]);
+// which of the box's parts show: a clip chosen (its first picture, and the button), being made, or made
+function ui(){
+  const made=!!result&&!busy,open=!!clip&&!!clip.W;
+  cv.hidden=!open||made;$('vout').hidden=!made;$('vbar').hidden=!busy;
+  $('vmake').hidden=!open||busy||made;$('vcancel').hidden=!busy;if(!busy)$('vcarry').hidden=true;
+  $('vshare').hidden=!made||!result.canShare;$('vsave').hidden=!made;$('vdel').hidden=busy;
+  $('vstale').hidden=!made||result.sig===sig();
+  $('vhint').textContent=made?(result.canShare?'Share video opens your phone\'s share menu: pick WhatsApp or X (the score text goes with it). Save keeps it on the phone.':'Save the video, then attach it when you post on X or WhatsApp.')
+    :open&&!busy?'It takes as long as the clip lasts, and the Score Tracker must stay on the screen (you can go on keeping the score). The video gets the score as it is when you tap the button.':'';
+}
+const unplay=v=>{try{v.pause()}catch(e){}v.onpause=v.onended=v.onerror=v.onseeked=v.onloadeddata=v.onloadedmetadata=null;v.removeAttribute('src');try{v.load()}catch(e){}v.remove()};
+// a fresh player for the clip, out of sight and stopped at its first picture (a player can be wired for sound only once)
+async function player(c){
+  const v=document.createElement('video');v.className='vsrc';v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.muted=true;v.src=c.url;
+  document.body.appendChild(v);
+  try{await new Promise((ok,no)=>{v.onloadedmetadata=ok;v.onerror=()=>no(new Error("This clip can't be opened in this browser."));setTimeout(()=>no(new Error('The clip took too long to open.')),20000)})}
+  catch(e){unplay(v);throw e}
+  v.onerror=null;
+  // its first picture (an iPhone may not show one until it plays: the still is then the score and logos on black)
+  if(v.readyState<2)await Promise.race([new Promise(ok=>v.onloadeddata=ok),wait(2500)]);
+  try{v.currentTime=Math.min(.05,(v.duration||1)/2);await Promise.race([new Promise(ok=>v.onseeked=ok),wait(2500)])}catch(e){}
+  return v;
+}
+// the clip, its player and the video made from it, all taken away (one being made is stopped, and puts its own player away)
+function drop(){
+  clearTimeout(stTimer);if(busy){stopAsked=true;if(stopRun)stopRun('cancel')}
+  if(clip)URL.revokeObjectURL(clip.url);clip=null;result=null;outFile=null;G=null;ready=Promise.resolve();
+  if(vid&&!busy)unplay(vid);vid=null;
+  if(outUrl){URL.revokeObjectURL(outUrl);outUrl=''}const o=$('vout');if(o.hasAttribute('src')){o.removeAttribute('src');try{o.load()}catch(e){}}
+  say('');$('vmsg').textContent='';$('vbox').hidden=true;ui();
+}
+async function choose(file){
+  if(!file)return;
+  if(busy){if(clip)return;await making} // (one just taken away is still being put away)
+  drop();
+  const c={file,url:URL.createObjectURL(file),size:file.size};clip=c;
+  $('vbox').hidden=false;say('Opening the clip…');ui();$('vbox').scrollIntoView({behavior:'smooth',block:'nearest'});
+  const fail=msg=>{if(clip!==c)return;drop();$('vbox').hidden=false;say(msg,'bad')};
+  let v;
+  try{v=await player(c)}catch(e){fail((e.message||"This clip can't be opened.")+' Try another clip.');return}
+  if(clip!==c){unplay(v);return}
+  const vw=v.videoWidth,vh=v.videoHeight,k=Math.min(1,1280/Math.max(vw,vh)); // HD at most: bigger takes the phone longer than the clip lasts
+  if(!vw||!vh){unplay(v);fail('This clip has no picture this browser can show. Try another clip.');return}
+  if(Number.isFinite(v.duration)&&v.duration>180){unplay(v);fail('That clip is over 3 minutes. Please pick a shorter one.');return}
+  Object.assign(c,{dur:v.duration,W:Math.max(2,Math.round(vw*k/2)*2),H:Math.max(2,Math.round(vh*k/2)*2)});
+  c.sndP=clipSound(file).catch(e=>{note('clip sound: '+(e.message||e));return null}); // read while the first picture shows
+  vid=v;await(ready=still());
+  if(clip!==c)return;
+  say(`Clip: ${secs(c.dur)}. This is how it will look.`);ui();$('vbox').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+// the first picture of the clip with the score and logos on it, as the video will have them
+async function still(){
+  const c=clip;if(!c||!c.W||!vid||busy)return;
+  const g=await gather();if(clip!==c||!vid||busy)return;
+  G=g;cv.width=c.W;cv.height=c.H;const x=cv.getContext('2d');
+  x.fillStyle='#000';x.fillRect(0,0,c.W,c.H);try{x.drawImage(vid,0,0,c.W,c.H)}catch(e){}
+  overlay(x,c.W,c.H,G);
+}
+
+/* making the new video */
+async function make(){
+  if(busy||!clip||!clip.W)return;
+  if(!canRec){say(NOREC,'bad');return}
+  const c=clip;let over;busy=true;stopAsked=false;began=Date.now();making=new Promise(r=>over=r);result=null;log=[];
+  $('vfill').style.width='0';say('Getting the clip ready…','warn');ui();
+  try{await ready}catch(e){}
+  if(clip===c&&!vid)try{const nv=await player(c);if(clip===c)vid=nv;else unplay(nv)}catch(e){note('player: '+(e.message||e))} // (none is kept once a video is made)
+  const v=clip===c?vid:null,W=c.W,H=c.H,t0=performance.now();
+  if(v)try{G=await gather()}catch(e){}
+  if(!v||!G||clip!==c||stopAsked){busy=false;over();if(clip===c){say(stopAsked?'Cancelled.':'The clip has to be chosen again.',stopAsked?'':'bad');ui()}return}
+  const R={frames:0,mode:v.requestVideoFrameCallback?'each picture':'screen refresh',pauses:0,sound:'',type:''};
+  let alive=true,last=0,lastT=0,fail=null,made=null,lock=null,actx=null,atrack=null,rec=null,wasHidden=false,finish=()=>{},push=null;
+  const GAP=1/31-.004; // at most about 30 pictures a second: a clip filmed at 60 gives every second one
+  const times=[]; // where in the clip each picture handed to the recording comes from, in seconds
+  // the sound: the clip's own, sent to the recording and not to the loudspeaker
+  // (wired up only once the phone's sound is running: wired to sound that never starts, the clip would not play.
+  // Without it the clip plays silent, and its own sound track is still put in at the end)
+  try{const AC=window.AudioContext||window.webkitAudioContext;actx=new AC();
+    if(actx.state!=='running')await Promise.race([actx.resume().catch(()=>{}),wait(1500)]);
+    if(actx.state==='running'){const src=actx.createMediaElementSource(v),dest=actx.createMediaStreamDestination();src.connect(dest);atrack=dest.stream.getAudioTracks()[0]||null;R.sound=atrack?'recorded':'none (no sound track made)'}
+    else R.sound='none (the sound would not start: '+actx.state+')'}
+  catch(e){R.sound='none ('+(e.name||'error')+')';note('sound: '+(e.message||e))}
+  v.muted=!atrack;v.volume=1;
+  // the score and logos are drawn once, on a clear sheet, and laid over each picture
+  const ov=document.createElement('canvas');ov.width=W;ov.height=H;overlay(ov.getContext('2d'),W,H,G);const sg=sig();
+  cv.width=W;cv.height=H;const x=cv.getContext('2d',{alpha:false});
+  const draw=t=>{try{x.drawImage(v,0,0,W,H)}catch(e){}x.drawImage(ov,0,0);if(push){push();times.push(Number.isFinite(t)?t:v.currentTime)}R.frames++;last=performance.now();lastT=v.currentTime};
+  try{v.currentTime=0;await Promise.race([new Promise(ok=>v.onseeked=ok),wait(2500)])}catch(e){}v.onseeked=null; // from the very start
+  draw();
+  const done=new Promise(ok=>{finish=why=>{if(why&&!fail)fail=why;ok()}});stopRun=finish;
+  if(clip!==c||stopAsked)finish('cancel');
+  const keepOn=()=>{try{if(navigator.wakeLock&&!document.hidden)navigator.wakeLock.request('screen').then(l=>{if(alive)lock=l;else l.release()}).catch(()=>{})}catch(e){}}; // the screen stays on (its own request: the live score's is left alone)
+  try{
+    // each picture drawn is handed to the recording by hand: left to itself the browser took its own 30 a second,
+    // out of step with the clip's, and about one picture in five was lost (a jerky video)
+    let cs=cv.captureStream(0),vt=cs.getVideoTracks()[0];
+    push=vt.requestFrame?()=>vt.requestFrame():cs.requestFrame?()=>cs.requestFrame():null;
+    if(!push){vt.stop();cs=cv.captureStream(30);vt=cs.getVideoTracks()[0];R.mode+=', taken by the browser'}
+    const stream=new MediaStream(atrack?[vt,atrack]:[vt]);
+    const bits=Math.round(Math.max(2.5e6,6e6*W*H/(1280*720))),chunks=[];let want='';
+    for(const t of [...CAN,'']){ // the first kind the browser will really start
+      try{const r=new MediaRecorder(stream,{...(t?{mimeType:t}:{}),videoBitsPerSecond:bits,audioBitsPerSecond:128000});
+        r.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};r.start();rec=r;want=t;break}
+      catch(e){note('recorder '+(t||'own choice')+': '+(e.name||e))}
+    }
+    if(!rec)throw new Error('no recording could be started');
+    rec.onerror=e=>finish('The recording stopped ('+((e.error&&e.error.name)||'error')+').');
+    const stopped=new Promise(ok=>rec.onstop=ok);
+    R.type=rec.mimeType||want;draw();
+    keepOn();
+    // drawing: each new picture of the clip as it comes; or, where the browser can't say when that is, each time the
+    // screen is redrawn. If pictures stop coming while the clip plays, the second way takes over.
+    let shown=v.currentTime||0; // the first picture is in already
+    const byScreen=()=>{if(!alive)return;if(!v.paused&&!v.ended&&(v.currentTime<lastT||v.currentTime-lastT>=GAP))draw();requestAnimationFrame(byScreen)};
+    const byPicture=(now,meta)=>{if(!alive||!each)return;const t=meta&&Number.isFinite(meta.mediaTime)?meta.mediaTime:v.currentTime;
+      if(t<shown||t-shown>=GAP){shown=t;draw(t)}v.requestVideoFrameCallback(byPicture)};
+    let each=!!v.requestVideoFrameCallback;
+    if(each)v.requestVideoFrameCallback(byPicture);else requestAnimationFrame(byScreen);
+    let seen=-1,seenAt=performance.now();
+    const watch=setInterval(()=>{
+      if(!alive)return;const now=performance.now();
+      if(each&&!v.paused&&now-last>600&&v.currentTime-lastT>.4){each=false;R.mode='screen refresh (pictures stopped coming)';requestAnimationFrame(byScreen)}
+      if(v.currentTime!==seen){seen=v.currentTime;seenAt=now}else if(!v.paused&&!document.hidden&&now-seenAt>10000)finish('The clip stopped playing part-way.');
+      const d=c.dur,p=Number.isFinite(d)&&d>0?Math.min(1,v.currentTime/d):0;$('vfill').style.width=(p*100).toFixed(1)+'%';
+      if(!v.paused)say(`Adding the score: ${Number.isFinite(d)?Math.round(v.currentTime)+' of '+Math.round(d)+' seconds':Math.round(v.currentTime)+' seconds so far'}. Keep the Score Tracker on the screen.`,'warn');
+    },200);
+    // put away, or stopped by the phone (a call): the recording waits, and carries on from the same place
+    // (the recording is held a moment after the clip stops, so that the pictures already on their way reach it)
+    let holding=0;
+    const hold=()=>{clearTimeout(holding);holding=setTimeout(()=>{try{if(alive&&v.paused&&rec.state==='recording')rec.pause()}catch(e){}},250)};
+    const go=()=>{clearTimeout(holding);try{if(rec.state==='paused')rec.resume()}catch(e){}$('vcarry').hidden=true;keepOn();v.play().catch(()=>{$('vcarry').hidden=false})};
+    const vis=()=>{if(!alive)return;if(document.hidden){wasHidden=true;R.pauses++;v.pause();hold()}else if(wasHidden){wasHidden=false;go()}};
+    document.addEventListener('visibilitychange',vis);
+    v.onpause=()=>{if(alive&&!v.ended&&!document.hidden){hold();$('vcarry').hidden=false;say('Stopped. Tap Carry on.','warn')}};
+    $('vcarry').onclick=go;
+    v.onended=()=>finish();v.onerror=()=>finish("The clip couldn't be played to the end.");
+    if(!fail)try{await v.play()}catch(e){finish('The clip wouldn\'t play ('+(e.name||'error')+').')}
+    await done;
+    if(!fail&&(each||performance.now()-last>25))draw(); // the closing picture
+    alive=false;clearInterval(watch);clearTimeout(holding);document.removeEventListener('visibilitychange',vis);v.onpause=v.onended=v.onerror=null;$('vcarry').onclick=null;
+    await wait(fail?0:250); // the last pictures reach the recording
+    try{if(rec.state!=='inactive')rec.stop()}catch(e){}
+    await Promise.race([stopped,wait(8000)]);
+    R.type=rec.mimeType||R.type;
+    try{v.pause()}catch(e){}
+    if(!fail){
+      const type=(R.type||rec.mimeType||'video/webm');let blob=new Blob(chunks,{type:type.split(';')[0]}),tidy='not needed';
+      if(!blob.size)fail='The browser made an empty video.';
+      else{
+        say('Finishing the video…','warn');
+        const own=await Promise.race([c.sndP,wait(20000).then(()=>null)]);
+        if(/mp4/.test(type))for(const snd of own?[own,null]:[null])try{ // with the clip's own sound; failing that, with the sound as recorded
+          const f=await flat(blob,each&&push?times:null,snd);if(!f)break;
+          const a=await probe(f.blob);
+          if(a&&a.w===W&&a.h===H&&Number.isFinite(a.dur)&&a.dur>0&&(!Number.isFinite(c.dur)||Math.abs(a.dur-c.dur)<1.5)){blob=f.blob;tidy='done; pictures timed '+f.timing+'; sound '+f.sound;break}
+          tidy='tried; the result did not check out ('+(a?a.w+'x'+a.h+', '+secs(a.dur):'would not open')+'), so left as made';
+        }catch(e){tidy='could not ('+(e.message||e)+'), so left as made'}
+        made={blob,type,ms:performance.now()-t0,W,H,sig:sg,inside:await sniff(blob).catch(()=>'could not be read'),
+          how:`${R.frames} pictures; ${R.mode}; put away ${R.pauses}; sound while it played: ${R.sound}; got ${type}; made the ordinary kind: ${tidy}`};
+      }
+    }
+  }catch(e){fail='The video couldn\'t be made ('+(e.name||'error')+': '+(e.message||'')+').'}
+  alive=false;stopRun=null;rec&&(rec.onerror=null);
+  try{lock&&lock.release()}catch(e){}
+  try{rec&&rec.stream.getTracks().forEach(t=>t.stop())}catch(e){}
+  try{actx&&actx.close()}catch(e){}
+  unplay(v);if(vid===v)vid=null;
+  $('vfill').style.width='0';busy=false;over();
+  if(clip!==c){ui();return} // taken away meanwhile (another match, New match): nothing of it is kept
+  $('vbox').dataset.how=(made?made.how:'not made: '+fail)+(log.length?'; notes: '+log.join(' | '):'');
+  // Made: no player is kept (one is opened if it is made again), so the phone has less to hold for the rest of the match.
+  // Not made: a fresh one, with the first picture showing again, ready for another go.
+  if(made){result=made;show()}
+  else{ready=(async()=>{try{const nv=await player(c);if(clip!==c){unplay(nv);return}vid=nv;await still()}catch(e){note('again: '+(e.message||e))}})();
+    await ready;if(clip!==c||busy)return;say(fail==='cancel'?'Cancelled.':fail,fail==='cancel'?'':'bad')}
+  ui();
+}
+
+/* the new video */
+// What is inside the file: X and WhatsApp want an MP4 with H.264 pictures and AAC sound.
+async function sniff(blob){
+  const n=blob.size,take=3<<20,head=new Uint8Array(await blob.slice(0,Math.min(n,take)).arrayBuffer()),tail=n>take?new Uint8Array(await blob.slice(Math.max(take,n-take)).arrayBuffer()):new Uint8Array(0);
+  const at=(a,s)=>{const c=[...s].map(ch=>ch.charCodeAt(0));outer:for(let i=0;i<=a.length-c.length;i++){for(let j=0;j<c.length;j++)if(a[i+j]!==c[j])continue outer;return i}return -1};
+  const has=s=>at(head,s)>=0||at(tail,s)>=0;
+  if(at(head,'ftyp')>=0&&at(head,'ftyp')<16){
+    const pic=has('avc1')||has('avc3')?'H.264':has('hvc1')||has('hev1')?'HEVC':has('vp09')?'VP9':has('av01')?'AV1':'not known';
+    const snd=has('mp4a')?'AAC':has('Opus')?'Opus':has('fLaC')?'FLAC':'none';
+    const mv=at(head,'moov'),md=at(head,'mdat');
+    const lay=has('moof')?'in pieces':mv>=0&&(md<0||mv<md)?'whole, index first':'whole, index last';
+    return `MP4: picture ${pic}, sound ${snd}, ${lay}`;
+  }
+  const pic=has('V_VP9')?'VP9':has('V_VP8')?'VP8':has('V_MPEG4/ISO/AVC')?'H.264':has('V_AV1')?'AV1':'not known',snd=has('A_OPUS')?'Opus':has('A_AAC')?'AAC':has('A_VORBIS')?'Vorbis':'none';
+  return `WebM: picture ${pic}, sound ${snd}`;
+}
+// Reading the boxes an MP4 file is made of.
+function reader(buf){
+  const dv=new DataView(buf.buffer,buf.byteOffset,buf.byteLength);
+  const u16=o=>dv.getUint16(o),u32=o=>dv.getUint32(o),u64=o=>dv.getUint32(o)*4294967296+dv.getUint32(o+4),i32=o=>dv.getInt32(o),name=o=>String.fromCharCode(buf[o],buf[o+1],buf[o+2],buf[o+3]);
+  const boxes=(from,to)=>{const out=[];let o=from;while(o+8<=to){let size=u32(o),head=8;const type=name(o+4);
+    if(size===1){if(o+16>to)throw new Error('cut short');size=u64(o+8);head=16}else if(size===0)size=to-o;
+    if(size<head||o+size>to)throw new Error('a damaged part ('+type+')');out.push({type,start:o,head,end:o+size});o+=size}return out};
+  return {u16,u32,u64,i32,name,boxes,kids:b=>boxes(b.start+b.head,b.end),one:(l,t)=>l.find(b=>b.type===t),body:b=>b.start+b.head,copy:b=>buf.slice(b.start,b.end)};
+}
+// The clip's own sound, when the clip is an ordinary MP4 with AAC sound (as a phone's camera makes): it goes into the
+// new video just as it is, so it is the same quality, exactly in step with the pictures, and the kind X and WhatsApp
+// expect. Gives nothing back for any other clip: the sound recorded while the clip played is used then.
+async function clipSound(file){
+  const rd=async(o,n)=>new Uint8Array(await file.slice(o,o+n).arrayBuffer());
+  let o=0,at=-1,len=0,brand='';
+  for(let i=0;i<400&&o+8<=file.size&&at<0;i++){ // the clip's index (moov): at the front, or at the end of a phone's own clip
+    const h=await rd(o,16);if(h.length<8)return null;const d=new DataView(h.buffer);
+    let size=d.getUint32(0),head=8;const type=String.fromCharCode(h[4],h[5],h[6],h[7]);
+    if(size===1){if(h.length<16)return null;size=d.getUint32(8)*4294967296+d.getUint32(12);head=16}else if(size===0)size=file.size-o;
+    if(size<head||type==='moof')return null;
+    if(type==='ftyp'&&h.length>=12)brand=String.fromCharCode(h[8],h[9],h[10],h[11]);
+    if(type==='moov'){at=o;len=size}
+    o+=size;
+  }
+  if(at<0||len>48<<20||at+len>file.size||brand==='qt  ')return null;
+  const buf=await rd(at,len),R=reader(buf),{u16,u32,u64,i32,name,kids,one,body}=R;
+  const mk=kids(R.boxes(0,buf.length)[0]),mvhd=one(mk,'mvhd');if(!mvhd)return null;
+  const mts=buf[body(mvhd)]?u32(body(mvhd)+20):u32(body(mvhd)+12);if(!mts)return null;
+  for(const trak of mk.filter(b=>b.type==='trak')){
+    const tk=kids(trak),tkhd=one(tk,'tkhd'),mdia=one(tk,'mdia');if(!tkhd||!mdia)continue;
+    const dk=kids(mdia),hdlr=one(dk,'hdlr'),mdhd=one(dk,'mdhd'),minf=one(dk,'minf');
+    if(!hdlr||!mdhd||!minf||name(body(hdlr)+8)!=='soun')continue;
+    const nk=kids(minf),stbl=one(nk,'stbl'),sk=stbl?kids(stbl):[],stsd=one(sk,'stsd'),stts=one(sk,'stts'),stsc=one(sk,'stsc'),stsz=one(sk,'stsz'),stco=one(sk,'stco'),co64=one(sk,'co64');
+    if(!stsd||!stts||!stsc||!stsz||!(stco||co64))return null;
+    // AAC, described the ordinary way
+    const e=body(stsd)+8;if(u32(body(stsd)+4)!==1||name(e+4)!=='mp4a'||u16(e+16)!==0)return null;
+    let q=-1;for(let i=e+36;i+12<stsd.end;i++)if(name(i)==='esds'){q=i+8;break}
+    if(q<0)return null;
+    const skipLen=()=>{let n=0;while(n<4&&buf[q++]&0x80)n++};
+    if(buf[q++]!==3)return null;skipLen();{const fl=buf[q+2];q+=3;if(fl&0x80)q+=2;if(fl&0x40)q+=1+buf[q];if(fl&0x20)q+=2}
+    if(buf[q++]!==4)return null;skipLen();if(![0x40,0x66,0x67,0x68].includes(buf[q]))return null;
+    const ts=buf[body(mdhd)]?u32(body(mdhd)+20):u32(body(mdhd)+12);if(!ts)return null;
+    // each bit of sound: how long it lasts and how many bytes it is
+    const zs=body(stsz),fixed=u32(zs+4),n=u32(zs+8);if(n<1||n>3e6||(!fixed&&zs+12+4*n>stsz.end))return null;
+    const durs=new Uint32Array(n);let k=0,p=body(stts);
+    for(let i=0,c=u32(p+4);i<c&&p+16+8*i<=stts.end;i++){const cnt=u32(p+8+8*i),dl=u32(p+12+8*i);for(let j=0;j<cnt&&k<n;j++)durs[k++]=dl}
+    if(k!==n)return null;
+    // where each run of it lies in the clip
+    p=body(stco||co64);const nc=u32(p+4),offs=[];if(p+8+(stco?4:8)*nc>(stco||co64).end)return null;
+    for(let i=0;i<nc;i++)offs.push(stco?u32(p+8+4*i):u64(p+8+8*i));
+    const S=[],lies=[];let si=0,all=0;p=body(stsc);
+    for(let i=0,ne=u32(p+4);i<ne&&p+20+12*i<=stsc.end;i++){const first=u32(p+8+12*i),per=u32(p+12+12*i),next=i+1<ne?u32(p+8+12*(i+1)):nc+1;
+      for(let c=first;c<next&&c<=nc&&si<n;c++){let l=0;for(let j=0;j<per&&si<n;j++,si++){const sz=fixed||u32(zs+12+4*si);S.push({dur:durs[si],size:sz,sync:true,cto:0});l+=sz}
+        const off=offs[c-1],was=lies[lies.length-1];if(!(off>=0)||off+l>file.size)return null;
+        if(was&&was.off+was.len===off)was.len+=l;else lies.push({off,len:l});all+=l}}
+    if(si!==n||all<1||all>64<<20)return null;
+    const data=new Uint8Array(await new Blob(lies.map(r=>file.slice(r.off,r.off+r.len))).arrayBuffer());if(data.length!==all)return null;
+    // laid end to end in the new video, in runs of about half a second
+    const C=[];let pos=0;for(let i=0;i<n;i+=24){const m=Math.min(24,n-i);let l=0;for(let j=i;j<i+m;j++)l+=S[j].size;C.push({n:m,pos,len:l});pos+=l}
+    // when the sound starts and stops, as the clip has it
+    const edts=one(tk,'edts'),elst=edts&&one(kids(edts),'elst');let edit=null;
+    if(elst){p=body(elst);const v1=buf[p],cnt=u32(p+4);edit=[];p+=8;if(cnt>64)return null;
+      for(let i=0;i<cnt;i++){if(v1){const hi=i32(p+8),lo=u32(p+12);edit.push({dur:u64(p),time:hi<0?-1:hi*4294967296+lo});p+=20}else{edit.push({dur:u32(p),time:i32(p+4)});p+=12}}
+      if(edit.some(x=>x.time>0xfffffff0||x.dur>0xfffffff0))return null}
+    return {kind:'soun',ts,mts,S,C,stsd,mdhd,tkhd,tk:[],dk:dk.filter(b=>b.type==='hdlr'),nk:nk.filter(b=>b.type==='smhd'||b.type==='dinf'),edit,data,copy:R.copy,start:0,gaps:0};
+  }
+  return {none:true}; // an ordinary MP4 with no sound in it
+}
+// The browser records an MP4 "in pieces" (a list of what is in each piece, then the piece, over and over: made for
+// streaming). Some apps only take the ordinary kind: one list at the front, then all the pictures and sound. flat()
+// rewrites it that way. Nothing is encoded again: the pictures are the same bytes. Gives nothing back if the file isn't
+// in pieces. With `times` (where in the clip each picture came from) the pictures are also timed as they were in the
+// clip: the browser times each by the moment it reaches it, which is uneven, and the video looked jerky. With `snd`
+// (clipSound) as well, the clip's own sound goes in, in place of the sound recorded while it played.
+async function flat(blob,times,snd){
+  const buf=new Uint8Array(await blob.arrayBuffer()),{u32,u64,i32,name,boxes,kids,one,body,copy}=reader(buf);
+  const top=boxes(0,buf.length),moov=one(top,'moov');
+  if(!moov||!top.some(b=>b.type==='moof'))return null;
+  const mk=kids(moov),mvhd=one(mk,'mvhd'),mvex=one(mk,'mvex');if(!mvhd||!mvex)return null;
+  const mts=buf[body(mvhd)]?u32(body(mvhd)+20):u32(body(mvhd)+12);if(!mts)throw new Error('no movie clock');
+  // the tracks (pictures, sound): what the front list says of each
+  const T=new Map();
+  for(const trak of mk.filter(b=>b.type==='trak')){
+    const tk=kids(trak),tkhd=one(tk,'tkhd'),mdia=one(tk,'mdia');if(!tkhd||!mdia)throw new Error('a track with parts missing');
+    const id=buf[body(tkhd)]?u32(body(tkhd)+20):u32(body(tkhd)+12);
+    const dk=kids(mdia),mdhd=one(dk,'mdhd'),minf=one(dk,'minf'),hdlr=one(dk,'hdlr');if(!mdhd||!minf)throw new Error('a track with parts missing');
+    const ts=buf[body(mdhd)]?u32(body(mdhd)+20):u32(body(mdhd)+12);if(!ts)throw new Error('no track clock');
+    const nk=kids(minf),stbl=one(nk,'stbl'),stsd=stbl&&one(kids(stbl),'stsd');if(!stsd)throw new Error('a track with parts missing');
+    T.set(id,{id,tk,tkhd,dk,mdhd,nk,stsd,ts,kind:hdlr?name(body(hdlr)+8):'',S:[],C:[],start:null,time:0,gaps:0,def:{dur:0,size:0,flags:0}});
+  }
+  for(const trex of kids(mvex).filter(b=>b.type==='trex')){const p=body(trex),t=T.get(u32(p+4));if(t)t.def={dur:u32(p+12),size:u32(p+16),flags:u32(p+20)}}
+  // where each piece's pictures and sound sit now, and where they will sit when laid end to end
+  const mdats=[];let total=0;
+  for(const b of top)if(b.type==='mdat'){mdats.push({from:body(b),to:b.end,pos:total});total+=b.end-body(b)}
+  const place=(o,len)=>{for(const m of mdats)if(o>=m.from&&o+len<=m.to)return m.pos+(o-m.from);throw new Error('a picture outside its piece')};
+  // each piece's own list: every picture or bit of sound, its length in time and in bytes
+  for(const moof of top.filter(b=>b.type==='moof')){
+    let prevEnd=moof.start,first=true;
+    for(const traf of kids(moof).filter(b=>b.type==='traf')){
+      const fk=kids(traf),tfhd=one(fk,'tfhd');if(!tfhd)throw new Error('a piece with parts missing');
+      let p=body(tfhd);const fl=u32(p)&0xffffff,t=T.get(u32(p+4));p+=8;if(!t)throw new Error('a piece of an unknown track');
+      let base=null,dDur=t.def.dur,dSize=t.def.size,dFlags=t.def.flags;
+      if(fl&1){base=u64(p);p+=8}if(fl&2)p+=4;if(fl&8){dDur=u32(p);p+=4}if(fl&0x10){dSize=u32(p);p+=4}if(fl&0x20){dFlags=u32(p);p+=4}
+      if(base===null)base=(fl&0x20000)||first?moof.start:prevEnd;
+      const tfdt=one(fk,'tfdt'),at=tfdt?(buf[body(tfdt)]?u64(body(tfdt)+4):u32(body(tfdt)+4)):null;
+      if(t.start===null){t.start=at||0;t.time=t.start}
+      else if(at!==null&&at>t.time){if(t.S.length)t.S[t.S.length-1].dur+=at-t.time;t.gaps+=at-t.time;t.time=at} // a gap (the recording was held): the picture before it lasts until then
+      let off=base;
+      for(const trun of fk.filter(b=>b.type==='trun')){
+        let r=body(trun);const ver=buf[r],tf=u32(r)&0xffffff,n=u32(r+4);r+=8;
+        if(tf&1){off=base+i32(r);r+=4}
+        let firstFlags=null;if(tf&4){firstFlags=u32(r);r+=4}
+        const per=(tf&0x100?4:0)+(tf&0x200?4:0)+(tf&0x400?4:0)+(tf&0x800?4:0);if(r+n*per>trun.end)throw new Error('a list cut short');
+        const c={first:t.S.length,n,off,len:0};
+        for(let i=0;i<n;i++){
+          let dur=dDur,size=dSize,sf=dFlags,cto=0;
+          if(tf&0x100){dur=u32(r);r+=4}if(tf&0x200){size=u32(r);r+=4}if(tf&0x400){sf=u32(r);r+=4}if(tf&0x800){cto=ver?i32(r):u32(r);r+=4}
+          if(i===0&&firstFlags!==null)sf=firstFlags;
+          t.S.push({dur,size,sync:!(sf&0x10000),cto});t.time+=dur;c.len+=size;
+        }
+        off+=c.len;if(n)t.C.push(c);
+      }
+      prevEnd=off;first=false;
+    }
+  }
+  let tracks=[...T.values()].filter(t=>t.S.length);if(!tracks.length)throw new Error('nothing in it');
+  for(const t of tracks){t.copy=copy;t.where=c=>place(c.off,c.len)}
+  // building blocks
+  const cat=(...parts)=>{let n=0;for(const q of parts)n+=q.length;const out=new Uint8Array(n);let o=0;for(const q of parts){out.set(q,o);o+=q.length}return out};
+  const U32=(...v)=>{const a=new Uint8Array(v.length*4),d=new DataView(a.buffer);v.forEach((n,i)=>d.setUint32(i*4,n>>>0));return a};
+  const str=t=>Uint8Array.from(t,ch=>ch.charCodeAt(0));
+  const box=(type,...parts)=>{const b=cat(...parts);return cat(U32(b.length+8),str(type),b)};
+  // a copy of a box with its length in time put right: at `a` in the older layout, `z` in the newer (8 bytes)
+  const timed=(cp,b,a,z,val)=>{const c=cp(b),d=new DataView(c.buffer);if(c[b.head]){d.setUint32(b.head+z,Math.floor(val/4294967296));d.setUint32(b.head+z+4,val>>>0)}else d.setUint32(b.head+a,Math.min(val,0xffffffff));return c};
+  const runs=(list,same)=>{const out=[];for(const v of list){const l=out[out.length-1];if(l&&same(l.v,v))l.n++;else out.push({v,n:1})}return out};
+  // The pictures as timed in the clip. Only when the pictures recorded are the pictures drawn, one for one (the browser
+  // may put one picture of its own first, the page as it stood when the recording began: `x` of them).
+  //  - With the clip's own sound: each picture goes exactly where it was in the clip, and so does the sound.
+  //  - With the sound as recorded: the first picture (drawn before the clip plays) keeps the browser's timing, so that
+  //    sound stays in step, and only if the two timings agree on how long it all took (a clip that stuck part-way
+  //    would put the sound out).
+  let timing='as recorded',sound='as recorded while the clip played',extra=null;
+  const pic=tracks.find(t=>t.kind==='vide');
+  if(times&&pic){
+    const S=pic.S,n=S.length,m=times.length,x=n-m,tick=j=>Math.round(times[j]*pic.ts),d=[];
+    for(let j=1;j<m-2;j++)d.push(tick(j+1)-tick(j));
+    if(x<0||x>1)timing=`as recorded (${n} recorded, ${m} drawn)`;
+    else if(m<5||S.some(q=>q.cto))timing='as recorded';
+    else if(d.some(q=>q<=0||q>pic.ts))timing='as recorded (the clip\'s own timing is not steady)';
+    else{
+      const mid=d.slice().sort((a,b)=>a-b)[d.length>>1],lastGap=tick(m-1)-tick(m-2),was=S.slice(1+x,m-2+x).reduce((a,q)=>a+q.dur,0),now=d.reduce((a,b)=>a+b,0),out=Math.round((was-now)/pic.ts*1000);
+      const set=()=>{d.forEach((q,i)=>S[i+1+x].dur=q);S[n-2].dur=lastGap>0&&lastGap<=pic.ts?lastGap:mid;S[n-1].dur=mid};
+      if(snd&&tick(1)>x&&tracks.every(t=>t.id<0xfffffff0)){
+        set();const half=x?tick(1)>>1:0;if(x)S[0].dur=half;S[x].dur=tick(1)-half;pic.start=0;
+        if(!snd.none){extra=snd.data;snd.id=pic.id+1;snd.newId=snd.id;snd.where=c=>total+c.pos;tracks=[pic,snd];sound='the clip\'s own, put in as it is'}
+        timing=`as in the clip (the browser was ${Math.abs(out)} ms out over the whole clip)`;
+      }else if(Math.abs(out)>120)timing=`as recorded (out by ${out} ms from the clip)`;
+      else{set();timing=`as in the clip (the browser was ${Math.abs(out)} ms out over the whole clip)`}
+    }
+  }
+  if(snd&&snd.none&&pic){tracks=[pic];sound='none (the clip has none)'} // not a track of recorded silence
+  if(pic)pic.S.forEach((q,i,S)=>{if(q.dur>0)return;const o=S[i+1]&&S[i+1].dur>1?S[i+1]:S[i-1]&&S[i-1].dur>1?S[i-1]:null;if(o){const h=o.dur>>1;o.dur-=h;q.dur=h}else q.dur=1}); // none may last no time at all
+  const more=extra?extra.length:0;if(total+more+8>0xfffffff0)throw new Error('too big');
+  const t0=Math.min(...tracks.map(t=>t.start/t.ts)); // the earliest track starts the video; one that starts later waits
+  for(const t of tracks){t.media=t.S.reduce((a,q)=>a+q.dur,0);
+    if(t.edit){t.elst=t.edit.map(e=>[e.dur?Math.round(e.dur*mts/t.mts):Math.round(Math.max(0,t.media-Math.max(0,e.time))/t.ts*mts),e.time<0?0xffffffff:e.time,0x10000]);t.lead=0;t.len=t.elst.reduce((a,e)=>a+e[0],0)}
+    else{t.lead=Math.round((t.start/t.ts-t0)*mts);t.len=Math.round(t.media/t.ts*mts)}}
+  const whole=Math.max(...tracks.map(t=>t.lead+t.len));
+  const moovAt=dataAt=>box('moov',timed(copy,mvhd,16,24,whole),...tracks.map(t=>{
+    const S=t.S,stts=runs(S.map(q=>q.dur),(a,b)=>a===b),parts=[t.copy(t.stsd),box('stts',U32(0,stts.length,...stts.flatMap(r=>[r.n,r.v])))];
+    if(S.some(q=>!q.sync)){const k=[];S.forEach((q,i)=>{if(q.sync)k.push(i+1)});parts.push(box('stss',U32(0,k.length,...k)))}
+    if(S.some(q=>q.cto)){const c=runs(S.map(q=>q.cto),(a,b)=>a===b);parts.push(box('ctts',U32(S.some(q=>q.cto<0)?0x01000000:0,c.length,...c.flatMap(r=>[r.n,r.v]))))}
+    const sc=runs(t.C.map(c=>c.n),(a,b)=>a===b);let ci=1;
+    parts.push(box('stsc',U32(0,sc.length,...sc.flatMap(r=>{const e=[ci,r.v,1];ci+=r.n;return e}))),
+      box('stsz',U32(0,0,S.length,...S.map(q=>q.size))),
+      box('stco',U32(0,t.C.length,...t.C.map(c=>dataAt+t.where(c)))));
+    const minf=box('minf',...t.nk.filter(b=>b.type!=='stbl').map(b=>t.copy(b)),box('stbl',...parts));
+    const mdia=box('mdia',timed(t.copy,t.mdhd,16,24,t.media),...t.dk.filter(b=>b.type!=='mdhd'&&b.type!=='minf').map(b=>t.copy(b)),minf);
+    const edts=t.elst?[box('edts',box('elst',U32(0,t.elst.length,...t.elst.flat())))]:t.lead?[box('edts',box('elst',U32(0,2,t.lead,0xffffffff,0x10000,t.len,0,0x10000)))]:[];
+    const th=timed(t.copy,t.tkhd,20,28,t.lead+t.len);if(t.newId)new DataView(th.buffer).setUint32(t.tkhd.head+(th[t.tkhd.head]?20:12),t.newId);
+    return box('trak',th,...edts,...t.tk.filter(b=>!['tkhd','mdia','edts'].includes(b.type)).map(b=>t.copy(b)),mdia);
+  }),...mk.filter(b=>!['mvhd','trak','mvex'].includes(b.type)).map(b=>copy(b)));
+  const ftyp=box('ftyp',str('isom'),U32(512),str('isomiso2avc1mp41'));
+  const moov2=moovAt(ftyp.length+moovAt(0).length+8);
+  return {blob:new Blob([ftyp,moov2,U32(total+more+8),str('mdat'),...mdats.map(m=>buf.subarray(m.from,m.to)),...(extra?[extra]:[])],{type:blob.type}),timing,sound};
+}
+// does the browser open it, and what does it say of it?
+function probe(blob){return new Promise(res=>{
+  const v=document.createElement('video'),u=URL.createObjectURL(blob);let over=false;
+  const end=r=>{if(over)return;over=true;v.removeAttribute('src');try{v.load()}catch(e){}URL.revokeObjectURL(u);res(r)};
+  v.muted=true;v.playsInline=true;v.preload='metadata';v.onloadedmetadata=()=>end({w:v.videoWidth,h:v.videoHeight,dur:v.duration});v.onerror=()=>end(null);setTimeout(()=>end(null),6000);v.src=u;
+})}
+function show(){
+  const r=result,mp4=/mp4/.test(r.type);
+  if(outUrl)URL.revokeObjectURL(outUrl);outUrl=URL.createObjectURL(r.blob);$('vout').src=outUrl;
+  outFile=new File([r.blob],phName(mp4?'.mp4':'.webm'),{type:r.blob.type});
+  try{r.canShare=!!navigator.canShare&&navigator.canShare({files:[outFile]})}catch(e){r.canShare=false}
+  const ok=mp4&&/H\.264/.test(r.inside)&&/AAC|sound none/.test(r.inside);
+  say(`Your video with the score added: ${secs(clip.dur)}, ${mb(r.blob.size)}.`+(ok?'':mp4?' Its sound is of a kind X and WhatsApp may not take: try it and see.':' X and WhatsApp may not take this kind of video: try it and see.'),ok?'':'warn');
+  const b=$('vbox').getBoundingClientRect();if(b.bottom<0||b.top>innerHeight)flash('The video is ready, under Share the result.'); // (no jump there: a score may be going in)
+}
+$('vcam').onchange=$('vfile').onchange=ev=>{const f=ev.target.files&&ev.target.files[0];ev.target.value='';choose(f)};
+for(const id of ['vcam','vfile'])document.querySelector(`label[for=${id}]`).addEventListener('click',e=>{
+  const no=!canRec?NOREC:busy&&clip?'A video is being made: wait for it, or tap Cancel.':'';
+  if(no){e.preventDefault();flash(no)}});
+$('vmake').onclick=$('vagain').onclick=()=>make();
+$('vcancel').onclick=()=>{if(Math.abs(Date.now()-began)<700)return;stopAsked=true;if(stopRun)stopRun('cancel')}; // (a double tap on the button that was there a moment ago is not a Cancel)
+$('vdel').onclick=()=>drop();
+const tell=t=>{$('vmsg').textContent=t;clearTimeout(tell.h);tell.h=setTimeout(()=>$('vmsg').textContent='',4000)};
+$('vshare').onclick=async()=>{
+  if(!result||!outFile)return;
+  try{await navigator.share({files:[outFile],text:summary()})}
+  catch(e){if(e&&e.name!=='AbortError')tell('Sharing didn\'t work. Use Save instead.')}
+};
+$('vsave').onclick=()=>{
+  if(!result||!outFile)return;
+  const a=document.createElement('a');a.href=outUrl;a.download=outFile.name;
+  document.body.appendChild(a);a.click();a.remove();tell('Saved');
+};
+// the score, the half or a tick has changed: the first picture is drawn again; a video already made says it is out of date
+vidFresh=()=>{
+  if(!clip||busy)return;
+  if(result)ui();
+  else{clearTimeout(stTimer);stTimer=setTimeout(()=>{ready=ready.then(still,still)},250)}
+};
+vidOff=drop;
+})();
 
 /* ---------- live score to the Fixtures app ----------
    Only for a match opened from the Fixtures app (Keep score), and only once a signed-in staff member
@@ -1279,7 +1755,7 @@ function readFixture(){
   return {home,away,match:q.get('match')||'',note:q.has('note')?q.get('note'):null,fx:q.get('fx')||'',day:q.get('day')||'',day2:q.get('day2')||'',tv:(q.get('tv')||'').split(','),sp:q.get('sp')||''};
 }
 function setUp(M,p){
-  M.log=[];M.clock=newClock();M.players=[{},{}];M.note='';M.live=false;M.fx=p.fx;M.fxt=[p.home,p.away];$('phdel').onclick();
+  M.log=[];M.clock=newClock();M.players=[{},{}];M.note='';M.live=false;M.fx=p.fx;M.fxt=[p.home,p.away];mediaOff();
   M.teams[0].name=p.home;M.teams[1].name=p.away;
   const cty=[p.home,p.away].map(n=>{const k=n.trim().toLowerCase();return Object.prototype.hasOwnProperty.call(COUNTY_COL,k)?COUNTY_COL[k]:''});
   cty.forEach((c,i)=>{if(c)M.teams[i].color=c});
@@ -1326,7 +1802,7 @@ async function fromFixtures(p){
 }
 function switchTo(M){
   if(M===S)return;
-  $('phdel').onclick(); // the photo belongs to the match it was added in
+  mediaOff();
   OTHERS=OTHERS.filter(x=>x!==M);OTHERS.push(S);S=M;save();redrawAll();scrollTo({top:0,behavior:'smooth'});
   nowScoring();
 }
@@ -1373,7 +1849,7 @@ $('mclose').onclick=()=>{
 };
 $('xno').onclick=()=>$('xdlg').close();
 $('xyes').onclick=()=>{
-  $('xdlg').close();dropLive(S);$('phdel').onclick();
+  $('xdlg').close();dropLive(S);mediaOff();
   const rest=OTHERS.sort((a,b)=>(a.id||0)-(b.id||0));S=rest.shift();OTHERS=rest;save();redrawAll();nowScoring();
 };
 function start(data){
@@ -1421,7 +1897,7 @@ $('undo').onclick=()=>{const now=Date.now();if(Math.abs(now-($('undo').at||0))<3
 $('swap').onclick=()=>{S.teams.reverse();S.players.reverse();S.log.forEach(e=>{if(e.k!=='m')e.t=1-e.t});drawTeams();render()};
 $('reset').onclick=()=>$('dlg').showModal();
 $('no').onclick=()=>$('dlg').close();
-$('yes').onclick=()=>{if(S.live){endLive(S);drawLive()}$('phdel').onclick();S.log=[];S.clock=newClock();$('dlg').close();drawCtl();render()};
+$('yes').onclick=()=>{if(S.live){endLive(S);drawLive()}mediaOff();S.log=[];S.clock=newClock();$('dlg').close();drawCtl();render()};
 /* ---------- copy player stats / match log ---------- */
 function headLines(what){
   const a=tally(0),b=tally(1),tag=tagText(),l=[];
