@@ -4,17 +4,20 @@
 // venue) but leaves it out of the feed the app reads, and a phone may not read the pages themselves. So a GitHub
 // job runs this every hour (see .github/workflows/referees.yml).
 //
-//   node fixtures/refs.mjs [file] [--full]
+//   node fixtures/refs.mjs [file]
 //
-// Each run reads the website's feed for the games from yesterday to 28 days ahead, then the Details page of each
-// game whose "last changed" time in the feed has moved since its page was last read (adding a referee moves it),
-// and of each game whose page was last read over 6 hours ago. With --full (at night) every page is read.
-// The pages are read one at a time, a second apart; if two in a row don't answer the run stops there, and the
-// pages not read come first on the next run. A referee once read is kept for the season, so it still shows on the result.
+// Each run reads the website's feed for the games from yesterday to 28 days ahead, then at most 8 Details pages:
+// first those of games whose "last changed" time in the feed has moved since the page was last read (adding a
+// referee moves it), then those last read over 12 hours ago, the longest ago first.
+// munster.gaa.ie stops answering a machine that asks for too much at once: GitHub's got about 15 pages in a
+// minute, then no connection for a while (2 Jan 2027). Hence 8 pages a run, 2 seconds apart, and a run that
+// stops at the first page that doesn't answer; the pages not read come first on the next run.
+// A referee once read is kept for the season, so it still shows on the result.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 
 const SITE = 'https://munster.gaa.ie';
 const AHEAD = 28, KEEP = 400; // days ahead that are read; days a played game's referee is kept
+const PER_RUN = 8, AGAIN = 12;  // Details pages read on one run at most; hours after which a page is read again
 const UA = 'MunsterGAA-Fixtures-app (+https://munstergaa.github.io/fixtures/)';
 const args = process.argv.slice(2);
 const file = args.find(a => !a.startsWith('--')) || 'refs.json';
@@ -35,14 +38,13 @@ try { if (existsSync(file)) old = JSON.parse(readFileSync(file, 'utf8')); } catc
 const had = old && typeof old === 'object' && !Array.isArray(old);
 const last = { refs: map(had && old.refs, isName), days: map(had && old.days, isDay), seen: map(had && old.seen, s => typeof s === 'string' && s.length < 40),
   at: map(had && old.at, s => typeof s === 'string' && s.length < 30), trouble: had && old.trouble && typeof old.trouble === 'object' ? old.trouble : null };
-const full = args.includes('--full');
 
 // ---------- reading the website ----------
 class Unreachable extends Error {} // munster.gaa.ie didn't answer: a fault there, or on the way
 class Changed extends Error {}     // it answered, but not with what the job knows how to read
-async function get(url, json) {
+async function get(url, json, tries = 3) {
   let err;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < tries; i++) {
     if (i) await sleep(2500 * i);
     try {
       const r = await fetch(url, { headers: { Accept: json ? 'application/json' : 'text/html', 'User-Agent': UA }, signal: AbortSignal.timeout(30e3) });
@@ -86,7 +88,7 @@ function referee(html) {
   return { ref: name };
 }
 async function readPage(g) {
-  try { return referee(await get(g.url)); }
+  try { return referee(await get(g.url, false, 2)); }
   catch (e) { return { fail: e.message, gone: e instanceof Changed }; } // no answer; or the page has gone (the game taken off the website since the feed was read)
 }
 
@@ -119,17 +121,17 @@ catch (e) {
   process.exit();
 }
 // the pages to read: first those the website has changed since they were read (or never read), then those last
-// read over 6 hours ago, the longest ago first
-const moved = g => full || !g.mod || last.seen[g.id] !== g.mod, age = g => hoursSince(last.at[g.id]);
-const todo = [...games.filter(moved), ...games.filter(g => !moved(g) && age(g) > 6).sort((a, b) => (age(b) === age(a) ? 0 : age(b) > age(a) ? 1 : -1))];
-const res = new Map(); let cut = '', dead = 0;
+// read over 12 hours ago, the longest ago first; 8 at most on one run
+const moved = g => !g.mod || last.seen[g.id] !== g.mod, age = g => hoursSince(last.at[g.id]);
+const want = [...games.filter(moved), ...games.filter(g => !moved(g) && age(g) > AGAIN).sort((a, b) => (age(b) === age(a) ? 0 : age(b) > age(a) ? 1 : -1))];
+const todo = want.slice(0, PER_RUN);
+const res = new Map(); let cut = '';
 for (const g of todo) {
   if (Date.now() - began > LIMIT) { cut = 'Out of time'; break; }
-  if (dead >= 2) { cut = 'Two pages in a row did not answer, so the run stopped there'; break; } // the website has had enough, or is down: no more is asked of it
-  if (res.size) await sleep(1000); // one page at a time, a second apart: no load on the website
+  if (res.size) await sleep(2000); // one page at a time, 2 seconds apart: no load on the website
   const r = await readPage(g); res.set(g.id, r);
   if (r.fail) console.log(`Game ${g.id}: its Details page ${r.gone ? 'has gone' : "didn't answer"} (${r.fail}).`);
-  dead = r.fail && !r.gone ? dead + 1 : 0;
+  if (r.fail && !r.gone) { cut = 'The website stopped answering, so the run stopped there'; break; } // it has had enough, or is down: no more is asked of it
 }
 const got = [...res.values()], answered = got.filter(r => !r.fail);
 const state = { checked: stamp, refs: { ...last.refs }, days: { ...last.days }, seen: {}, at: {} };
@@ -159,25 +161,24 @@ for (const g of todo) {
   const r = res.get(g.id);
   // not read, or not readable: the last referee is kept, and the page is read again on the next run, ahead of the others
   if (!r || r.fail || r.odd) { delete state.seen[g.id]; if (!r || r.fail) delete state.at[g.id]; continue; }
-  // the layout has changed: kept too, and looked at again in 6 hours (or when the website changes the page)
+  // the layout has changed: kept too, and looked at again in 12 hours (or when the website changes the page)
   if (r.notgame || r.none && layout) { state.at[g.id] = stamp; continue; }
   if (r.ref) { if (state.refs[g.id] !== r.ref) added.push(`${r.ref} (game ${g.id}, ${g.day})`); state.refs[g.id] = r.ref; state.days[g.id] = g.day; }
   else if (state.refs[g.id]) { dropped.push(`${state.refs[g.id]} (game ${g.id})`); delete state.refs[g.id]; delete state.days[g.id]; }
   state.seen[g.id] = g.mod; state.at[g.id] = stamp;
 }
-const whole = full && !cut && !got.some(r => r.fail || r.notgame);
-const readOK = got.filter(r => !r.fail).length;
-console.log(`${games.length} games from ${from} to ${to}; ${readOK} Details page${readOK === 1 ? '' : 's'} read${whole ? ' (all of them)' : ''}; ${games.filter(g => state.refs[g.id]).length} of these games have a referee.`);
+const readOK = got.filter(r => !r.fail).length, later = want.length - todo.length;
+console.log(`${games.length} games from ${from} to ${to}; ${readOK} Details page${readOK === 1 ? '' : 's'} read${later ? ` (${later} more wait for the next run: ${PER_RUN} a run at most)` : ''}; ${games.filter(g => state.refs[g.id]).length} of these games have a referee.`);
 if (added.length) console.log('New or changed: ' + added.join('; '));
 if (dropped.length) console.log('No longer named: ' + dropped.join('; '));
 const failed = got.filter(r => r.fail).length, left = todo.length - res.size;
-if (cut) console.log(`::warning::${cut}: ${left} page${left === 1 ? '' : 's'} not reached, read first on the next run.`);
-if (failed) console.log(`::warning::${failed} Details page${failed > 1 ? 's' : ''} didn't answer: read again on the next run.`);
+if (cut) console.log(`::warning::${cut}${left ? `: ${left} page${left === 1 ? '' : 's'} not reached` : ''}. What wasn't read is read first on the next run.`);
+if (failed && !cut) console.log(`::warning::${failed} Details page${failed > 1 ? 's' : ''} didn't answer: read again on the next run.`);
 
 if (layout) trouble('pages', `munster.gaa.ie's Details pages have changed (${layout}): the referees already read are kept, but new ones can't be read until the job is put right.`, state);
 else if (odd.length) trouble('pages', `munster.gaa.ie names a referee in a way the job can't read (game ${odd[0].id}: "${res.get(odd[0].id).odd}"): that game keeps the referee it had.`, state);
 else {
-  // an earlier fault is over once the website is seen to be right again: the feed by answering, the pages by giving a referee or a whole read with nothing amiss
-  const t = last.trouble, over = !t || t.kind !== 'pages' || proof || whole;
+  // an earlier fault is over once the website is seen to be right again: the feed by answering, the pages by giving a referee
+  const t = last.trouble, over = !t || t.kind !== 'pages' || proof;
   save(over ? state : { ...state, trouble: t });
 }

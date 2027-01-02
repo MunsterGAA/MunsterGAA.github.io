@@ -1,11 +1,12 @@
 # © 2026 Munster GAA. All rights reserved.
 # Reads the referee of each coming game from its Details page on munster.gaa.ie for the Fixtures app:
-# every hour from 7am to 10pm (Irish winter time), and every page again each night (and when started by hand).
+# every hour from 7am to 10pm (Irish winter time), and once at night.
 # The website names the referee on the game's page but leaves it out of the feed the app reads, and a phone may
 # not read the pages themselves. The copy is kept on its own branch, "referees-data", so it never gets in the
 # way of changes to the apps. The Fixtures app reads it from raw.githubusercontent.com.
-# An hourly run reads only the pages of games the website has changed since, and those last read over 6 hours
-# ago, one at a time and a second apart; see fixtures/refs.mjs.
+# A run reads only the pages of games the website has changed since, then those last read over 12 hours ago:
+# 8 pages at most, one at a time and 2 seconds apart (the website stops answering a machine that asks for more
+# at once); see fixtures/refs.mjs.
 # If munster.gaa.ie doesn't answer, the run ends quietly and keeps the last copy; after 12 hours of that it fails
 # (GitHub then emails the owner), then about once a day. If the website has changed so that the referees can't
 # be read, it fails at once, then about once a day. The copy is saved even when a run fails.
@@ -38,7 +39,7 @@ jobs:
           if git fetch --depth=1 origin referees-data; then git show FETCH_HEAD:refs.json > out/refs.json || rm -f out/refs.json; fi
           cp out/refs.json out/before.json 2>/dev/null || true
       - name: Read the referees
-        run: node fixtures/refs.mjs out/refs.json ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '41 2 * * *') && '--full' || '' }}
+        run: node fixtures/refs.mjs out/refs.json
       - name: Save the copy
         if: ${{ !cancelled() }}
         run: |

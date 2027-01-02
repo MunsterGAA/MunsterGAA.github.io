@@ -195,16 +195,17 @@ own, so the phone's browser could hand back its 10-minute-old copy of the page, 
   carries it (not the description, `custom_fields` or `/wp/v2/tribe_events`), and the web pages send no permission for
   another site's app to read them: so a phone can't pick it up. The job `.github/workflows/referees.yml` runs
   `fixtures/refs.mjs` every hour (7am–10pm UTC) and once at night. It reads the feed for the games from yesterday to
-  28 days ahead, then the Details page of each game whose "last changed" time in the feed has moved since its page was
-  last read (adding a referee moves it: so it was for all 15 named on 2 Jan 2027), then each page last read over 6
-  hours ago; every page at night and when started by hand (`--full`). The pages are read one at a time, a second
-  apart. If two in a row don't answer, the run stops there, and the pages not read come first on the next run (the
-  job's first run on GitHub, 2 Jan 2027: the last 2 of 19 pages didn't answer GitHub's machine, though all 19 answer
-  here; as first written every page would have been asked for again each hour). It force-pushes `refs.json` as a
-  one-commit `referees-data` branch, as the Schools job does, with its own `keepalive` part: `refs`, the referee by
-  the website's event number; `days`, that game's day (a played game keeps its referee for 400 days, so it still shows
-  on the result); `seen`, each page's "last changed" time when read, and `at`, when it was read; `checked`; and
-  `trouble`, a fault under way.
+  28 days ahead, then at most 8 Details pages (`PER_RUN`): first those of games whose "last changed" time in the feed
+  has moved since the page was last read (adding a referee moves it: so it was for all 15 named on 2 Jan 2027), then
+  those last read over 12 hours ago (`AGAIN`), the longest ago first. They are read one at a time, 2 seconds apart,
+  and the run stops at the first page that doesn't answer; what wasn't read comes first on the next run. The reason:
+  munster.gaa.ie stops answering a machine that asks for too much at once. The job's first two runs on GitHub (2 Jan
+  2027, every page at once) got 17 pages, then 14, and then no connection at all for a while ("fetch failed"); all 19
+  answer from here, so a test here doesn't show it. Don't raise `PER_RUN`, and don't read the pages together.
+  It force-pushes `refs.json` as a one-commit `referees-data` branch, as the Schools job does, with its own
+  `keepalive` part: `refs`, the referee by the website's event number; `days`, that game's day (a played game keeps
+  its referee for 400 days, so it still shows on the result); `seen`, each page's "last changed" time when read, and
+  `at`, when it was read; `checked`; and `trouble`, a fault under way.
   The app reads it from raw.githubusercontent.com with the fixtures (`loadRefs()`, saved as `mgf.refs`) and puts the
   website's referee on whichever game that event is (`evId`, `refOf()`): a club game, or one of `BASE`'s, where it
   comes before the referee typed in `BASE`, so a change on the website shows (an apostrophe is shown curly, as `BASE`
@@ -220,8 +221,8 @@ own, so the phone's browser could hand back its 10-minute-old copy of the page, 
   when two or more go at once and none can be read, the pages' layout has changed: every referee is kept and the run
   fails, then about once a day. "Referee:" with no name the job can read after it fails the same way, and that game
   keeps the referee it had; "TBC" is no referee. A page that doesn't answer, or has gone (404), is read again on the
-  next run, and the log names it with the reason. A run started by hand always fails on a fault. The job gives up
-  after 5 minutes, checked before every page.
+  next run, and the log names it with the reason. A run started by hand always fails on a fault, and otherwise reads
+  as an hourly one does. The job gives up after 5 minutes, checked before every page.
   To run it here: `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node fixtures/refs.mjs out.json`.
   To test it, run a copy with `SITE` pointed at a stand-in on this machine. Not taken up: asking the website's keeper
   to put the referee in the feed (the app would then need no job). A game's date, time and venue still come from the
