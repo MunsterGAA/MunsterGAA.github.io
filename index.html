@@ -504,13 +504,13 @@ footer a{color:var(--lamp)}
  <button id="mcan">Cancel</button>
 </div></dialog>
 
-<dialog id="edlg"><h2>Level at full time</h2>
+<dialog id="edlg"><h2>Level at Full Time</h2>
 <p class="cnote" id="etxt"></p>
 <label class="etlen">Extra time: 2 halves of
  <select id="etlen" aria-label="Length of each half of extra time"><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="20">20 min</option></select></label>
 <div class="mopts">
  <button id="eyes" class="go">Extra time</button><small>The clock stops. Press Start extra time when it begins.</small>
- <button id="eno">Full time</button><small>The match is over.</small>
+ <button id="eno">Full Time</button><small>The match is over.</small>
  <button id="ecan">Cancel</button>
 </div></dialog>
 
@@ -572,7 +572,7 @@ function label(e){
 const cap=s=>s[0].toUpperCase()+s.slice(1);
 // 0 before throw-in, 1 1st half, 2 half-time, 3 2nd half, 4 full time. Extra time: 5 the break after normal time,
 // 6 its 1st half, 7 its half-time, 8 its 2nd half, then 4, full time (clock.et: the match went to extra time)
-const PHASES=['Before throw-in','1st half','Half-time','2nd half','Full time','End of normal time','Extra time, 1st half','Extra time, half-time','Extra time, 2nd half'];
+const PHASES=['Before throw-in','1st half','Half-Time','2nd half','Full Time','End of normal time','Extra time, 1st half','Extra time, Half-Time','Extra time, 2nd half']; // (Half-Time, Full Time: the owner's capitals, 2 Jan 2027)
 const inPlayPh=p=>p===1||p===3||p===6||p===8;
 const etLen=()=>S.etLen||10; // minutes in each half of extra time
 // iPhones before iOS 15.4 have no pop-up boxes (<dialog>): none opened (Which player?, a free's result, New match, the
@@ -593,6 +593,7 @@ function shape(x){
   x.teams=[0,1].map(i=>Array.isArray(x.teams)&&obj(x.teams[i])?x.teams[i]:d.teams[i]);
   x.teams.forEach((t,i)=>{if(typeof t.name!=='string')t.name=d.teams[i].name});
   x.log=Array.isArray(x.log)?x.log.filter(e=>obj(e)&&(e.k==='m'||e.k==='h'||e.t===0||e.t===1)&&(!e.src||['f','65','pen'].includes(e.src))):[]; // (a line for no team, or of no known kind of free)
+  for(const e of x.log)if(e.k==='m'&&typeof e.txt==='string')e.txt=e.txt.replace(/^Half-time/,'Half-Time').replace(/^Full time/,'Full Time'); // whistles logged before the capitals (2 Jan 2027)
   if(!obj(x.clock)||Array.isArray(x.clock))x.clock=newClock();
   if(x.players!==undefined&&!(Array.isArray(x.players)&&x.players.length===2&&x.players.every(obj)))x.players=[{},{}];
   for(const k of ['title','note'])if(typeof x[k]!=='string')x[k]='';
@@ -609,7 +610,7 @@ function migrate(x){
   // version 1: half-time was a marker in the log; minus entries had n=-1
   let half=1;const log=[];
   for(const e of x.log||[]){
-    if(e.k==='h'){half=2;log.push({k:'m',txt:'Half-time',at:e.at,half:1});continue}
+    if(e.k==='h'){half=2;log.push({k:'m',txt:'Half-Time',at:e.at,half:1});continue}
     log.push({...e,half});
   }
   return {...def(),teams:x.teams,log,clock:{...newClock(),phase:half===2?2:0}};
@@ -694,9 +695,9 @@ function minuteNow(){
   const m=Math.max(1,Math.ceil(elapsed()/60000)),[L,off]=halfOf(c);
   return m>L?`${L+off}+${m-L}`:String(m+off);
 }
-const phaseName=c=>c.phase===4&&c.et?'Full time, after extra time':PHASES[c.phase];
+const phaseName=c=>c.phase===4&&c.et?'Full Time, after extra time':PHASES[c.phase];
 // on a narrow phone
-const phaseShort=c=>c.phase===4&&c.et?'Full time (AET)':['Before throw-in','1st half','Half-time','2nd half','Full time','ET next','ET 1st half','ET half-time','ET 2nd half'][c.phase];
+const phaseShort=c=>c.phase===4&&c.et?'Full Time (AET)':['Before throw-in','1st half','Half-Time','2nd half','Full Time','ET next','ET 1st half','ET Half-Time','ET 2nd half'][c.phase];
 const mmss=ms=>{const s=Math.floor(ms/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
 function drawClock(){
   const c=S.clock,ms=elapsed(),L=halfOf(c)[0]*60000,inPlay=inPlayPh(c.phase);
@@ -709,7 +710,7 @@ function drawClock(){
 function drawCtl(){
   const c=S.clock,b=[];
   if(c.phase===0)b.push(['start','Start 1st half','go']);
-  if(inPlayPh(c.phase))b.push(['pause',c.run?'Pause':'Resume',''],['end',c.phase===1||c.phase===6?'Half-time':'Full time','go']);
+  if(inPlayPh(c.phase))b.push(['pause',c.run?'Pause':'Resume',''],['end',c.phase===1||c.phase===6?'Half-Time':'Full Time','go']);
   if(c.phase===2||c.phase===7)b.push(['start','Start 2nd half','go']);
   if(c.phase===5)b.push(['start','Start extra time','go']);
   $('ctl').innerHTML=b.map(([a,t,cl])=>`<button data-clk="${a}" class="${cl}">${t}</button>`).join('');
@@ -726,7 +727,7 @@ function drawLen(){
   sel.value=et?etLen():S.len;
 }
 const NEXT={0:1,1:2,2:3,3:4,5:6,6:7,7:8,8:4};
-const MARK={1:'Throw-in',2:'Half-time',3:'2nd half under way',4:'Full time',5:'End of normal time',6:'Extra time under way',7:'Half-time in extra time',8:'2nd half of extra time under way'};
+const MARK={1:'Throw-in',2:'Half-Time',3:'2nd half under way',4:'Full Time',5:'End of normal time',6:'Extra time under way',7:'Half-Time in extra time',8:'2nd half of extra time under way'};
 const level=()=>tally(0).tot===tally(1).tot;
 // choice, at the end of the 2nd half: 'et' extra time, 'ft' full time. Level then, it asks first.
 function clockAct(a,choice){
@@ -739,7 +740,7 @@ function clockAct(a,choice){
     const min=minuteNow(),half=curHalf();
     c.acc=0;c.run=false;
     if(choice==='et'){c.phase=5;c.et=true}else c.phase=NEXT[c.phase];
-    S.log.push({k:'m',txt:c.phase===4&&c.et?'Full time, after extra time':MARK[c.phase],min,at:now,half});
+    S.log.push({k:'m',txt:c.phase===4&&c.et?'Full Time, after extra time':MARK[c.phase],min,at:now,half});
   }
   drawCtl();render();
 }
@@ -752,9 +753,9 @@ $('eno').onclick=()=>{$('edlg').close();clockAct('end','ft')};
 $('ecan').onclick=()=>$('edlg').close();
 
 /* ---------- adjust clock / undo phase ---------- */
-const UNDO_TXT=['','Undo throw-in','Undo half-time','Undo start of 2nd half','Undo full time','Undo end of normal time','Undo start of extra time','Undo half-time','Undo start of 2nd half'];
-const UNDO_NOTE=['','Goes back to before throw-in.','The 1st half clock carries on as if half-time was never pressed.','Goes back to half-time.','The 2nd half clock carries on as if full time was never pressed.',
-  'The 2nd half clock carries on as if full time was never pressed.','Goes back to the end of normal time.','The 1st half of extra time carries on as if half-time was never pressed.','Goes back to half-time in extra time.'];
+const UNDO_TXT=['','Undo throw-in','Undo Half-Time','Undo start of 2nd half','Undo Full Time','Undo end of normal time','Undo start of extra time','Undo Half-Time','Undo start of 2nd half'];
+const UNDO_NOTE=['','Goes back to before throw-in.','The 1st half clock carries on as if Half-Time was never pressed.','Goes back to Half-Time.','The 2nd half clock carries on as if Full Time was never pressed.',
+  'The 2nd half clock carries on as if Full Time was never pressed.','Goes back to the end of normal time.','The 1st half of extra time carries on as if Half-Time was never pressed.','Goes back to Half-Time in extra time.'];
 let adjMs=0,adjAt=0; // adjAt: when the time shown in the dialog was read (or typed)
 function showAdj(){const s=Math.max(0,Math.floor(adjMs/1000));$('cmin').value=String(Math.floor(s/60)).padStart(2,'0');$('csec').value=String(s%60).padStart(2,'0')}
 function readAdj(){const m=parseInt($('cmin').value,10)||0,sec=Math.min(59,parseInt($('csec').value,10)||0);adjMs=(m*60+sec)*1000}
@@ -762,7 +763,7 @@ $('clockbtn').onclick=()=>{
   const c=S.clock,inPlay=inPlayPh(c.phase),canUndo=!!(c.hist&&c.hist.length);
   $('cadj').hidden=!inPlay;$('csave').hidden=!inPlay;
   $('cundo').hidden=!canUndo;
-  if(canUndo){$('cundobtn').textContent=UNDO_TXT[c.phase];$('cundonote').textContent=c.phase===4&&c.et?'The 2nd half of extra time carries on as if full time was never pressed.':UNDO_NOTE[c.phase]}
+  if(canUndo){$('cundobtn').textContent=UNDO_TXT[c.phase];$('cundonote').textContent=c.phase===4&&c.et?'The 2nd half of extra time carries on as if Full Time was never pressed.':UNDO_NOTE[c.phase]}
   if(inPlay){adjMs=Math.floor(elapsed()/1000)*1000;adjAt=Date.now();showAdj()}
   $('ccancel').textContent=inPlay?'Cancel':'Close';
   $('cdlg').showModal();
@@ -823,7 +824,7 @@ function drawTeams(){
 
 function tagText(){
   const ph=S.clock.phase,min=minuteNow(),HALF={1:'1st half',3:'2nd half',6:'extra time, 1st half',8:'extra time, 2nd half'};
-  return ph===4?(S.clock.et?'Full time (after extra time)':'Full time'):ph===2?'Half-time':ph===5?'End of normal time':ph===7?'Half-time in extra time':min?`${min} min${min==='1'?'':'s'}, ${HALF[ph]}`:'';
+  return ph===4?(S.clock.et?'Full Time (after extra time)':'Full Time'):ph===2?'Half-Time':ph===5?'End of normal time':ph===7?'Half-Time in extra time':min?`${min} min${min==='1'?'':'s'}, ${HALF[ph]}`:'';
 }
 function summary(){
   const a=tally(0),b=tally(1),tag=tagText();
@@ -1040,7 +1041,7 @@ function overlay(x,W,H,{crestImg,marks,spImg}){
   }
   const ty=title?u*9.5:0;                                // where the top banner ends
   const cph=S.clock.phase,min=minuteNow();
-  const t1=(['','1st half','Half-time','2nd half','Full time','Extra time next','ET 1st half','ET half-time','ET 2nd half'][cph]||'').toUpperCase();
+  const t1=(['','1st half','Half-Time','2nd half','Full Time','Extra time next','ET 1st half','ET Half-Time','ET 2nd half'][cph]||'').toUpperCase();
   const t2=inPlayPh(cph)&&min?`${min} min${min==='1'?'':'s'}`:cph===4&&S.clock.et?'AET':'';
   const T=[tally(0),tally(1)],parts=[0,1].map(i=>({name:stripName(nm(i)).toUpperCase(),sc:T[i].sc,col:S.teams[i].color}));
   const f8=sz=>`800 ${sz}px "Barlow Condensed", sans-serif`,f6=sz=>`600 ${sz}px "Barlow Condensed", sans-serif`;
@@ -1968,14 +1969,14 @@ function redrawAll(){
 const stripName=n=>n.replace(/\s*\(.*?\)\s*/g,' ').trim();
 function drawStrip(){
   const many=OTHERS.length>0;$('mbox').hidden=!many;if(!many)return;
-  const PH=['Not started','1st half','Half-time','2nd half','Full time','Extra time next','ET 1st half','ET half-time','ET 2nd half'];
+  const PH=['Not started','1st half','Half-Time','2nd half','Full Time','Extra time next','ET 1st half','ET Half-Time','ET 2nd half'];
   const cur=S;
   $('mstrip').innerHTML=allMatches().map(M=>withS(M,()=>{
     const a=tally(0),b=tally(1),min=minuteNow();
-    return `<button class="mi${M===cur?' cur':''}${M.live?' live':''}${M.live&&M.brk?' brk':''}" data-m="${M.id}" aria-pressed="${M===cur}"><span class="mt">${esc(stripName(nm(0)))} v ${esc(stripName(nm(1)))}</span><span class="ms">${a.sc} : ${b.sc}</span><small>${M.live?(M.brk?'HT & FT · ':'Live · '):''}${M.clock.phase===4&&M.clock.et?'Full time (AET)':PH[M.clock.phase]}${min?' · '+min+"'":''}</small></button>`})).join('');
+    return `<button class="mi${M===cur?' cur':''}${M.live?' live':''}${M.live&&M.brk?' brk':''}" data-m="${M.id}" aria-pressed="${M===cur}"><span class="mt">${esc(stripName(nm(0)))} v ${esc(stripName(nm(1)))}</span><span class="ms">${a.sc} : ${b.sc}</span><small>${M.live?(M.brk?'HT & FT · ':'Live · '):''}${M.clock.phase===4&&M.clock.et?'Full Time (AET)':PH[M.clock.phase]}${min?' · '+min+"'":''}</small></button>`})).join('');
 }
 $('mclose').onclick=()=>{
-  $('xtxt').textContent=matchName(S)+' is removed from this phone.'+(S.live?S.clock.phase===4?' Its full-time score stays in the Fixtures app as the result.':' Its live score is taken down from the Fixtures app.':'');
+  $('xtxt').textContent=matchName(S)+' is removed from this phone.'+(S.live?S.clock.phase===4?' Its Full Time score stays in the Fixtures app as the result.':' Its live score is taken down from the Fixtures app.':'');
   $('xdlg').showModal();
 };
 $('xno').onclick=()=>$('xdlg').close();

@@ -33,7 +33,7 @@ the saved Score Tracker at once, and that moves itself to /index.html: the 4 sec
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v40 → v41 …), `fixtures/sw.js` (fx-v78 → fx-v79 …) and/or
+1. Change `VERSION` in `sw.js` (v41 → v42 …), `fixtures/sw.js` (fx-v78 → fx-v79 …) and/or
    `schools/sw.js` (sc-v26 → sc-v27 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
@@ -205,7 +205,7 @@ own, so the phone's browser could hand back its 10-minute-old copy of the page, 
 - A game counts as played 3 hours after its throw-in time (unless a live score says it's still on): it leaves
   Fixtures and Next match, and with no result yet it shows "Result to follow" in Results (no TV line).
 - Live scores are fetched as soon as the app opens (not after the whole feed has loaded), so an old saved
-  score doesn't show as LIVE at the ground. A game the scorer has finished stays on the Live tab as "Full time"
+  score doesn't show as LIVE at the ground. A game the scorer has finished stays on the Live tab as "Full Time"
   for up to 3 hours (it shows in Results too). Back on the screen with the Live tab showing, the tab waits for the
   scores to be read again (`liveHold`, 10 seconds at most) before it gives way to Fixtures: after an hour away the saved
   scores had gone stale, the tab changed itself, and the fresh scores then came in behind it.
@@ -369,14 +369,14 @@ own, so the phone's browser could hand back its 10-minute-old copy of the page, 
   starting colour.
 - A score entered at half-time (catching up) counts in the 1st half. Team colours that aren't colours (a
   damaged save, or a crafted link like ?home=constructor) are put back to the defaults.
-- Extra time: pressing Full time with the scores level asks "Extra time?", with the length of each half of it
-  (5, 10, 15 or 20 minutes, 10 to start; `etLen`; the length box in the bar sets it during extra time). Phases:
+- Extra time: pressing Full Time with the scores level opens "Level at Full Time", with the length of each half of
+  extra time (5, 10, 15 or 20 minutes, 10 to start; `etLen`; the length box in the bar sets it during extra time). Phases:
   5 end of normal time, 6 its 1st half, 7 its half-time, 8 its 2nd half, then 4 full time with `clock.et`.
   The minute runs on (71', 80+1'); scores in extra time are halves 3 and 4, shown as one "Extra time"
-  breakdown. The photo says ET 1st half … and Full time AET. Phones under 400px wide get short labels
-  (ET 1st half, Full time (AET)). No penalties or free-taking competition after a draw in extra time.
+  breakdown. The photo says ET 1st half … and Full Time AET. Phones under 400px wide get short labels
+  (ET 1st half, Full Time (AET)). No penalties or free-taking competition after a draw in extra time.
 - A clock button ignores a tap within 0.7 seconds of the last one, so a double tap can't skip a
-  phase (e.g. Start 2nd half straight to Full time). Any tap in the 0.35 seconds after a dialog opens or closes is
+  phase (e.g. Start 2nd half straight to Full Time). Any tap in the 0.35 seconds after a dialog opens or closes is
   ignored, so a double tap can't reach through one (Which player?, a free's result, Remove a score) and add or
   remove a score. Phones count two taps within about 0.3 seconds as a double tap; a deliberate tap is slower. A second
   tap on a Match log ✕ within half a second is ignored too (the next line moves up under the finger). So is a second
@@ -439,15 +439,15 @@ own, so the phone's browser could hand back its 10-minute-old copy of the page, 
   without being live). Go live opens a choice (`#wdlg`): "Live: every score", as before, or "Half-Time and Full Time
   only" (`pickLive()`, `goOn()`; kept with the match as `brk`); the checks (other teams, not today, sign-in) follow the
   choice. In that way of sending, each record is the score as it stood at the last whistle, marked `b`
-  (`livePayload()`): none before half-time; the half-time score from the Half-time tap and all through the 2nd half
-  (`ph` 2); the result at Full time (`ph` 4). In extra time: the score after normal time (`et` 1) through its 1st half,
+  (`livePayload()`): none before half-time; the half-time score from the Half-Time tap and all through the 2nd half
+  (`ph` 2); the result at Full Time (`ph` 4). In extra time: the score after normal time (`et` 1) through its 1st half,
   its half-time score (`et` 3) through its 2nd, then full time (`et` 5). A score that has arrived isn't sent again
   (`sent`, kept with the match for these too), so the 2nd half's scores, the minute's tick, coming back to the screen
   and the signal returning send nothing; a 1st-half score put in or taken off later sends the half-time score again,
-  put right. Undo half-time takes this phone's record down, as does a live score of this phone's whose take-down was
+  put right. Undo Half-Time takes this phone's record down, as does a live score of this phone's whose take-down was
   overtaken by switching this on. A phone switched on before half-time is waiting for the whistle (`wait`): its first
   score reads the record first and gives way (`taken()`) to a colleague's phone that is live on the game (a record not
-  marked `b`, in play or at half-time, sent in the last 5 minutes). Without that the two Half-time taps were a toss-up,
+  marked `b`, in play or at half-time, sent in the last 5 minutes). Without that the two Half-Time taps were a toss-up,
   and the live phone could be the one put off at the restart, with no live score in the 2nd half. Go live at or after
   half-time always sends. Everything else is the live path's: the two-phone rule (every send here comes after
   a long silence, so each reads first), no signal (tried again each minute), Live off (before full time the score
@@ -455,10 +455,12 @@ own, so the phone's browser could hand back its 10-minute-old copy of the page, 
   app on screen). The bar is green and reads "Half-Time & Full Time only", with "Sends the score at Half-Time" or
   "Half-Time score sent 14:34" ("Full Time score sent 15:26"); its button reads "HT & FT", as does the strip of
   matches.
-- "Half-Time" and "Full Time" take capitals, the owner's spelling (2 Jan 2027): in that option's words in the Score
-  Tracker and in the Fixtures app's live words ("Half-Time", "Full Time", "Half-Time score"). The Score Tracker's older
-  words (the clock buttons, the share texts, the photo and video, the match log) still read "Half-time" and "Full
-  time": the owner has been asked whether to change those too.
+- "Half-Time" and "Full Time" take capitals, the owner's spelling (2 Jan 2027), everywhere a person reads them: in
+  that option's words, in the Fixtures app's live words ("Half-Time", "Full Time", "Half-Time score"), and in the Score
+  Tracker's older words too (the clock buttons, the phase beside the clock, the share texts, the match log, the Undo
+  box, "Level at Full Time", the strip of matches). A whistle logged before the change is put in capitals when the
+  match is read back (`shape()`). The photo and video were already in capitals throughout (HALF-TIME). New wording
+  keeps to it; the notes in the code needn't.
 - A reply is waited for whole, inside the 10 seconds (`tfetch()`): when a reply's body never came, the send stayed
   "busy" for good and no more scores went up, with no error shown. A login reply cut off part-way (no `id_token`) is
   tried again: it was saved as an empty login, and every live match on the phone went off with "Signed out".
