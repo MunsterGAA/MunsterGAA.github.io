@@ -33,7 +33,7 @@ the saved Score Tracker at once, and that moves itself to /index.html: the 4 sec
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v39 → v40 …), `fixtures/sw.js` (fx-v77 → fx-v78 …) and/or
+1. Change `VERSION` in `sw.js` (v40 → v41 …), `fixtures/sw.js` (fx-v78 → fx-v79 …) and/or
    `schools/sw.js` (sc-v26 → sc-v27 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
@@ -435,6 +435,30 @@ own, so the phone's browser could hand back its 10-minute-old copy of the page, 
   sending this game. Tap Go live to take it back." Go live always sends. In the ordinary way (a send each minute, all
   arriving) nothing is read: so a second phone gone live by mistake is still overwritten by the scorer's within a
   minute. After half-time (no sends for 15 minutes) the restart reads once, then sends.
+- Half-Time and Full Time only (live 2 Jan 2027, the owner's wish: the score in the Fixtures app at the two whistles
+  without being live). Go live opens a choice (`#wdlg`): "Live: every score", as before, or "Half-Time and Full Time
+  only" (`pickLive()`, `goOn()`; kept with the match as `brk`); the checks (other teams, not today, sign-in) follow the
+  choice. In that way of sending, each record is the score as it stood at the last whistle, marked `b`
+  (`livePayload()`): none before half-time; the half-time score from the Half-time tap and all through the 2nd half
+  (`ph` 2); the result at Full time (`ph` 4). In extra time: the score after normal time (`et` 1) through its 1st half,
+  its half-time score (`et` 3) through its 2nd, then full time (`et` 5). A score that has arrived isn't sent again
+  (`sent`, kept with the match for these too), so the 2nd half's scores, the minute's tick, coming back to the screen
+  and the signal returning send nothing; a 1st-half score put in or taken off later sends the half-time score again,
+  put right. Undo half-time takes this phone's record down, as does a live score of this phone's whose take-down was
+  overtaken by switching this on. A phone switched on before half-time is waiting for the whistle (`wait`): its first
+  score reads the record first and gives way (`taken()`) to a colleague's phone that is live on the game (a record not
+  marked `b`, in play or at half-time, sent in the last 5 minutes). Without that the two Half-time taps were a toss-up,
+  and the live phone could be the one put off at the restart, with no live score in the 2nd half. Go live at or after
+  half-time always sends. Everything else is the live path's: the two-phone rule (every send here comes after
+  a long silence, so each reads first), no signal (tried again each minute), Live off (before full time the score
+  comes down; at full time it stays as the result). The screen is not kept on for such a match (a tap sends, with the
+  app on screen). The bar is green and reads "Half-Time & Full Time only", with "Sends the score at Half-Time" or
+  "Half-Time score sent 14:34" ("Full Time score sent 15:26"); its button reads "HT & FT", as does the strip of
+  matches.
+- "Half-Time" and "Full Time" take capitals, the owner's spelling (2 Jan 2027): in that option's words in the Score
+  Tracker and in the Fixtures app's live words ("Half-Time", "Full Time", "Half-Time score"). The Score Tracker's older
+  words (the clock buttons, the share texts, the photo and video, the match log) still read "Half-time" and "Full
+  time": the owner has been asked whether to change those too.
 - A reply is waited for whole, inside the 10 seconds (`tfetch()`): when a reply's body never came, the send stayed
   "busy" for good and no more scores went up, with no error shown. A login reply cut off part-way (no `id_token`) is
   tried again: it was saved as an empty login, and every live match on the phone went off with "Signed out".
@@ -512,9 +536,17 @@ own, so the phone's browser could hand back its 10-minute-old copy of the page, 
   also `et`, its stage (1 the break before it, 2 its 1st half, 3 its half-time, 4 its 2nd half, 5 full time
   after it, sent with `ph` 2, 1, 2, 3, 4), and `x`, the length of each half of it: an older copy of the
   Fixtures app still shows the score, as a normal half. The Fixtures app shows "Extra time · 1st half · 75'",
-  and "After extra time" on the result.
+  and "After extra time" on the result. `b` (1): sent at Half-Time and Full Time only (see the Score Tracker), so
+  the score is the one at the last whistle, not a live one.
 - The Fixtures app shows LIVE for phases 1 to 4. It drops a record after 60 minutes with
-  no update in play, 40 at half-time, or 3 hours after full time. It ignores records sent
+  no update in play, 40 at half-time, or 3 hours after full time. A half-time record marked `b` (`brkOnly()`) is
+  not LIVE: the card's middle reads "HT" in gold (tapping it opens the Live tab, as LIVE does), the Live tab shows the
+  score with "Half-Time score" in gold and no blinking dot, the Next match box has a gold "Half-Time score" button,
+  and Share says "Half-Time score". It stays through the 2nd half, 90 minutes at most (so a game whose Full time was
+  never tapped still drops out). In extra time: "ET", with "Score after normal time" or "Extra time · Half-Time
+  score". At full time it is the result, as for a live game. A copy of the Fixtures app from before 2 Jan 2027 shows
+  such a record as a live half-time, for 40 minutes. The tab is still called Live when it holds only such scores
+  (offered to the owner as "Scores"; not taken up). It ignores records sent
   more than 30 minutes before throw-in (practice runs). A full-time record counts as the
   result until munster.gaa.ie posts one. If the scorer swapped the sides, the score is turned round by the team names:
   for a game whose teams the app worked out itself (a final), by the names as worked out.
@@ -542,7 +574,8 @@ own, so the phone's browser could hand back its 10-minute-old copy of the page, 
 - In a Score Tracker test, wait half a second after a dialog opens before tapping in it (taps in the first 0.35
   seconds are ignored on purpose). A test that fast-forwards the clock by a minute at a time runs a send's 10-second
   limit out before the stand-in can answer: "No signal" then is the test's doing (let one send go at ordinary pace).
-  A score tapped in makes two sends (the score, then the player chosen or skipped).
+  A score tapped in makes two sends (the score, then the player chosen or skipped). Go live opens a choice box
+  first (since 2 Jan 2027): tap `#wlive` (every score) or `#wbrk` (Half-Time and Full Time only) half a second later.
 - Two conversations did a full code check on the same evening (31 Dec 2026) and fixed some of the same faults in
   different ways: the second to publish kept the first's fix wherever both had one, and added only what was missing.
 - `?today=YYYY-MM-DD` sets the date in the Fixtures and Schools apps on a test copy (localhost) only, not on the
