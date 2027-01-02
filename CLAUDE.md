@@ -33,7 +33,7 @@ the saved Score Tracker at once, and that moves itself to /index.html: the 4 sec
 
 ## Going live
 
-1. Change `VERSION` in `sw.js` (v41 → v42 …), `fixtures/sw.js` (fx-v79 → fx-v80 …) and/or
+1. Change `VERSION` in `sw.js` (v41 → v42 …), `fixtures/sw.js` (fx-v80 → fx-v81 …) and/or
    `schools/sw.js` (sc-v26 → sc-v27 …) for whichever app changed, so phones pick up the new files.
    The Score Tracker's `sw.js` covers the whole site: it leaves `/fixtures/` and `/schools/`
    (and their `fx-`/`sc-` stores) to their own service workers.
@@ -191,9 +191,14 @@ own, so the phone's browser could hand back its 10-minute-old copy of the page, 
 - `TV` and `CHANNELS`: broadcaster logos by fixture id (logos in `fixtures/tv/`). A channel's `url`
   makes its logo a link: StreamSport opens https://munstergaa.streamsport.ie/ (the owner's link).
 - Referees: the league and championship games have theirs in `BASE`. A game the app takes from munster.gaa.ie (a
-  club game) gets one from `REFS`, by its event number (`ev94760`), typed in by hand when the owner sends it: the
-  website's pages name none (2 Jan 2027). Its date, time and venue still come from the website: a game put back a
-  day showed rightly by itself once the website was changed.
+  club game) gets one from `REFS`, by its event number (`ev94760`), typed in by hand (2 Jan 2027). Each game's Details
+  page on munster.gaa.ie names the referee once appointed ("Referee: …" in a `tribe-events-venue` span beside the
+  venue), but no part of the feed carries it (not the description, `custom_fields` or `/wp/v2/tribe_events`), and the
+  web pages send no permission for another site's app to read them: so a phone can't pick it up. To fill `REFS`, read
+  the Details pages of the coming games here (munster.gaa.ie is allowed) and compare `BASE`'s too: on 2 Jan 2027 all
+  12 league referees matched. Offered to the owner: a GitHub job that reads the pages a few times a day, or asking
+  the website's keeper to put the referee in the feed. A game's date, time and venue still come from the website: a
+  game put back a day showed rightly by itself once the website was changed.
 - Tables: 2 points for a win, 1 for a draw. When exactly two teams are level on points,
   the winner of the game between them goes ahead; otherwise score difference, then
   total scored. The owner has not yet confirmed this is Munster's rule: check with them

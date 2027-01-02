@@ -503,9 +503,13 @@ const TV={
  'ev94798':['tg4'], // Ballygunner v Shamrocks Ballyhale, All-Ireland Senior Club Hurling final, 17 Jan 2027
 };
 // Referees of the games the app takes from munster.gaa.ie (club games and the like), by event number, typed in by
-// hand: the website's pages name none. (The league and championship games have theirs in BASE.)
+// hand from each game's Details page on the website ("Referee: …" beside the venue). The feed the app reads leaves the
+// referee out, and a phone can't read the Details page (the website lets other sites' apps read its feed only).
+// (The league and championship games have theirs in BASE.)
 const REFS={
- 'ev94760':'Séamus Mulhare (Laois)', // Uibh Laoire v Caherlistrane, 3 Jan 2027 (the owner, from the fixture notice)
+ 'ev94762':'Alan Coyne (Westmeath)', // Canovee v Ardagh, All-Ireland Junior Club Football semi-final, 2 Jan 2027
+ 'ev94760':'Séamus Mulhare (Laois)', // Uibh Laoire v Caherlistrane, All-Ireland Intermediate Club Football semi-final, 3 Jan 2027
+ 'ev94650':'Sean Hurson (Tyrone)', // Nemo Rangers v Salthill-Knocknacarra, All-Ireland Senior Club Football semi-final, 3 Jan 2027
 };
 function tvLine(f){
  const list=(TV[f.id]||[]).filter(k=>CHANNELS[k]);
